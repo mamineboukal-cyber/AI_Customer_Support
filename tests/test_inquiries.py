@@ -10,6 +10,9 @@ import app.rag.answer as rag
 from app.rag import inquiries
 from app.rag.inquiries import normalize_question
 from app.rag.memory import get_or_create_conversation
+from app.settings import SETTINGS, STORE_KEYS
+
+STORE_FACTS = {k: SETTINGS[k].default for k in STORE_KEYS}
 
 PROMISE = "We will check and come back to you."
 SEARCH_RESULT = "Wireless Headphones X1: 499 MAD. Colors: black, white."
@@ -28,7 +31,7 @@ def model(monkeypatch):
     def script(*turns):
         remaining = list(turns)
 
-        def generate(contents):
+        def generate(contents, config=None):
             seen.append(list(contents))
             turn = remaining.pop(0)
             if isinstance(turn, str):
@@ -42,6 +45,8 @@ def model(monkeypatch):
         return seen
 
     monkeypatch.setattr(rag, "_run_search", lambda query: SEARCH_RESULT)
+    # fixed store facts: tests without the test DB must not read any database
+    monkeypatch.setattr(rag, "store_facts", lambda: dict(STORE_FACTS))
     return script
 
 

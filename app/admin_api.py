@@ -5,14 +5,14 @@ NO AUTHENTICATION YET: run the app on 127.0.0.1 only (see README).
 """
 from dataclasses import asdict
 
-from fastapi import APIRouter, File, Query, Request, Response, UploadFile
+from fastapi import APIRouter, Body, File, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from pydantic import BaseModel
 
-from app import admin_conversations, admin_data
+from app import admin_conversations, admin_data, settings
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
 from app.rag import admin_answers
 
@@ -303,3 +303,32 @@ def conversation_detail(conversation_id: str):
 
 
 router.include_router(conversations)
+
+
+# --- settings: chat page texts ("ui") and store facts for the bot ("store") ---
+
+settings_router = APIRouter(route_class=DetailErrorRoute)
+
+
+@settings_router.get("/settings")
+def list_settings():
+    """Every setting with its value, kind and updated_at."""
+    try:
+        return {"settings": settings.list_settings()}
+    except Exception as e:
+        return _error(500, f"could not read the settings: {type(e).__name__}: {e}")
+
+
+@settings_router.patch("/settings")
+def update_settings(body: object = Body(..., examples=[{"support_hours": "Every day, 10:00-20:00"}])):
+    """{"key": "new value", ...}: every change or none, in one transaction. Values are
+    trimmed; unknown keys, empty or too long values are refused (422)."""
+    try:
+        return {"settings": settings.update_settings(body)}
+    except settings.SettingsError as e:
+        return _error(422, str(e))
+    except Exception as e:
+        return _error(500, f"could not save the settings: {type(e).__name__}: {e}")
+
+
+router.include_router(settings_router)

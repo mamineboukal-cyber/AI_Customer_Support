@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 import app.rag.answer as rag
+from app.settings import SETTINGS, STORE_KEYS
 from app.rag import memory
 from app.rag.memory import get_history, get_or_create_conversation, save_message
 
@@ -136,11 +137,13 @@ def test_chat_passes_at_most_6_history_messages(memory_db, fake_answer):
 def _capture_generate(monkeypatch, text="Sure, how can I help?"):
     seen = []
 
-    def generate(contents):
+    def generate(contents, config=None):
         seen.append([(c.role, c.parts[0].text) for c in contents])
         return SimpleNamespace(function_calls=None, text=text)
 
     monkeypatch.setattr(rag, "_generate", generate)
+    # these tests have no test DB: the store facts must not be read from any database
+    monkeypatch.setattr(rag, "store_facts", lambda: {k: SETTINGS[k].default for k in STORE_KEYS})
     return seen
 
 
@@ -172,7 +175,7 @@ def test_whole_window_is_kept_when_it_starts_with_user(monkeypatch):
 
 # (5) an error reply is saved like any other reply
 def test_error_reply_is_saved(memory_db, monkeypatch):
-    def broken_generate(contents):
+    def broken_generate(contents, config=None):
         raise RuntimeError("network down")
 
     monkeypatch.setattr(rag, "_generate", broken_generate)
