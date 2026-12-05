@@ -8,6 +8,10 @@ from fastapi.testclient import TestClient
 import app.rag.answer as rag
 from app.main import app
 from app.rag.memory import open_conversation
+from app.settings import SETTINGS
+
+HANDOFF_TEXT = SETTINGS["handoff_notice"].default
+ERROR_TEXT = SETTINGS["error_message"].default
 
 client = TestClient(app)
 
@@ -160,21 +164,21 @@ def test_normal_reply(memory_db, reply_with):
 
 
 def test_handoff_reply(memory_db, reply_with):
-    reply_with(rag.HANDOFF)
+    reply_with(rag.AnswerResult(HANDOFF_TEXT, None, "handoff"))
 
     body = post("i love you").json()
 
-    assert body["reply"] == rag.HANDOFF_MESSAGE
+    assert body["reply"] == HANDOFF_TEXT
     assert flags(body) == ("handoff", True, False)
     assert stored_kinds(memory_db) == [("user", None), ("assistant", "handoff")]
 
 
 def test_error_reply_is_its_own_kind_and_not_a_handoff(memory_db, reply_with):
-    reply_with(rag.AnswerResult(rag.ERROR_MESSAGE))
+    reply_with(rag.AnswerResult(ERROR_TEXT, None, "error"))
 
     body = post().json()
 
-    assert body["reply"] == rag.ERROR_MESSAGE
+    assert body["reply"] == ERROR_TEXT
     assert flags(body) == ("error", False, False)  # handoff stays as before: False
     assert stored_kinds(memory_db) == [("user", None), ("assistant", "error")]
 
@@ -199,7 +203,7 @@ def test_ignored_inquiry_becomes_a_handoff(memory_db, reply_with):
 
     body = post("Do you have a loyalty program?").json()
 
-    assert body["reply"] == rag.HANDOFF_MESSAGE
+    assert body["reply"] == HANDOFF_TEXT
     assert flags(body) == ("handoff", True, False)
     assert stored_kinds(memory_db) == [("user", None), ("assistant", "handoff")]
 
@@ -213,7 +217,7 @@ def test_inquiry_that_cannot_be_recorded_is_an_error(memory_db, reply_with, monk
 
     body = post("Do you have a loyalty program?").json()
 
-    assert body["reply"] == rag.ERROR_MESSAGE
+    assert body["reply"] == ERROR_TEXT
     assert flags(body) == ("error", False, False)
     assert stored_kinds(memory_db) == [("user", None), ("assistant", "error")]
 

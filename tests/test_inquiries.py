@@ -13,6 +13,8 @@ from app.rag.memory import get_or_create_conversation
 from app.settings import SETTINGS, STORE_KEYS
 
 STORE_FACTS = {k: SETTINGS[k].default for k in STORE_KEYS}
+HANDOFF_TEXT = SETTINGS["handoff_notice"].default
+ERROR_TEXT = SETTINGS["error_message"].default
 
 PROMISE = "We will check and come back to you."
 SEARCH_RESULT = "Wireless Headphones X1: 499 MAD. Colors: black, white."
@@ -47,6 +49,7 @@ def model(monkeypatch):
     monkeypatch.setattr(rag, "_run_search", lambda query: SEARCH_RESULT)
     # fixed store facts: tests without the test DB must not read any database
     monkeypatch.setattr(rag, "store_facts", lambda: dict(STORE_FACTS))
+    monkeypatch.setattr(rag, "ui_text", lambda key: SETTINGS[key].default)
     return script
 
 
@@ -144,19 +147,19 @@ def test_inquiry_tool_result_tells_the_model_what_to_say(model):
 def test_transfer_in_the_same_turn_wins_over_inquiry(model):
     model([call("raise_admin_inquiry", topic="loyalty program"), call("transfer_to_human")])
 
-    assert rag.respond("...") == rag.AnswerResult(rag.HANDOFF_MESSAGE, None)
+    assert rag.respond("...") == rag.AnswerResult(HANDOFF_TEXT, None, "handoff")
 
 
 def test_blank_topic_is_a_handoff(model):
     model([call("raise_admin_inquiry", topic=" ?! ")])
 
-    assert rag.respond("...") == rag.AnswerResult(rag.HANDOFF_MESSAGE, None)
+    assert rag.respond("...") == rag.AnswerResult(HANDOFF_TEXT, None, "handoff")
 
 
 def test_handoff_reply_after_inquiry_drops_the_topic(model):
     model([call("raise_admin_inquiry", topic="loyalty program")], "")
 
-    assert rag.respond("...") == rag.AnswerResult(rag.HANDOFF_MESSAGE, None)
+    assert rag.respond("...") == rag.AnswerResult(HANDOFF_TEXT, None, "handoff")
 
 
 # --- chat(): records the inquiry ----------------------------------------------------
@@ -223,7 +226,7 @@ def test_recording_failure_returns_error_and_writes_no_half_rows(memory_db, mode
 
     reply, session_id = rag.chat("Do you have a loyalty program?")
 
-    assert reply == rag.ERROR_MESSAGE
+    assert reply == ERROR_TEXT
     assert ledger(memory_db) == []
     assert waiting(memory_db) == []
     messages = memory_db.execute(
@@ -231,7 +234,7 @@ def test_recording_failure_returns_error_and_writes_no_half_rows(memory_db, mode
         (conversation_id(session_id),),
     ).fetchall()
     assert messages == [
-        ("user", "Do you have a loyalty program?"), ("assistant", rag.ERROR_MESSAGE),
+        ("user", "Do you have a loyalty program?"), ("assistant", ERROR_TEXT),
     ]
 
 
@@ -285,7 +288,7 @@ def test_ignored_row_is_untouched_no_inquiry_and_no_promise(memory_db, model):
 
     reply, _ = rag.chat("Do you have a loyalty program?")
 
-    assert reply == rag.HANDOFF_MESSAGE
+    assert reply == HANDOFF_TEXT
     assert _snapshot(memory_db) == before
     assert waiting(memory_db) == []
 
@@ -308,7 +311,7 @@ def test_promise_with_digits_after_inquiry_without_search_is_kept(memory_db, mod
 def test_digits_without_search_or_inquiry_are_still_a_handoff(model):
     model("The X1 costs 499 MAD.")
 
-    assert rag.respond("How much is the X1?") == rag.HANDOFF
+    assert rag.respond("How much is the X1?") == rag.AnswerResult(HANDOFF_TEXT, None, "handoff")
 
 
 # --- tool-turn limit ------------------------------------------------------------------
@@ -324,7 +327,7 @@ def test_six_tool_turns_without_a_reply_is_a_handoff(model):
     searches = [[call("search_documents", query=f"q{i}")] for i in range(6)]
     model(*searches, "never reached")
 
-    assert rag.respond("...") == rag.HANDOFF
+    assert rag.respond("...") == rag.AnswerResult(HANDOFF_TEXT, None, "handoff")
 
 
 # --- a greeting or thank-you reply (no tool, no digits) passes through ---------------

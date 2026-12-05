@@ -10,12 +10,10 @@ from google.genai import errors
 from app.rag.inquiries import normalize_question, record_inquiry
 from app.rag.memory import get_history, open_conversation, save_message
 from app.rag.search import search
-from app.settings import store_block, store_facts
+from app.settings import store_block, store_facts, ui_text
 
 load_dotenv()
 
-HANDOFF_MESSAGE = "I don't know. Let me connect you to a human agent."
-ERROR_MESSAGE = "Sorry, we are having a technical problem. Let me connect you to a human agent."
 RETRY_CODES = (503, 504)
 MAX_ATTEMPTS = 3
 RETRY_WAIT = (2, 4)
@@ -28,7 +26,7 @@ SYSTEM_PROMPT = """You are a customer support employee for MoroccoTech, an elect
 You have three tools:
 - search_documents: searches the store's documents (products, prices, stock, colors, warranty, delivery, returns, payment).
 - raise_admin_inquiry: asks the store's team for an answer the documents do not have; we come back to the customer later.
-- transfer_to_human: hands the customer to a human agent.
+- transfer_to_human: ends your answer here; the customer is shown a fixed notice that this assistant cannot help with their message.
 
 Rules:
 - If the customer's message is only a greeting (for example "hello") or a thank-you (for example "thanks a lot"), reply politely and ask how you can help. Do not use any tool.
@@ -94,8 +92,9 @@ inquiry_declaration = types.FunctionDeclaration(
 transfer_declaration = types.FunctionDeclaration(
     name="transfer_to_human",
     description=(
-        "Hand the customer to a human agent. Use it only when the customer is angry, "
-        "makes a complaint, or the message is not about the store."
+        "End your answer here: the customer is shown a fixed notice that this assistant "
+        "cannot help with their message. Use it only when the customer is angry, makes a "
+        "complaint, or the message is not about the store."
     ),
 )
 
@@ -172,9 +171,19 @@ class AnswerResult:
     reply: str
     # set only when the model raised an inquiry and the reply promises to come back
     inquiry_topic: str | None = None
+    # "normal", "handoff" or "error": decided where the reply is made, never by
+    # comparing the reply's text (the handoff and error texts are editable settings)
+    kind: str = "normal"
 
 
-HANDOFF = AnswerResult(HANDOFF_MESSAGE)
+def handoff_result():
+    """The bot cannot help with this message: the handoff_notice text, read now."""
+    return AnswerResult(ui_text("handoff_notice"), None, "handoff")
+
+
+def error_result():
+    """Something failed: the error_message text, read now."""
+    return AnswerResult(ui_text("error_message"), None, "error")
 
 
 def respond(question, history=None):
@@ -203,15 +212,15 @@ def respond(question, history=None):
             if not calls:
                 reply = (response.text or "").strip()
                 if not reply or "HANDOFF" in reply:
-                    return HANDOFF
+                    return handoff_result()
                 # heuristic: a reply with numbers but no search is probably invented;
                 # not after an inquiry, where it is a promise ("within 24 hours")
                 if not searched and topic is None and any(ch.isdigit() for ch in reply):
-                    return HANDOFF
+                    return handoff_result()
                 return AnswerResult(reply, topic)
 
             if any(call.name == "transfer_to_human" for call in calls):
-                return HANDOFF
+                return handoff_result()
 
             # keep the model's turn exactly as it came back
             contents.append(response.candidates[0].content)
@@ -225,7 +234,7 @@ def respond(question, history=None):
                 elif call.name == "raise_admin_inquiry":
                     asked = (args.get("topic") or "").strip()
                     if not normalize_question(asked):
-                        return HANDOFF
+                        return handoff_result()
                     # one inquiry per message: the first topic is kept
                     topic = topic or asked
                     result = INQUIRY_RESULT
@@ -241,11 +250,11 @@ def respond(question, history=None):
             contents.append(types.Content(role="user", parts=result_parts))
 
         # the model kept asking for tools without giving an answer
-        return HANDOFF
+        return handoff_result()
 
     except Exception as e:
         print("Gemini error:", e)
-        return AnswerResult(ERROR_MESSAGE)
+        return error_result()
 
 
 def answer(question, history=None):
@@ -263,33 +272,23 @@ class ChatTurn:
     visitor_id: object  # uuid.UUID
 
 
-def _kind_of(reply):
-    # respond() returns these two texts only through HANDOFF and its error path
-    if reply == HANDOFF_MESSAGE:
-        return "handoff"
-    if reply == ERROR_MESSAGE:
-        return "error"
-    return "normal"
-
-
 def chat_turn(question, session_id=None, visitor_id=None):
     """One turn of a stored conversation: read history, answer, save both messages
     (the reply with its kind). Returns a ChatTurn."""
     conversation_id, session_id, visitor_id = open_conversation(session_id, visitor_id)
     history = get_history(conversation_id, HISTORY_LIMIT)
     result = respond(question, history)
-    reply = result.reply
-    kind = _kind_of(reply)
+    reply, kind = result.reply, result.kind
     if result.inquiry_topic:
         try:
             if record_inquiry(conversation_id, result.inquiry_topic):
                 kind = "inquiry"
             else:
                 # the admin ignores this question: do not promise to come back
-                reply, kind = HANDOFF_MESSAGE, "handoff"
+                reply, kind = ui_text("handoff_notice"), "handoff"
         except Exception as e:
             print("Could not record inquiry:", e)
-            reply, kind = ERROR_MESSAGE, "error"
+            reply, kind = ui_text("error_message"), "error"
     # saved after answering, so `history` never contains the current question
     save_message(conversation_id, "user", question)
     save_message(conversation_id, "assistant", reply, kind)
