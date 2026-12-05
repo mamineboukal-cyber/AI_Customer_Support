@@ -9,8 +9,9 @@ sent twice, even by two runs at once.
 
 When the reply cannot be sent (model error, unusable reply, or the admin answer does
 not cover the question) the inquiry stays 'answered', nothing is saved in the
-conversation, and the result says why. Nothing retries those: only 'waiting'
-inquiries are picked up.
+conversation, and the result says why (also stored in delivery_error). Only 'waiting'
+inquiries are picked up: requeue_undelivered() puts the undelivered ones back to
+'waiting' so they can be answered again.
 
 The ledger row goes to 'reviewed' (not 'resolved': that needs an approved answer, and
 approved_answer stays empty until the weekly review). A row that is already 'resolved'
@@ -54,7 +55,13 @@ _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 
 
 class AdminAnswerError(ValueError):
-    """A bad request: nothing was written."""
+    """A bad request: nothing was written. `reason` says which kind, so callers
+    (the HTTP routes) do not have to parse the message: empty, not_found,
+    nothing_waiting, nothing_to_requeue or bad_transition."""
+
+    def __init__(self, message, reason="invalid"):
+        super().__init__(message)
+        self.reason = reason
 
 
 @dataclass(frozen=True)
@@ -118,14 +125,16 @@ def compose_reply(history, topic, admin_answer):
     return reply
 
 
-def _store(inquiry_id, conversation_id, admin_answer, reply):
-    """One transaction. Returns False if the inquiry is no longer waiting."""
+def _store(inquiry_id, conversation_id, admin_answer, reply, error=None):
+    """One transaction. Returns False if the inquiry is no longer waiting.
+    `error` is why an undelivered reply (reply None) was not sent (migration 0007)."""
     with _connect() as conn:
         if reply is None:
             row = conn.execute(
                 "UPDATE admin_inquiries SET status = 'answered', admin_answer = %s, "
-                "answered_at = now() WHERE id = %s AND status = 'waiting' RETURNING id",
-                (admin_answer, inquiry_id),
+                "answered_at = now(), delivery_error = %s "
+                "WHERE id = %s AND status = 'waiting' RETURNING id",
+                (admin_answer, error, inquiry_id),
             ).fetchone()
             return row is not None
         row = conn.execute(
@@ -155,7 +164,7 @@ def _answer_one(inquiry_id, conversation_id, topic, admin_answer):
                 status, error = "not_covered", "the admin answer does not cover the question"
         except Exception as e:
             reply, status, error = None, "failed", str(e)
-        if not _store(inquiry_id, conversation_id, admin_answer, reply):
+        if not _store(inquiry_id, conversation_id, admin_answer, reply, error):
             return Delivery(inquiry_id, conversation_id, "skipped",
                             error="no longer waiting (handled by another run)")
         return Delivery(inquiry_id, conversation_id, status, reply, error)
@@ -168,13 +177,13 @@ def answer_inquiry(ledger_id, admin_answer):
     Returns one Delivery per conversation. Raises AdminAnswerError, before writing
     anything, for an empty answer, an unknown id, or no waiting inquiries."""
     if not (admin_answer or "").strip():
-        raise AdminAnswerError("the admin answer is empty")
+        raise AdminAnswerError("the admin answer is empty", "empty")
     with _connect() as conn:
         row = conn.execute(
             "SELECT question FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,)
         ).fetchone()
         if row is None:
-            raise AdminAnswerError(f"ledger question {ledger_id} does not exist")
+            raise AdminAnswerError(f"ledger question {ledger_id} does not exist", "not_found")
         topic = row[0]
         waiting = conn.execute(
             "SELECT id, conversation_id FROM admin_inquiries "
@@ -182,10 +191,174 @@ def answer_inquiry(ledger_id, admin_answer):
             (ledger_id,),
         ).fetchall()
         if not waiting:
-            raise AdminAnswerError(f"no waiting inquiries for ledger question {ledger_id}")
+            raise AdminAnswerError(
+                f"no waiting inquiries for ledger question {ledger_id}", "nothing_waiting"
+            )
         conn.execute(
             "UPDATE unanswered_questions SET status = 'reviewed', reviewed_at = now() "
             "WHERE id = %s AND status IN ('pending', 'reviewed')",
             (ledger_id,),
         )
     return [_answer_one(i, c, topic, admin_answer) for i, c in waiting]
+
+
+# --- dashboard: reading the ledger, ignoring a question, re-queueing failures ------
+
+LEDGER_ID_MAX = 2**63 - 1  # unanswered_questions.id is a bigint
+
+_QUESTION_COLUMNS = """
+    q.id, q.question, q.status, q.frequency,
+    count(i.id) FILTER (WHERE i.status = 'waiting') AS waiting,
+    q.created_at AS first_asked,
+    greatest(q.created_at, max(i.created_at)) AS last_asked
+"""
+
+
+def _question(row):
+    keys = ("id", "topic", "status", "frequency", "waiting", "first_asked", "last_asked")
+    return dict(zip(keys, row))
+
+
+def list_questions(include_all=False):
+    """One entry per ledger question: those with at least one waiting conversation,
+    or every one with include_all. Most waiting conversations first, then the
+    question whose earliest waiting customer has waited longest.
+
+    first_asked is when the ledger row was created (the first customer); last_asked is
+    the newest inquiry. A customer who asks an ignored question gets no inquiry (see
+    record_inquiry), so they do not move last_asked."""
+    with _connect() as conn:
+        rows = conn.execute(
+            f"SELECT {_QUESTION_COLUMNS} "
+            "FROM unanswered_questions q "
+            "LEFT JOIN admin_inquiries i ON i.unanswered_question_id = q.id "
+            "GROUP BY q.id "
+            "HAVING %(all)s OR count(i.id) FILTER (WHERE i.status = 'waiting') > 0 "
+            "ORDER BY waiting DESC, "
+            "  coalesce(min(i.created_at) FILTER (WHERE i.status = 'waiting'), q.created_at), "
+            "  q.id",
+            {"all": include_all},
+        ).fetchall()
+    return [_question(row) for row in rows]
+
+
+def question_detail(ledger_id):
+    """The ledger question and every inquiry under it (waiting, answered, delivered),
+    each with the last messages of its conversation. None for an unknown id."""
+    if not 0 < ledger_id <= LEDGER_ID_MAX:
+        return None
+    with _connect() as conn:
+        row = conn.execute(
+            f"SELECT {_QUESTION_COLUMNS}, q.approved_answer, q.reviewed_at "
+            "FROM unanswered_questions q "
+            "LEFT JOIN admin_inquiries i ON i.unanswered_question_id = q.id "
+            "WHERE q.id = %s GROUP BY q.id",
+            (ledger_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        rows = conn.execute(
+            "SELECT i.id, i.conversation_id, c.visitor_id, i.status, i.created_at, "
+            "       i.admin_answer, i.answered_at, i.delivered_at, i.delivery_error "
+            "FROM admin_inquiries i JOIN conversations c ON c.id = i.conversation_id "
+            "WHERE i.unanswered_question_id = %s ORDER BY i.created_at, i.id",
+            (ledger_id,),
+        ).fetchall()
+    detail = _question(row[:7])
+    detail["approved_answer"], detail["reviewed_at"] = row[7], row[8]
+    detail["inquiries"] = []
+    for (inquiry_id, conversation_id, visitor_id, status, created_at,
+         admin_answer, answered_at, delivered_at, delivery_error) in rows:
+        if status == "waiting":
+            delivered, reason = None, None
+        elif status == "delivered":
+            delivered, reason = True, None
+        else:  # answered: the reply was not sent
+            delivered = False
+            reason = delivery_error or "not recorded (answered before reasons were stored)"
+        detail["inquiries"].append({
+            "inquiry_id": inquiry_id,
+            "conversation_id": conversation_id,
+            "visitor_id": visitor_id,
+            "status": status,
+            "created_at": created_at,
+            "admin_answer": admin_answer,
+            "answered_at": answered_at,
+            "delivered_at": delivered_at,
+            "delivered": delivered,
+            "not_delivered_reason": reason,
+            # the same window the bot and the answer path use (HISTORY_LIMIT)
+            "messages": [
+                {"role": role, "text": text}
+                for role, text in get_history(conversation_id, HISTORY_LIMIT)
+            ],
+        })
+    return detail
+
+
+# The only status changes the dashboard may make: ignore a question that is still open,
+# or bring an ignored one back. 'reviewed' is set by answer_inquiry, 'resolved' (with an
+# approved answer) by the weekly review.
+TRANSITIONS = {"ignored": ("pending", "reviewed"), "pending": ("ignored",)}
+
+
+def set_question_status(ledger_id, status):
+    """Ignore a ledger question or bring it back to pending. Setting the status it
+    already has changes nothing. Returns the question (list_questions shape).
+    Does not touch its inquiries: see record_inquiry for what 'ignored' means."""
+    if status not in TRANSITIONS:
+        raise AdminAnswerError(f"status must be one of: {', '.join(TRANSITIONS)}", "invalid")
+    if not 0 < ledger_id <= LEDGER_ID_MAX:
+        raise AdminAnswerError(f"ledger question {ledger_id} does not exist", "not_found")
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT status FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,)
+        ).fetchone()
+        if row is None:
+            raise AdminAnswerError(f"ledger question {ledger_id} does not exist", "not_found")
+        current = row[0]
+        if current != status:
+            if current not in TRANSITIONS[status]:
+                raise AdminAnswerError(
+                    f"ledger question {ledger_id} is {current}: it cannot become {status}",
+                    "bad_transition",
+                )
+            conn.execute(
+                "UPDATE unanswered_questions SET status = %s, "
+                "reviewed_at = CASE WHEN %s = 'ignored' THEN now() ELSE reviewed_at END "
+                "WHERE id = %s",
+                (status, status, ledger_id),
+            )
+        result = conn.execute(
+            f"SELECT {_QUESTION_COLUMNS} FROM unanswered_questions q "
+            "LEFT JOIN admin_inquiries i ON i.unanswered_question_id = q.id "
+            "WHERE q.id = %s GROUP BY q.id",
+            (ledger_id,),
+        ).fetchone()
+    return _question(result)
+
+
+def requeue_undelivered(ledger_id):
+    """Put this question's answered-but-not-delivered inquiries back to 'waiting', so
+    the next answer_inquiry() picks them up again (with the same or a better answer).
+    Delivered inquiries are never touched, so nothing can be sent twice.
+    Returns the re-queued inquiry ids."""
+    if not 0 < ledger_id <= LEDGER_ID_MAX:
+        raise AdminAnswerError(f"ledger question {ledger_id} does not exist", "not_found")
+    with _connect() as conn:
+        if conn.execute(
+            "SELECT 1 FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,)
+        ).fetchone() is None:
+            raise AdminAnswerError(f"ledger question {ledger_id} does not exist", "not_found")
+        rows = conn.execute(
+            "UPDATE admin_inquiries SET status = 'waiting', admin_answer = NULL, "
+            "answered_at = NULL, delivery_error = NULL "
+            "WHERE unanswered_question_id = %s AND status = 'answered' RETURNING id",
+            (ledger_id,),
+        ).fetchall()
+        if not rows:
+            raise AdminAnswerError(
+                f"no undelivered answers to retry for ledger question {ledger_id}",
+                "nothing_to_requeue",
+            )
+    return sorted(r[0] for r in rows)
