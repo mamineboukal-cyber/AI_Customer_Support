@@ -4,6 +4,33 @@
 
 RAG customer-support bot for MoroccoTech (Postgres + pgvector retrieval, Gemini generation).
 
+## Settings
+
+One `settings` table (migration 0008) holds two kinds of values. Uploading or deleting
+documents never touches it.
+
+| key | kind | max length | used for |
+| --- | --- | --- | --- |
+| `bot_name` | ui | 40 | chat page |
+| `welcome_message` | ui | 300 | chat page |
+| `handoff_notice` | ui | 300 | chat page (not used yet) |
+| `error_message` | ui | 300 | chat page (not used yet) |
+| `store_name` | store | 60 | the bot's instructions |
+| `store_about` | store | 600 | the bot's instructions |
+| `support_hours` | store | 120 | the bot's instructions |
+| `support_email` | store | 120 | the bot's instructions (must look like an email) |
+
+- `GET /settings` (public, no `/admin`): the `ui` texts only, as one JSON object. Store
+  facts are never sent there.
+- The `store` facts are read on every question and added to the bot's instructions in
+  a block marked as data, with the rule that when they disagree with the documents, the
+  store information wins. Store values are one line each (no line breaks or control
+  characters), and they are written into the block as JSON strings with `<` and `>`
+  escaped, so a value cannot end the block or pose as a new instruction. If the table
+  cannot be read, the bot answers with the defaults from `app/settings.py`.
+
+After pulling this change, run `alembic upgrade head` to create and seed the table.
+
 ## Admin routes (`/admin/...`): no authentication yet
 
 The admin routes have **no login yet**:
@@ -44,6 +71,12 @@ The admin routes have **no login yet**:
 - `GET /admin/conversations/{id}`: the whole conversation in order (each message with
   its id, role, text, time and reply kind) and the inquiries raised in it (inquiry id,
   ledger id, topic, status). 404 if unknown.
+- `GET /admin/settings`: every setting with its value, kind (`ui` or `store`) and
+  `updated_at`.
+- `PATCH /admin/settings` with `{"key": "new value", ...}`: changes several settings at
+  once, all or nothing. Values are trimmed and must not be empty; an unknown key, an
+  empty or too long value is refused with 422 and nothing is saved. The keys are fixed
+  in `app/settings.py`: they can be edited, never added or deleted.
 
 Anyone who can reach the server can read these numbers and conversations, add or
 delete documents in the bot's knowledge base, and send answers to customers. Until

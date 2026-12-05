@@ -10,6 +10,7 @@ from google.genai import errors
 from app.rag.inquiries import normalize_question, record_inquiry
 from app.rag.memory import get_history, open_conversation, save_message
 from app.rag.search import search
+from app.settings import store_block, store_facts
 
 load_dotenv()
 
@@ -45,6 +46,7 @@ After searching, decide:
 4. The topic is not covered by the documents at all (for example a store location, discounts, a loyalty program): call raise_admin_inquiry.
 5. The customer is angry, makes a complaint, or the message is not about the store (including personal or emotional messages): call transfer_to_human.
 
+- The STORE INFORMATION block after these rules gives facts about the store itself (its name, what it is, support hours, support email). Still search first, as for any question about the store; then answer from the store information and the search results. When they disagree, the store information wins. If the store information answers the question, do not raise an inquiry.
 - After raise_admin_inquiry, do what its result says. Never say "I don't know".
 - Reply in the language of the customer's message (including Darija). Keep answers short, clear and polite.
 """
@@ -103,16 +105,26 @@ INQUIRY_RESULT = (
     "that you don't know."
 )
 
-config = types.GenerateContentConfig(
-    system_instruction=SYSTEM_PROMPT,
-    tools=[
-        types.Tool(
-            function_declarations=[search_declaration, inquiry_declaration, transfer_declaration]
-        )
-    ],
-    # we run the tool loop ourselves
-    automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-)
+TOOLS = [
+    types.Tool(
+        function_declarations=[search_declaration, inquiry_declaration, transfer_declaration]
+    )
+]
+
+
+def system_instructions(facts):
+    """The rules, then the store facts as a labelled data block (app/settings.py)."""
+    return SYSTEM_PROMPT + "\n" + store_block(facts) + "\n"
+
+
+def support_config(facts):
+    """The support agent's config for one question, with the current store facts."""
+    return types.GenerateContentConfig(
+        system_instruction=system_instructions(facts),
+        tools=TOOLS,
+        # we run the tool loop ourselves
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
+    )
 
 _client = None
 
@@ -138,15 +150,15 @@ def _run_search(query):
     return "\n\n".join(text for text, distance in results) or "No results found."
 
 
-def _generate(contents, generate_config=None):
-    """One Gemini call with retries on 503/504. `generate_config` defaults to the
-    support agent's config (system prompt and tools)."""
+def _generate(contents, generate_config):
+    """One Gemini call with retries on 503/504, with the given config (the support
+    agent's from support_config(), or the admin answer path's)."""
     for attempt in range(MAX_ATTEMPTS):
         try:
             return get_client().models.generate_content(
                 model=MODEL,
                 contents=contents,
-                config=generate_config or config,
+                config=generate_config,
             )
         except errors.APIError as e:
             last_attempt = attempt == MAX_ATTEMPTS - 1
@@ -167,8 +179,8 @@ HANDOFF = AnswerResult(HANDOFF_MESSAGE)
 
 def respond(question, history=None):
     """Answer one customer message. `history` is a list of (role, text) pairs,
-    role being "user" or "assistant". Returns an AnswerResult. Touches no database
-    apart from the search: recording an inquiry is chat()'s job."""
+    role being "user" or "assistant". Returns an AnswerResult. Reads the store facts
+    and searches; writes nothing: recording an inquiry is chat()'s job."""
     contents = []
     for role, text in (history or [])[-HISTORY_LIMIT:]:
         gemini_role = "model" if role == "assistant" else "user"
@@ -182,8 +194,10 @@ def respond(question, history=None):
     topic = None
 
     try:
+        # read on every question, so an admin's change applies to the next one
+        question_config = support_config(store_facts())
         for _ in range(MAX_TURNS):
-            response = _generate(contents)
+            response = _generate(contents, question_config)
 
             calls = response.function_calls
             if not calls:
