@@ -10,8 +10,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
+from pydantic import BaseModel
+
 from app import admin_data
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
+from app.rag import admin_answers
 
 # Room for the multipart boundaries and part headers around the file itself; the
 # exact 10 MB limit on the file is enforced again while it is copied.
@@ -105,3 +108,152 @@ def delete_document(document_id: str):
     if not deleted:
         return not_found
     return Response(status_code=204)
+
+
+# --- inquiries: the same answer path as `python -m app.admin` (app.rag.admin_answers) ---
+
+class DetailErrorRoute(APIRoute):
+    """FastAPI answers a malformed body or query with a 422 whose detail is a list;
+    these routes answer {"detail": "..."} like every other admin error."""
+
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def with_detail(request: Request):
+            try:
+                return await handler(request)
+            except RequestValidationError as e:
+                first = e.errors()[0] if e.errors() else {}
+                where = ".".join(str(part) for part in first.get("loc", ()) if part != "body")
+                message = first.get("msg", "invalid request")
+                return _error(422, f"invalid request: {where}: {message}" if where else f"invalid request: {message}")
+
+        return with_detail
+
+
+inquiries = APIRouter(route_class=DetailErrorRoute)
+
+# AdminAnswerError.reason -> HTTP status
+_ANSWER_ERROR_STATUS = {
+    "empty": 400,
+    "invalid": 400,
+    "not_found": 404,
+    "nothing_waiting": 409,
+    "nothing_to_requeue": 409,
+    "bad_transition": 409,
+}
+
+
+def _answer_error(e: admin_answers.AdminAnswerError) -> JSONResponse:
+    return _error(_ANSWER_ERROR_STATUS.get(e.reason, 400), str(e))
+
+
+def _ledger_id(raw: str) -> int | None:
+    """The id from the path, or None when it cannot be a ledger id (then: 404)."""
+    if raw.isascii() and raw.isdigit() and 0 < int(raw) <= admin_answers.LEDGER_ID_MAX:
+        return int(raw)
+    return None
+
+
+def _not_found(raw: str) -> JSONResponse:
+    return _error(404, f"ledger question {raw} does not exist")
+
+
+class AnswerRequest(BaseModel):
+    text: str
+
+
+class StatusRequest(BaseModel):
+    status: str
+
+
+@inquiries.get("")
+def list_inquiries(status: str = "waiting"):
+    """Ledger questions, most urgent first: status=waiting (default) only those with a
+    waiting conversation, status=all every one."""
+    if status not in ("waiting", "all"):
+        return _error(400, "status must be waiting or all")
+    try:
+        return {"status": status, "questions": admin_answers.list_questions(status == "all")}
+    except Exception as e:
+        return _error(500, f"could not list the inquiries: {type(e).__name__}: {e}")
+
+
+@inquiries.get("/{ledger_id}")
+def inquiry_detail(ledger_id: str):
+    """One ledger question with every inquiry under it and their conversations."""
+    number = _ledger_id(ledger_id)
+    if number is None:
+        return _not_found(ledger_id)
+    try:
+        detail = admin_answers.question_detail(number)
+    except Exception as e:
+        return _error(500, f"could not read the inquiry: {type(e).__name__}: {e}")
+    return detail if detail is not None else _not_found(ledger_id)
+
+
+# Plain def: one model call per waiting conversation, one after another, inside the request.
+@inquiries.post("/{ledger_id}/answer")
+def answer(ledger_id: str, body: AnswerRequest):
+    """Answer the question for every conversation waiting on it (answer_inquiry, exactly
+    like `python -m app.admin answer`). One result per conversation; a model failure is
+    that conversation's result, not an error for the whole request."""
+    number = _ledger_id(ledger_id)
+    if number is None:
+        return _not_found(ledger_id)
+    try:
+        results = admin_answers.answer_inquiry(number, body.text)
+    except admin_answers.AdminAnswerError as e:
+        return _answer_error(e)
+    except Exception as e:
+        return _error(500, f"could not answer the inquiry: {type(e).__name__}: {e}")
+    return {
+        "ledger_id": number,
+        "delivered": sum(r.status == "delivered" for r in results),
+        "total": len(results),
+        "results": [
+            {
+                "inquiry_id": r.inquiry_id,
+                "conversation_id": r.conversation_id,
+                "status": r.status,  # delivered | not_covered | failed | skipped
+                "delivered": r.status == "delivered",
+                "reply": r.reply,
+                "reason": r.error,
+            }
+            for r in results
+        ],
+    }
+
+
+@inquiries.patch("/{ledger_id}")
+def set_status(ledger_id: str, body: StatusRequest):
+    """{"status": "ignored"} ignores the question, {"status": "pending"} brings an
+    ignored one back. Its existing inquiries are not changed."""
+    number = _ledger_id(ledger_id)
+    if number is None:
+        return _not_found(ledger_id)
+    try:
+        return admin_answers.set_question_status(number, body.status)
+    except admin_answers.AdminAnswerError as e:
+        return _answer_error(e)
+    except Exception as e:
+        return _error(500, f"could not change the status: {type(e).__name__}: {e}")
+
+
+@inquiries.post("/{ledger_id}/requeue")
+def requeue(ledger_id: str):
+    """Retry: put the answered-but-undelivered inquiries back to waiting; then answer
+    again with POST /answer. Delivered inquiries are never touched."""
+    number = _ledger_id(ledger_id)
+    if number is None:
+        return _not_found(ledger_id)
+    try:
+        ids = admin_answers.requeue_undelivered(number)
+    except admin_answers.AdminAnswerError as e:
+        return _answer_error(e)
+    except Exception as e:
+        return _error(500, f"could not requeue: {type(e).__name__}: {e}")
+    return {"ledger_id": number, "requeued": ids}
+
+
+router.include_router(inquiries, prefix="/inquiries")

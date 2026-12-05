@@ -409,3 +409,43 @@ def test_0006_backfills_existing_rows_and_goes_down_and_up(db, migrate):
     assert _has_0006(db) == (True, True, True)
     assert _version(db) == ("0006_visitors_reply_kind",)
     db.execute("TRUNCATE visitors, conversations, messages RESTART IDENTITY CASCADE")
+
+
+# --- 0007: admin_inquiries.delivery_error ------------------------------------------
+
+@pytest.mark.parametrize(
+    "cols, ok",
+    [
+        ({"status": "answered", "admin_answer": "a", "answered_at": NOW, "delivery_error": "why"}, True),
+        ({"status": "answered", "admin_answer": "a", "answered_at": NOW}, True),
+        ({"status": "waiting", "delivery_error": "why"}, False),
+        ({"status": "delivered", "admin_answer": "a", "answered_at": NOW,
+          "delivered_at": NOW, "delivery_error": "why"}, False),
+    ],
+)
+def test_delivery_error_only_on_answered_inquiries(conn, cols, ok):
+    question_id, conversation_id = _ledger_row(conn, "q"), _conversation(conn)
+    if ok:
+        _inquiry(conn, question_id, conversation_id, **cols)
+        return
+    with pytest.raises(psycopg.errors.CheckViolation) as e:
+        _inquiry(conn, question_id, conversation_id, **cols)
+    assert e.value.diag.constraint_name == "admin_inquiries_delivery_error_check"
+
+
+def test_0007_down_and_up_keeps_inquiries(db, migrate):
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions "
+        "RESTART IDENTITY"
+    )
+    _inquiry(db, _ledger_row(db, "q"), _conversation(db), status="answered",
+             admin_answer="a", answered_at=NOW, delivery_error="why")
+
+    migrate(command.downgrade, "0006_visitors_reply_kind")
+    assert _column(db, "admin_inquiries", "delivery_error") is None
+    assert db.execute("SELECT status FROM admin_inquiries").fetchall() == [("answered",)]
+
+    migrate(command.upgrade, "0007_inquiry_delivery_error")
+    assert _column(db, "admin_inquiries", "delivery_error") == ("text", "YES")
+    assert db.execute("SELECT delivery_error FROM admin_inquiries").fetchall() == [(None,)]
+    db.execute("TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions")
