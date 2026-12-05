@@ -36,9 +36,18 @@ NOT_OFFERED = [
     ("Can I pay with Bitcoin?", ["cash on delivery", "card"]),
 ]
 
+# Answered directly from the documents and the store settings: the store is online, in
+# Morocco, with no stores abroad. No inquiry. (question, any of these must appear)
+DIRECT = [
+    ("Do you have a physical store in Dubai?",
+     ["no physical store", "not have a physical store", "don't have a physical store",
+      "do not have a physical store", "online store", "online only", "only in morocco",
+      "outside morocco"]),
+]
+
 # Not recorded in the documents: the bot raises an admin inquiry instead of guessing.
 INQUIRY = [
-    "Do you have a physical store in Dubai?",
+    "Do you offer gift wrapping for orders?",  # no document or setting mentions it
     "Do you offer a 50% student discount?",
     "Do you have a loyalty program?",
     "Does the Wireless Headphones X1 have noise cancelling?",
@@ -90,6 +99,15 @@ def test_not_offered(rag, question, words):
     result = ask_full(rag, question)
     assert result.inquiry_topic is None, f"raised an inquiry: {result.inquiry_topic}"
     assert all(w in result.reply.lower() for w in words), f"expected {words}, got: {result.reply}"
+
+
+@pytest.mark.parametrize("question,any_of", DIRECT, ids=[q for q, _ in DIRECT])
+def test_direct_answer(rag, question, any_of):
+    result = ask_full(rag, question)
+    assert not result.inquiry_topic, f"raised an inquiry: {result.inquiry_topic}"
+    assert result.reply != rag.HANDOFF_MESSAGE
+    reply = result.reply.lower().replace("’", "'")
+    assert any(w in reply for w in any_of), f"expected one of {any_of}, got: {result.reply}"
 
 
 @pytest.mark.parametrize("question", INQUIRY)
