@@ -242,6 +242,39 @@ def list_questions(include_all=False):
     return [_question(row) for row in rows]
 
 
+# Messages shown around the one that raised an inquiry, on each side.
+INQUIRY_CONTEXT = 3
+
+
+def _inquiry_window(conn, conversation_id, created_at):
+    """The customer message that raised the inquiry, with up to INQUIRY_CONTEXT messages
+    before and after it, oldest first. chat_turn records the inquiry BEFORE it saves the
+    turn's messages, so the trigger is the first customer message saved at or after
+    created_at. (If there is none, the latest one before it.) Without any customer
+    message: the last HISTORY_LIMIT messages, none marked."""
+    rows = conn.execute(
+        "WITH ordered AS ("
+        "  SELECT id, role, content, created_at, row_number() OVER (ORDER BY id) AS n"
+        "  FROM messages WHERE conversation_id = %(c)s"
+        "), trigger AS ("
+        "  SELECT coalesce("
+        "    (SELECT n FROM ordered WHERE role = 'user' AND created_at >= %(t)s ORDER BY n LIMIT 1),"
+        "    (SELECT n FROM ordered WHERE role = 'user' AND created_at < %(t)s ORDER BY n DESC LIMIT 1)"
+        "  ) AS n"
+        ") "
+        "SELECT o.id, o.role, o.content, o.created_at, o.n = t.n "
+        "FROM ordered o, trigger t "
+        "WHERE CASE WHEN t.n IS NULL THEN o.n > (SELECT max(n) FROM ordered) - %(last)s "
+        "           ELSE o.n BETWEEN t.n - %(ctx)s AND t.n + %(ctx)s END "
+        "ORDER BY o.n",
+        {"c": conversation_id, "t": created_at, "last": HISTORY_LIMIT, "ctx": INQUIRY_CONTEXT},
+    ).fetchall()
+    return [
+        {"id": mid, "role": role, "text": text, "created_at": at, "triggered_inquiry": bool(hit)}
+        for mid, role, text, at, hit in rows
+    ]
+
+
 def question_detail(ledger_id):
     """The ledger question and every inquiry under it (waiting, answered, delivered),
     each with the last messages of its conversation. None for an unknown id."""
@@ -264,6 +297,7 @@ def question_detail(ledger_id):
             "WHERE i.unanswered_question_id = %s ORDER BY i.created_at, i.id",
             (ledger_id,),
         ).fetchall()
+        windows = {r[0]: _inquiry_window(conn, r[1], r[4]) for r in rows}
     detail = _question(row[:7])
     detail["approved_answer"], detail["reviewed_at"] = row[7], row[8]
     detail["inquiries"] = []
@@ -287,11 +321,8 @@ def question_detail(ledger_id):
             "delivered_at": delivered_at,
             "delivered": delivered,
             "not_delivered_reason": reason,
-            # the same window the bot and the answer path use (HISTORY_LIMIT)
-            "messages": [
-                {"role": role, "text": text}
-                for role, text in get_history(conversation_id, HISTORY_LIMIT)
-            ],
+            # the message that raised the inquiry and its neighbours, not the latest ones
+            "messages": windows[inquiry_id],
         })
     return detail
 

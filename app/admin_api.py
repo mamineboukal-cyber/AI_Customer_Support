@@ -5,14 +5,14 @@ NO AUTHENTICATION YET: run the app on 127.0.0.1 only (see README).
 """
 from dataclasses import asdict
 
-from fastapi import APIRouter, File, Request, Response, UploadFile
+from fastapi import APIRouter, File, Query, Request, Response, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 from pydantic import BaseModel
 
-from app import admin_data
+from app import admin_conversations, admin_data
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
 from app.rag import admin_answers
 
@@ -257,3 +257,49 @@ def requeue(ledger_id: str):
 
 
 router.include_router(inquiries, prefix="/inquiries")
+
+
+# --- visitors and conversations (read-only) ---
+
+conversations = APIRouter(route_class=DetailErrorRoute)
+
+
+@conversations.get("/visitors")
+def list_visitors(limit: int = Query(20, ge=1, le=100), offset: int = Query(0, ge=0)):
+    """One entry per visitor, most recently active first. Conversations without a
+    visitor are one entry whose id is null."""
+    try:
+        return admin_conversations.list_visitors(limit, offset)
+    except Exception as e:
+        return _error(500, f"could not list the visitors: {type(e).__name__}: {e}")
+
+
+@conversations.get("/visitors/{visitor_id}/conversations")
+def visitor_conversations(visitor_id: str):
+    """One visitor's conversations, newest first. The word null means the conversations
+    that have no visitor."""
+    visitor = admin_conversations.parse_visitor_id(visitor_id)
+    not_found = _error(404, f"visitor {visitor_id} not found")
+    if visitor is None:
+        return not_found
+    try:
+        found = admin_conversations.visitor_conversations(visitor)
+    except Exception as e:
+        return _error(500, f"could not list the conversations: {type(e).__name__}: {e}")
+    return found if found is not None else not_found
+
+
+@conversations.get("/conversations/{conversation_id}")
+def conversation_detail(conversation_id: str):
+    """The whole conversation in order, and the inquiries raised in it."""
+    not_found = _error(404, f"conversation {conversation_id} not found")
+    if not (conversation_id.isascii() and conversation_id.isdigit()):
+        return not_found
+    try:
+        found = admin_conversations.conversation_detail(int(conversation_id))
+    except Exception as e:
+        return _error(500, f"could not read the conversation: {type(e).__name__}: {e}")
+    return found if found is not None else not_found
+
+
+router.include_router(conversations)

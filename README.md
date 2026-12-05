@@ -20,7 +20,9 @@ The admin routes have **no login yet**:
 - `GET /admin/inquiries?status=waiting|all`: the questions the bot could not answer,
   most waiting customers first.
 - `GET /admin/inquiries/{id}`: one question with every conversation that asked it,
-  their last messages, and whether the answer was delivered (or why not).
+  and whether the answer was delivered (or why not). Each conversation shows the
+  customer message that raised the inquiry (marked `"triggered_inquiry": true`) with up
+  to 3 messages before and 3 after it, oldest first.
 - `POST /admin/inquiries/{id}/answer` with `{"text": "..."}`: answers everyone waiting,
   exactly like `python -m app.admin answer`. One Gemini call per waiting conversation,
   one after another, inside the request.
@@ -29,6 +31,19 @@ The admin routes have **no login yet**:
   promised an answer) or bring it back.
 - `POST /admin/inquiries/{id}/requeue`: puts the answers that could not be delivered
   back to waiting, to answer them again. Delivered answers are never sent twice.
+- `GET /admin/visitors?limit=20&offset=0`: one entry per visitor (an anonymous browser)
+  with its number of conversations and messages, first and last activity, and how many
+  of the bot's replies were handoffs and inquiries. Most recently active first;
+  `limit` is 1 to 100; the answer includes the `total`. Conversations that have no
+  visitor (from before visitors existed) are one entry whose `id` is `null`.
+- `GET /admin/visitors/{visitor_id}/conversations`: that visitor's conversations, newest
+  first, each with its session id, message count, first and last message time, a
+  100-character preview of the first customer message, and its handoff and inquiry
+  counts. Use the word `null` for the conversations without a visitor. 404 for an
+  unknown visitor.
+- `GET /admin/conversations/{id}`: the whole conversation in order (each message with
+  its id, role, text, time and reply kind) and the inquiries raised in it (inquiry id,
+  ledger id, topic, status). 404 if unknown.
 
 Anyone who can reach the server can read these numbers and conversations, add or
 delete documents in the bot's knowledge base, and send answers to customers. Until
