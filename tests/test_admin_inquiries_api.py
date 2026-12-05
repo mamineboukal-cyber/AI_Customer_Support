@@ -132,6 +132,11 @@ def test_detail_lists_every_inquiry_with_its_conversation(memory_db):
     long_chat = _conversation(db, *[("user" if i % 2 == 0 else "assistant", f"m{i}") for i in range(8)])
     visitor = db.execute("INSERT INTO visitors DEFAULT VALUES RETURNING id").fetchone()[0]
     db.execute("UPDATE conversations SET visitor_id = %s WHERE id = %s", (visitor, long_chat))
+    # m0 and m1 were saved before the inquiry, m2 right after it: m2 raised it.
+    for i, (message_id,) in enumerate(db.execute(
+            "SELECT id FROM messages WHERE conversation_id = %s ORDER BY id", (long_chat,)).fetchall()):
+        db.execute("UPDATE messages SET created_at = %s WHERE id = %s",
+                   (T0 + timedelta(hours=3, minutes=i, seconds=-90), message_id))
     waiting = inquiry(db, ledger_id, T0 + timedelta(hours=3), conversation=long_chat)
     delivered = inquiry(db, ledger_id, T0 + timedelta(hours=1), status="delivered")
     failed = inquiry(db, ledger_id, T0 + timedelta(hours=2), status="answered")
@@ -153,11 +158,11 @@ def test_detail_lists_every_inquiry_with_its_conversation(memory_db):
     assert (w["status"], w["delivered"], w["not_delivered_reason"]) == ("waiting", None, None)
     assert (w["conversation_id"], w["visitor_id"]) == (long_chat, str(visitor))
     assert d["visitor_id"] is None
-    # The last 6 messages, oldest first, like the bot's own history window.
-    assert w["messages"] == [
-        {"role": "user" if i % 2 == 0 else "assistant", "text": f"m{i}"} for i in range(2, 8)
+    # The message that raised it (m2) and up to 3 on each side: m0..m5, not the last 6.
+    assert [(m["role"], m["text"], m["triggered_inquiry"]) for m in w["messages"]] == [
+        ("user" if i % 2 == 0 else "assistant", f"m{i}", i == 2) for i in range(0, 6)
     ]
-    assert d["messages"] == [{"role": r, "text": t} for r, t in ASKED]
+    assert [(m["role"], m["text"]) for m in d["messages"]] == list(ASKED)
 
 
 def test_detail_of_an_old_failure_without_a_stored_reason(memory_db):
