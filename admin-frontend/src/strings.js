@@ -245,6 +245,59 @@ const STRINGS = {
     noInquiries: "None.",
   },
 
+  settings: {
+    intro: "Texts of the customer chat page and facts about the store that the bot is given.",
+    groups: {
+      ui: "Chat page texts",
+      store: "Store facts",
+    },
+    groupHelp: {
+      ui: "Shown to customers on the chat page.",
+      store: "Given to the bot in its instructions for every question. One line each: line breaks are refused.",
+    },
+    labels: {
+      bot_name: "Bot name",
+      welcome_message: "Welcome message",
+      handoff_notice: "Handoff notice",
+      error_message: "Error message",
+      store_name: "Store name",
+      store_about: "About the store",
+      support_hours: "Support hours",
+      support_email: "Support email",
+    },
+    help: {
+      bot_name: "Chat page: the name in the header.",
+      welcome_message: "Chat page: the first message a customer sees.",
+      handoff_notice: "Chat page: the bot's reply when it cannot answer and hands the question over.",
+      error_message:
+        "Chat page: the bot's reply when something goes wrong on the server, also shown when the page cannot reach the server.",
+      store_name: "Bot instructions: the store's name.",
+      store_about: "Bot instructions: what the store is and what it sells.",
+      support_hours: "Bot instructions: when the support team can be reached.",
+      support_email: "Bot instructions: the address the bot gives to customers.",
+    },
+    emailRule: "Must be an email address such as support@example.com.",
+    counter: (n, max) => `${n} / ${max}`,
+    overLimit: "over the limit",
+    lastChanged: (date) => `Last changed ${date}`,
+    loading: "Loading the settings…",
+    loadError: (reason) => `Could not load the settings: ${reason}`,
+    none: "The server returned no settings.",
+    save: "Save changes",
+    saving: "Saving…",
+    unchanged: "No changes to save.",
+    changedCount: (n) => (n === 1 ? "1 setting changed, not saved yet." : `${n} settings changed, not saved yet.`),
+    saved: (labels) => `Saved: ${labels.join(", ")}.`,
+    refused: (reason) =>
+      `Nothing was saved: the server accepts all the changes together or none of them. ${reason}`,
+    saveNetwork: (reason) => `Could not save: ${reason} Your changes are still in the form.`,
+    leaveTitle: "Leave without saving?",
+    leaveText: (n) =>
+      n === 1 ? "Your change to 1 setting will be lost." : `Your changes to ${n} settings will be lost.`,
+    leave: "Leave",
+    stay: "Stay",
+  },
+
   // api.js errors that do not come with the server's own text
   errors: {
     network: "the server could not be reached. Is the API running on 127.0.0.1:8000?",
