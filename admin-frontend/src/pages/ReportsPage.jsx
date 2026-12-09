@@ -5,6 +5,7 @@ import { formatDate, formatNumber, formatWeek } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
+import GenerateReport from "../components/GenerateReport";
 
 const T = STRINGS.reports;
 
@@ -18,6 +19,8 @@ export default function ReportsPage() {
       <p className="page__intro">
         {T.intro} {T.honesty}
       </p>
+
+      <GenerateReport existing={(reports ?? []).map((r) => r.week_start)} onDone={request.reload} />
 
       <section className="card" aria-labelledby="reports-title" aria-busy={request.loading}>
         <div className="card__head">

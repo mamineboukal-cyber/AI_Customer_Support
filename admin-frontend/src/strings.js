@@ -344,6 +344,32 @@ const STRINGS = {
     themeCounts: (q, i, w) =>
       `${q} ${q === 1 ? "question" : "questions"} · ${i} ${i === 1 ? "inquiry" : "inquiries"} · ${w} ${w === 1 ? "customer" : "customers"} waiting`,
     itemInquiries: (n) => (n === 1 ? "1 inquiry" : `${n} inquiries`),
+
+    generateTitle: "Generate a report",
+    generateHint:
+      "Only finished weeks can be reported, one report per week. Generating calls the AI model once and saves the report.",
+    weekLabel: "Week",
+    lastWeekOption: (range) => `Last finished week (${range})`,
+    weekOption: (range) => range,
+    hasReport: "report saved",
+    generate: "Generate report",
+    confirmTitle: "Generate the report?",
+    confirmWeek: (label) => `Week: ${label}.`,
+    confirmText:
+      "This calls the AI model once to group the week's unanswered questions into themes, then saves a report. Every number is counted by the server's code. It can take a while.",
+    confirmGenerate: "Generate",
+    working: "Generating the report… the AI model is grouping the questions, this can take a while.",
+    workingShort: "Generating…",
+    generated: (range) => `Report saved for the week of ${range}.`,
+    openReport: "Open the report",
+    exists: (reason) => `${reason}.`,
+    replace: "Replace it",
+    replaceTitle: "Replace the saved report?",
+    replaceText:
+      "The report already saved for this week will be overwritten by a new one. This calls the AI model again and can take a while.",
+    confirmReplace: "Replace",
+    failed: (reason) => `The report was not generated: ${reason}`,
+    nothingSaved: "Nothing was saved.",
   },
 
   // api.js errors that do not come with the server's own text

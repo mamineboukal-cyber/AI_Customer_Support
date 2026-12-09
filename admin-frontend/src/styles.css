@@ -223,3 +223,5 @@ button:disabled { cursor: default; opacity: 0.6; }
 .theme { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
 .theme__name { margin: 0; font-size: 1rem; }
 .theme .muted { margin: 2px 0 4px; }
+.toolbar-label { color: var(--muted); }
+.toolbar-label select { font: inherit; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: var(--card); }
