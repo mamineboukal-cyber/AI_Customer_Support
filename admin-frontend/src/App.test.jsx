@@ -26,11 +26,11 @@ describe("App shell", () => {
     expect(nav().getByRole("link", { name: "Home" })).not.toHaveAttribute("aria-current");
   });
 
-  it("shows Coming soon with the section title for unbuilt sections", () => {
+  it("opens Home at / with its title, and no section is Coming soon", () => {
     renderAt("/");
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
-    expect(screen.getByText("Coming soon")).toBeInTheDocument();
     expect(document.title).toBe("Home · MoroccoTech Admin");
+    expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
   });
 
   it("navigates when a section is clicked", async () => {

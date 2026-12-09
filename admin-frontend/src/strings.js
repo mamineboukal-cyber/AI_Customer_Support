@@ -32,8 +32,6 @@ const STRINGS = {
     showing: (from, to, total) => `${from}–${to} of ${total}`,
   },
 
-  comingSoon: "Coming soon",
-  comingSoonText: "This section is not built yet.",
 
   documents: {
     intro: "The files the bot answers from. Upload a PDF to add or update one.",
@@ -370,6 +368,43 @@ const STRINGS = {
     confirmReplace: "Replace",
     failed: (reason) => `The report was not generated: ${reason}`,
     nothingSaved: "Nothing was saved.",
+  },
+
+  home: {
+    greeting: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" },
+    bannerText: "Here is how the MoroccoTech support chat is doing.",
+    bannerDay: (day) => `Today is ${day} in Casablanca.`,
+    bannerWaiting: (n) =>
+      n === 0
+        ? "No customer is waiting for an answer."
+        : n === 1
+          ? "1 customer question is waiting for an answer."
+          : `${n} customer questions are waiting for an answer.`,
+    statsLabel: "Today's numbers",
+    stats: {
+      conversations_today: "Conversations today",
+      handoffs_today: "Handoffs today",
+      inquiries_today: "Follow-up promises today",
+      waiting_inquiries: "Waiting inquiries",
+      documents: "Documents",
+    },
+    statHints: {
+      conversations_today: "with at least one message today",
+      handoffs_today: "bot replies that handed over",
+      inquiries_today: "bot replies promising to come back",
+      waiting_inquiries: "all days: one per customer and question",
+      documents: "in the knowledge base",
+    },
+    statsNote: (zone) =>
+      `"Today" is the calendar day in Casablanca (${zone}), from midnight to midnight. Waiting inquiries and documents are totals, not only today's.`,
+    statsLoading: "Loading today's numbers…",
+    statsError: (reason) => `Could not load today's numbers: ${reason}`,
+
+    quickTitle: "Quick actions",
+    quickUpload: "Upload a document",
+    quickInquiries: "Open inquiries",
+    quickSettings: "Open settings",
+
   },
 
   // api.js errors that do not come with the server's own text
