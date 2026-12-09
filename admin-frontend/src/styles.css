@@ -199,3 +199,27 @@ button:disabled { cursor: default; opacity: 0.6; }
   position: sticky; bottom: 0; display: flex; align-items: center; gap: 14px;
   padding: 12px 0; background: var(--bg);
 }
+
+/* --- number cards --- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin: 8px 0 10px; }
+.stat {
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 16px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--card);
+}
+.stat__value { font-size: 1.7rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.stat__label { color: var(--text); font-size: 0.9rem; }
+.stat__hint { color: var(--muted); font-size: 0.8rem; }
+
+/* --- chart --- */
+.chart { margin: 8px 0 0; max-width: 640px; }
+.chart__svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart__svg g:focus { outline: none; }
+.chart__svg g:focus-visible rect { stroke: var(--text); stroke-width: 1; }
+.chart__baseline { stroke: var(--border); stroke-width: 1; }
+.chart__day { fill: var(--muted); font-size: 12px; }
+.chart__value { fill: var(--text); font-size: 12px; font-weight: 600; }
+
+/* --- themes --- */
+.theme { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+.theme__name { margin: 0; font-size: 1rem; }
+.theme .muted { margin: 2px 0 4px; }

@@ -316,6 +316,34 @@ const STRINGS = {
       "A weekly report shows how busy the chat was and which themes customers asked about that the bot could not answer, so you know which documents to add. Generate the first one with the button above.",
     weekLink: (range) => `Week of ${range}`,
 
+    back: "All reports",
+    detailTitle: (range) => `Week of ${range}`,
+    detailLoading: "Loading the report…",
+    detailError: (reason) => `Could not load the report: ${reason}`,
+    weekSpan: (from, to, zone) => `${from} to ${to}, Casablanca time (${zone}).`,
+    created: (date) => `Created ${date}.`,
+    totalsTitle: "The week in numbers",
+    totals: {
+      conversations: "Conversations",
+      messages: "Messages",
+      handoffs: "Handoffs",
+      errors: "Errors",
+      inquiries: "Inquiries",
+      questions: "Questions",
+      customers_waiting: "Customers waiting",
+    },
+    totalsHelp:
+      "Conversations: those with at least one message that week. Inquiries: customer questions the bot promised to come back to. Questions: different questions among them. Customers waiting: still waiting when the report was created.",
+    chartTitle: "Inquiries per day",
+    chartLabel: (total) => `Bar chart of inquiries per day, ${total} in the week.`,
+    chartDay: "Day",
+    chartValue: "Inquiries",
+    chartTip: (day, n) => `${day}: ${n} ${n === 1 ? "inquiry" : "inquiries"}`,
+    themesTitle: (n) => `Themes (${n})`,
+    noThemes: "No question went unanswered this week, so there are no themes.",
+    themeCounts: (q, i, w) =>
+      `${q} ${q === 1 ? "question" : "questions"} · ${i} ${i === 1 ? "inquiry" : "inquiries"} · ${w} ${w === 1 ? "customer" : "customers"} waiting`,
+    itemInquiries: (n) => (n === 1 ? "1 inquiry" : `${n} inquiries`),
   },
 
   // api.js errors that do not come with the server's own text
