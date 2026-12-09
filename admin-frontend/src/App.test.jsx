@@ -1,17 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
-import App from "./App";
+import { renderRoute } from "./test-utils";
 
 function renderAt(path) {
-  // Documents loads its list on mount: answer with an empty list.
+  // Pages load their data on mount: answer every request with an empty body.
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ documents: [] }), { status: 200 })));
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <App />
-    </MemoryRouter>,
-  );
+  return renderRoute(path);
 }
 
 function nav() {

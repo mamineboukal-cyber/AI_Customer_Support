@@ -1,0 +1,175 @@
+import { describe, expect, it } from "vitest";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { json, renderRoute, server } from "../test-utils";
+
+const AT = "2026-12-01T09:00:00+00:00";
+// The shape of GET /admin/settings, in the order of app/settings.py.
+const SETTINGS = [
+  { key: "bot_name", value: "Zelli", kind: "ui", updated_at: AT },
+  { key: "welcome_message", value: "Hi! I'm Zelli, how can I help you today?", kind: "ui", updated_at: AT },
+  { key: "handoff_notice", value: "Sorry, I could not answer that.", kind: "ui", updated_at: AT },
+  { key: "error_message", value: "Sorry, something went wrong.", kind: "ui", updated_at: AT },
+  { key: "store_name", value: "MoroccoTech", kind: "store", updated_at: AT },
+  { key: "store_about", value: "An online electronics store.", kind: "store", updated_at: AT },
+  { key: "support_hours", value: "Monday to Friday, 09:00-18:00", kind: "store", updated_at: AT },
+  { key: "support_email", value: "support@moroccotech.example", kind: "store", updated_at: AT },
+];
+
+const GET = "GET /admin/settings";
+const PATCH = "PATCH /admin/settings";
+
+function withValue(key, value) {
+  return SETTINGS.map((s) => (s.key === key ? { ...s, value, updated_at: "2026-12-09T10:00:00+00:00" } : s));
+}
+
+async function openSettings() {
+  const result = renderRoute("/settings");
+  await screen.findByLabelText("Bot name");
+  return result;
+}
+
+function counterOf(label) {
+  return screen.getByLabelText(label).closest(".field").querySelector(".counter");
+}
+
+describe("settings", () => {
+  it("shows the settings grouped, with labels, help and the email rule", async () => {
+    server({ [GET]: [json(200, { settings: SETTINGS })] });
+    renderRoute("/settings");
+    expect(screen.getByText("Loading the settings…")).toBeInTheDocument();
+    const ui = (await screen.findByRole("heading", { name: "Chat page texts" })).closest("section");
+    const store = screen.getByRole("heading", { name: "Store facts" }).closest("section");
+    expect(within(ui).getAllByRole("textbox").map((t) => t.id)).toEqual([
+      "setting-bot_name",
+      "setting-welcome_message",
+      "setting-handoff_notice",
+      "setting-error_message",
+    ]);
+    expect(within(store).getByLabelText("Support email")).toHaveValue("support@moroccotech.example");
+    expect(within(store).getByText(/Must be an email address such as support@example.com/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Bot name")).toHaveAccessibleDescription("Chat page: the name in the header.");
+    expect(screen.getByLabelText("Store name")).toHaveAccessibleDescription("Bot instructions: the store's name.");
+  });
+
+  it("shows only the keys the API returns", async () => {
+    server({ [GET]: [json(200, { settings: SETTINGS.filter((s) => s.kind === "ui") })] });
+    await openSettings();
+    expect(screen.queryByRole("heading", { name: "Store facts" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Store name")).not.toBeInTheDocument();
+  });
+
+  it("counts characters live against each maximum, without blocking", async () => {
+    server({ [GET]: [json(200, { settings: SETTINGS })] });
+    await openSettings();
+    expect(counterOf("Bot name")).toHaveTextContent("5 / 40");
+    expect(counterOf("About the store")).toHaveTextContent("28 / 600");
+    const name = screen.getByLabelText("Bot name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "x".repeat(41));
+    expect(name).toHaveValue("x".repeat(41)); // nothing cut: the server decides
+    expect(counterOf("Bot name")).toHaveTextContent("41 / 40 (over the limit)");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  });
+
+  it("enables Save only when something changed", async () => {
+    server({ [GET]: [json(200, { settings: SETTINGS })] });
+    await openSettings();
+    const save = screen.getByRole("button", { name: "Save changes" });
+    expect(save).toBeDisabled();
+    expect(screen.getByText("No changes to save.")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Bot name"), "!");
+    expect(save).toBeEnabled();
+    expect(screen.getByText("1 setting changed, not saved yet.")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Bot name"), "{Backspace}");
+    expect(save).toBeDisabled();
+  });
+
+  it("saves only the changed keys and shows success", async () => {
+    let finish;
+    const s = server({
+      [GET]: [json(200, { settings: SETTINGS })],
+      [PATCH]: [() => new Promise((resolve) => (finish = resolve))],
+    });
+    await openSettings();
+    const hours = screen.getByLabelText("Support hours");
+    await userEvent.clear(hours);
+    await userEvent.type(hours, "Every day, 10:00-20:00 ");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    expect(hours).toBeDisabled();
+    expect(s.body(PATCH)).toEqual({ support_hours: "Every day, 10:00-20:00 " });
+
+    finish(json(200, { settings: withValue("support_hours", "Every day, 10:00-20:00") }));
+    expect(await screen.findByText("Saved: Support hours.")).toBeInTheDocument();
+    expect(hours).toHaveValue("Every day, 10:00-20:00"); // the server's trimmed value
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(s.count(PATCH)).toBe(1);
+  });
+
+  it("shows the server's refusal and says nothing was saved", async () => {
+    server({
+      [GET]: [json(200, { settings: SETTINGS })],
+      [PATCH]: [json(422, { detail: "support_email: must be an email address such as support@example.com" })],
+    });
+    await openSettings();
+    const email = screen.getByLabelText("Support email");
+    await userEvent.clear(email);
+    await userEvent.type(email, "not-an-email");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nothing was saved: the server accepts all the changes together or none of them. support_email: must be an email address such as support@example.com",
+    );
+    expect(email).toHaveValue("not-an-email");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  });
+
+  it("shows the load error and retries", async () => {
+    server({
+      [GET]: [json(500, { detail: "could not read the settings: OperationalError: down" }), json(200, { settings: SETTINGS })],
+    });
+    renderRoute("/settings");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not load the settings: could not read the settings: OperationalError: down",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByLabelText("Bot name")).toHaveValue("Zelli");
+  });
+
+  it("warns before leaving with unsaved changes", async () => {
+    server({ [GET]: [json(200, { settings: SETTINGS })], "GET /admin/documents": [json(200, { documents: [] })] });
+    const { router } = await openSettings();
+    await userEvent.type(screen.getByLabelText("Bot name"), "!");
+
+    const nav = within(screen.getByRole("navigation", { name: "Sections" }));
+    await userEvent.click(nav.getByRole("link", { name: "Documents" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Leave without saving?" });
+    expect(dialog).toHaveTextContent("Your change to 1 setting will be lost.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Stay" }));
+    expect(router.state.location.pathname).toBe("/settings");
+    expect(screen.getByLabelText("Bot name")).toHaveValue("Zelli!");
+
+    await userEvent.click(nav.getByRole("link", { name: "Documents" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/documents"));
+  });
+
+  it("does not warn without changes, and warns on tab close only while changed", async () => {
+    server({ [GET]: [json(200, { settings: SETTINGS })], "GET /admin/documents": [json(200, { documents: [] })] });
+    const { router } = await openSettings();
+    const unload = () => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(unload()).toBe(false);
+    fireEvent.change(screen.getByLabelText("Bot name"), { target: { value: "Zelli 2" } });
+    expect(unload()).toBe(true);
+    fireEvent.change(screen.getByLabelText("Bot name"), { target: { value: "Zelli" } });
+    expect(unload()).toBe(false);
+
+    await userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("link", { name: "Documents" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/documents"));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+});

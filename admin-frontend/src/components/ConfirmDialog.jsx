@@ -2,7 +2,8 @@ import { useEffect, useId } from "react";
 
 // A modal confirmation. Escape and the backdrop cancel, except while `busy`.
 // Focus starts on Cancel, so pressing Enter by reflex does not delete anything.
-export default function ConfirmDialog({ title, children, confirmLabel, cancelLabel, busy, onConfirm, onCancel }) {
+// `confirmTone`: "danger" (default, red) or "primary".
+export default function ConfirmDialog({ title, children, confirmLabel, cancelLabel, busy, onConfirm, onCancel, confirmTone = "danger" }) {
   const titleId = useId();
   const bodyId = useId();
 
@@ -23,7 +24,7 @@ export default function ConfirmDialog({ title, children, confirmLabel, cancelLab
           <button type="button" className="btn" onClick={onCancel} disabled={busy} autoFocus>
             {cancelLabel}
           </button>
-          <button type="button" className="btn btn--danger" onClick={onConfirm} disabled={busy}>
+          <button type="button" className={`btn btn--${confirmTone}`} onClick={onConfirm} disabled={busy}>
             {confirmLabel}
           </button>
         </div>

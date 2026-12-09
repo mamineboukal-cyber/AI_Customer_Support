@@ -1,30 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import DocumentsPage from "./DocumentsPage";
+import { json, server } from "../test-utils";
 
 const FAQ = { id: 1, name: "faq.md", title: "FAQ", category: null, chunks: 12, created_at: "2026-11-01T09:00:00+00:00", updated_at: "2026-12-01T10:30:00+00:00" };
 const PHONES = { id: 2, name: "phones.pdf", title: "phones", category: null, chunks: 5, created_at: "2026-11-02T09:00:00+00:00", updated_at: "2026-11-20T08:00:00+00:00" };
-
-function json(status, body) {
-  return new Response(body === undefined ? null : JSON.stringify(body), { status });
-}
-
-// A fake server: `routes` maps "METHOD /path" to a list of responses served in turn
-// (the last one repeats). Every call is recorded.
-function server(routes) {
-  const calls = [];
-  const fn = vi.fn(async (url, options = {}) => {
-    const key = `${options.method ?? "GET"} ${url}`;
-    calls.push(key);
-    const queue = routes[key];
-    if (!queue) throw new Error(`unexpected request ${key}`);
-    const next = queue.length > 1 ? queue.shift() : queue[0];
-    return typeof next === "function" ? next() : next.clone();
-  });
-  vi.stubGlobal("fetch", fn);
-  return { fn, calls, count: (key) => calls.filter((c) => c === key).length };
-}
 
 const pdf = (name = "phones.pdf") => new File(["%PDF-1.4 test"], name, { type: "application/pdf" });
 

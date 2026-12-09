@@ -1,5 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, deleteDocument, listDocuments, uploadDocument } from "./api";
+import {
+  ApiError,
+  answerInquiry,
+  deleteDocument,
+  getConversation,
+  getInquiry,
+  getSettings,
+  getVisitorConversations,
+  listDocuments,
+  listInquiries,
+  listVisitors,
+  requeueInquiry,
+  setInquiryStatus,
+  updateSettings,
+  uploadDocument,
+} from "./api";
 import STRINGS from "./strings";
 
 function mockFetch(status, body) {
@@ -70,5 +85,92 @@ describe("deleteDocument", () => {
   it("uses the server's 404 text", async () => {
     mockFetch(404, { detail: "document 7 not found" });
     await expect(deleteDocument(7)).rejects.toMatchObject({ message: "document 7 not found", status: 404 });
+  });
+});
+
+describe("inquiries", () => {
+  const Q = { id: 3, topic: "do you sell ps5", status: "pending", frequency: 2, waiting: 2, first_asked: "2026-12-01T10:00:00+00:00", last_asked: "2026-12-02T10:00:00+00:00" };
+
+  it("lists with the status filter and keeps the API's fields", async () => {
+    const fetch = mockFetch(200, { status: "all", questions: [Q, { id: "bad" }] });
+    expect(await listInquiries("all")).toEqual([Q]);
+    expect(fetch).toHaveBeenCalledWith("/admin/inquiries?status=all", undefined);
+  });
+
+  it("reads one question with its inquiries", async () => {
+    mockFetch(200, { ...Q, approved_answer: null, reviewed_at: null, inquiries: [{ inquiry_id: 9, messages: [] }] });
+    const q = await getInquiry(3);
+    expect(q.topic).toBe("do you sell ps5");
+    expect(q.inquiries[0].inquiry_id).toBe(9);
+  });
+
+  it("posts the answer as JSON", async () => {
+    const fetch = mockFetch(200, { ledger_id: 3, delivered: 1, total: 2, results: [] });
+    await answerInquiry(3, "Yes, from Monday.");
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toBe("/admin/inquiries/3/answer");
+    expect(options.method).toBe("POST");
+    expect(options.headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(options.body)).toEqual({ text: "Yes, from Monday." });
+  });
+
+  it("keeps the server's rejection text", async () => {
+    mockFetch(409, { detail: "no waiting inquiries for ledger question 3" });
+    await expect(answerInquiry(3, "x")).rejects.toMatchObject({
+      message: "no waiting inquiries for ledger question 3",
+      status: 409,
+    });
+  });
+
+  it("changes the status with PATCH and requeues with POST", async () => {
+    let fetch = mockFetch(200, { ...Q, status: "ignored" });
+    expect((await setInquiryStatus(3, "ignored")).status).toBe("ignored");
+    expect(fetch.mock.calls[0][1].method).toBe("PATCH");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ status: "ignored" });
+
+    fetch = mockFetch(200, { ledger_id: 3, requeued: [4, 5] });
+    expect((await requeueInquiry(3)).requeued).toEqual([4, 5]);
+    expect(fetch.mock.calls[0][0]).toBe("/admin/inquiries/3/requeue");
+  });
+});
+
+describe("conversations", () => {
+  it("lists visitors with limit and offset", async () => {
+    const fetch = mockFetch(200, { total: 1, limit: 20, offset: 40, visitors: [{ id: null, conversations: 2 }] });
+    expect((await listVisitors(20, 40)).visitors[0].id).toBeNull();
+    expect(fetch).toHaveBeenCalledWith("/admin/visitors?limit=20&offset=40", undefined);
+  });
+
+  it("reads the conversations of the no-visitor group with the word null", async () => {
+    const fetch = mockFetch(200, { visitor_id: null, total: 0, conversations: [] });
+    await getVisitorConversations("null");
+    expect(fetch).toHaveBeenCalledWith("/admin/visitors/null/conversations", undefined);
+  });
+
+  it("reads one conversation and keeps the 404 text", async () => {
+    mockFetch(200, { id: 5, session_id: "s", visitor_id: null, started_at: null, messages: [], inquiries: [] });
+    expect((await getConversation(5)).id).toBe(5);
+    mockFetch(404, { detail: "conversation 5 not found" });
+    await expect(getConversation(5)).rejects.toThrow("conversation 5 not found");
+  });
+});
+
+describe("settings", () => {
+  const S = { key: "bot_name", value: "Zelli", kind: "ui", updated_at: "2026-12-01T09:00:00+00:00" };
+
+  it("reads the settings list", async () => {
+    mockFetch(200, { settings: [S, { key: 3 }] });
+    expect(await getSettings()).toEqual([S]);
+  });
+
+  it("sends only the given keys with PATCH and keeps the 422 text", async () => {
+    const fetch = mockFetch(200, { settings: [S] });
+    await updateSettings({ bot_name: "Zelli" });
+    expect(fetch.mock.calls[0][0]).toBe("/admin/settings");
+    expect(fetch.mock.calls[0][1].method).toBe("PATCH");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ bot_name: "Zelli" });
+
+    mockFetch(422, { detail: "bot_name: must not be empty" });
+    await expect(updateSettings({ bot_name: "" })).rejects.toMatchObject({ message: "bot_name: must not be empty", status: 422 });
   });
 });
