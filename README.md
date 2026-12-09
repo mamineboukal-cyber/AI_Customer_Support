@@ -31,6 +31,26 @@ documents never touches it.
 
 After pulling this change, run `alembic upgrade head` to create and seed the table.
 
+## Weekly report
+
+Once a week the admin sees which topics customers asked about that the bot could not
+answer. A week is Monday 00:00 to the next Monday 00:00 in `Africa/Casablanca` (the
+zone of `/admin/stats`); by default the report covers the last full week.
+
+- The week's ledger questions are those with an inquiry raised that week. Only their
+  topics and ids are sent to the model, in one call, and it returns themes with the
+  ids in each. Code checks the answer: every question ends up in exactly one theme,
+  ids the model invented are dropped, forgotten ones go to "Other", theme names are
+  trimmed and cut to 60 characters. Any number the model writes is ignored.
+- Code counts everything: per theme the questions, the inquiries and the customers
+  still waiting (distinct conversations with a waiting inquiry); for the week the
+  conversations, messages, handoffs, errors and inquiries, and the inquiries per day.
+- A week with no inquiries gives a report without calling the model.
+- One report per week (table `reports`, migration 0009).
+
+From the command line: `python -m app.admin report [--week-start YYYY-MM-DD]
+[--replace]` (exit code 0 saved, 1 the model's grouping was unusable, 2 refused).
+
 ## Admin routes (`/admin/...`): no authentication yet
 
 The admin routes have **no login yet**:
@@ -77,6 +97,13 @@ The admin routes have **no login yet**:
   once, all or nothing. Values are trimmed and must not be empty; an unknown key, an
   empty or too long value is refused with 422 and nothing is saved. The keys are fixed
   in `app/settings.py`: they can be edited, never added or deleted.
+- `POST /admin/reports/weekly` with an optional `{"week_start": "YYYY-MM-DD",
+  "replace": false}`: builds and saves the weekly report (see below). 409 if that week
+  already has a report and `replace` is not true; 502 if the model's grouping is
+  unusable (nothing is saved); 422 for a week_start that is not a Monday or a week
+  that is not over yet.
+- `GET /admin/reports`: the saved reports, newest week first (id, week, created_at,
+  number of groups, total inquiries). `GET /admin/reports/{id}`: one whole report.
 
 Anyone who can reach the server can read these numbers and conversations, add or
 delete documents in the bot's knowledge base, and send answers to customers. Until
