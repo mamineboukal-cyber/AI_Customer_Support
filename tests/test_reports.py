@@ -249,6 +249,29 @@ def test_the_week_ends_at_local_midnight_between_sunday_and_monday(rdb, model):
         assert nxt["inquiries_per_day"][0]["inquiries"] == len(times) - len(inside)
 
 
+def test_in_a_utc_plus_one_week_sunday_2330_utc_is_already_the_next_week(rdb, model):
+    # July 2026: Morocco is UTC+1 (outside Ramadan) in the time-zone data, so local
+    # midnight is 23:00 UTC. (The first assertion checks that, so a change in the
+    # server's time-zone data shows up here, not as a confusing count.)
+    week = date(2026, 7, 13)
+    assert local_midnight_utc(date(2026, 7, 20)) == datetime(2026, 7, 19, 23, 0, tzinfo=UTC)
+    assert local_midnight_utc(week) == datetime(2026, 7, 12, 23, 0, tzinfo=UTC)
+    q = ledger(rdb, "late question")
+    for when in (
+        datetime(2026, 7, 19, 22, 30, tzinfo=UTC),  # Sunday 23:30 local: this week
+        datetime(2026, 7, 19, 23, 30, tzinfo=UTC),  # Monday 00:30 local: next week
+        datetime(2026, 7, 20, 0, 30, tzinfo=UTC),   # Monday 01:30 local: next week
+        datetime(2026, 7, 12, 23, 30, tzinfo=UTC),  # Monday 00:30 local: this week (its start)
+    ):
+        message(rdb, inquiry(rdb, q, when), "user", when)
+    model({"groups": [{"theme": "Late", "question_ids": [q]}]})
+
+    r = post(week_start=str(week)).json()
+
+    assert (r["totals"]["inquiries"], r["totals"]["messages"]) == (2, 2)
+    assert [d["inquiries"] for d in r["inquiries_per_day"]] == [1, 0, 0, 0, 0, 0, 1]
+
+
 def test_the_week_starts_at_local_midnight_on_monday(rdb, model):
     start = local_midnight_utc(WEEK)
     q = ledger(rdb, "early question")
