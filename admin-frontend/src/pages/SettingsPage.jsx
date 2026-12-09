@@ -30,7 +30,7 @@ function Field({ setting, value, onChange, disabled }) {
   const over = field && count > field.maxLength;
   const Input = field?.multiline ? "textarea" : "input";
   return (
-    <div className="field">
+    <div className={field?.multiline ? "field field--wide" : "field"}>
       <label htmlFor={id} className="field__label">{label(key)}</label>
       <p className="muted small" id={helpId}>
         {T.help[key]}
@@ -135,15 +135,22 @@ export default function SettingsPage() {
 
       {settings && settings.length > 0 && (
         <form onSubmit={save} noValidate>
+          <div className="settings-groups">
           {groups.map((g) => (
-            <section key={g.kind} className="card" aria-labelledby={`group-${g.kind}`}>
-              <h2 className="card__title" id={`group-${g.kind}`}>{T.groups[g.kind] ?? g.kind}</h2>
-              {T.groupHelp[g.kind] && <p className="muted small">{T.groupHelp[g.kind]}</p>}
-              {g.items.map((s) => (
-                <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} />
-              ))}
+            <section key={g.kind} className="card settings-group" aria-labelledby={`group-${g.kind}`}>
+              {/* the group and where its texts are used, then its fields */}
+              <div className="settings-group__intro">
+                <h2 className="card__title" id={`group-${g.kind}`}>{T.groups[g.kind] ?? g.kind}</h2>
+                {T.groupHelp[g.kind] && <p className="muted small">{T.groupHelp[g.kind]}</p>}
+              </div>
+              <div className="settings-group__fields">
+                {g.items.map((s) => (
+                  <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} />
+                ))}
+              </div>
             </section>
           ))}
+          </div>
 
           <div className="save-bar">
             <button type="submit" className="btn btn--primary" disabled={!dirty || saving}>
