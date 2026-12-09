@@ -136,6 +136,20 @@ have no authentication yet (see below), so keep both on your own machine.
 Every visible text is in `admin-frontend/src/strings.js`, and every request goes
 through `admin-frontend/src/api.js`.
 
+### Design tokens
+
+Every colour, radius, shadow, spacing step and font size of the dashboard is a CSS
+variable at the top of `admin-frontend/src/styles.css` (the `:root` block). Change the
+look there; the rest of the file only uses those variables. The main ones:
+`--c-navy-900` (sidebar), `--c-blue-600` (the accent: primary buttons, the active
+section, focus rings, chart bars), `--c-page` (page background), `--c-text` /
+`--c-text-2` / `--c-text-3` (text, from strongest to lightest), and the status pairs
+(`--c-warning-bg` / `--c-warning-fg` and so on) used by badges and notices.
+
+The text colours were checked against WCAG AA: at least 4.5:1 for text and 3:1 for
+icons and input borders, on the background each is used on. Check again after changing
+one; `--c-text-3` is the lightest grey that still passes on the page background.
+
 
 ## Admin routes (`/admin/...`): no authentication yet
 
