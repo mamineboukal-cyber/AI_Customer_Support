@@ -95,6 +95,27 @@ and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run 
   A 404 stops it until the customer's next message.
 
 
+## Admin dashboard (`admin-frontend/`)
+
+A separate React app (Vite, same tooling and tests as `frontend/`). Only the
+Documents section works so far; the other sections show "Coming soon".
+
+1. Start the API on the loopback address: `uvicorn app.main:app --host 127.0.0.1 --port 8000`
+2. `cd admin-frontend && npm ci`, then `npm run dev` and open http://localhost:5174
+
+`npm test` runs the tests (fetch is mocked, no server needed) and `npm run build`
+builds `dist/`.
+
+Why the proxy: the page is served by Vite on port 5174 while the API runs on port
+8000, and the browser treats different ports as different origins. Vite forwards every
+request that starts with `/admin` to `http://127.0.0.1:8000`, so the browser only
+talks to one origin and the backend needs no CORS configuration. The admin routes
+have no authentication yet (see below), so keep both on your own machine.
+
+Every visible text is in `admin-frontend/src/strings.js`, and every request goes
+through `admin-frontend/src/api.js`.
+
+
 ## Admin routes (`/admin/...`): no authentication yet
 
 The admin routes have **no login yet**:
