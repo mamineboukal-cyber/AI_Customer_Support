@@ -182,3 +182,25 @@ export async function getConversation(id) {
   }
   return data;
 }
+
+// --- settings (app.settings) ---
+// GET /admin/settings -> {settings: [{key, value, kind: ui|store, updated_at}]}
+// PATCH /admin/settings {key: value, ...} -> the same list after saving. All or nothing:
+//   one problem (422, every problem in one detail text) and nothing is saved.
+
+function isSetting(s) {
+  return typeof s?.key === "string" && typeof s.value === "string" && typeof s.kind === "string";
+}
+
+function settingsFrom(data) {
+  if (!Array.isArray(data?.settings)) throw unexpected();
+  return data.settings.filter(isSetting);
+}
+
+export async function getSettings() {
+  return settingsFrom(await request("/admin/settings"));
+}
+
+export async function updateSettings(changes) {
+  return settingsFrom(await sendJson("/admin/settings", "PATCH", changes));
+}

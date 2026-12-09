@@ -5,12 +5,14 @@ import {
   deleteDocument,
   getConversation,
   getInquiry,
+  getSettings,
   getVisitorConversations,
   listDocuments,
   listInquiries,
   listVisitors,
   requeueInquiry,
   setInquiryStatus,
+  updateSettings,
   uploadDocument,
 } from "./api";
 import STRINGS from "./strings";
@@ -150,5 +152,25 @@ describe("conversations", () => {
     expect((await getConversation(5)).id).toBe(5);
     mockFetch(404, { detail: "conversation 5 not found" });
     await expect(getConversation(5)).rejects.toThrow("conversation 5 not found");
+  });
+});
+
+describe("settings", () => {
+  const S = { key: "bot_name", value: "Zelli", kind: "ui", updated_at: "2026-12-01T09:00:00+00:00" };
+
+  it("reads the settings list", async () => {
+    mockFetch(200, { settings: [S, { key: 3 }] });
+    expect(await getSettings()).toEqual([S]);
+  });
+
+  it("sends only the given keys with PATCH and keeps the 422 text", async () => {
+    const fetch = mockFetch(200, { settings: [S] });
+    await updateSettings({ bot_name: "Zelli" });
+    expect(fetch.mock.calls[0][0]).toBe("/admin/settings");
+    expect(fetch.mock.calls[0][1].method).toBe("PATCH");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ bot_name: "Zelli" });
+
+    mockFetch(422, { detail: "bot_name: must not be empty" });
+    await expect(updateSettings({ bot_name: "" })).rejects.toMatchObject({ message: "bot_name: must not be empty", status: 422 });
   });
 });
