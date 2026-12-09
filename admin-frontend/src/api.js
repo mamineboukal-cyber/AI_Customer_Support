@@ -3,6 +3,9 @@
 // - GET /admin/documents -> {documents: [{id, name, title, category, chunks, created_at, updated_at}]}
 // - POST /admin/upload (form field "file") -> {filename, status: created|updated|skipped, chunks}
 // - DELETE /admin/documents/{id} -> 204
+// - inquiries, conversations and settings: see each group below.
+// Objects from those routes are returned with the API's own field names (only
+// their outer shape is checked), so what a page shows is exactly what the API sent.
 // Every admin error answers {"detail": "..."}. Any failure (network, HTTP error,
 // unexpected body) becomes one ApiError whose message is the server's own text
 // when it sent one.
@@ -78,4 +81,70 @@ export async function uploadDocument(file) {
 
 export async function deleteDocument(id) {
   await request(`/admin/documents/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// Sends `body` as JSON.
+function sendJson(url, method, body) {
+  return request(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+function unexpected() {
+  return new ApiError(STRINGS.errors.unexpected);
+}
+
+// --- inquiries (app.rag.admin_answers) ---
+// A question ("ledger question"): {id, topic, status: pending|reviewed|resolved|ignored,
+//   frequency, waiting, first_asked, last_asked}
+// Its detail adds approved_answer, reviewed_at and inquiries: [{inquiry_id,
+//   conversation_id, visitor_id, status: waiting|answered|delivered, created_at,
+//   admin_answer, answered_at, delivered_at, delivered, not_delivered_reason,
+//   messages: [{id, role, text, created_at, triggered_inquiry}]}]
+
+function isQuestion(q) {
+  return Number.isSafeInteger(q?.id) && typeof q.topic === "string" && typeof q.status === "string";
+}
+
+// GET /admin/inquiries?status=waiting|all. The server's order: most waiting first.
+export async function listInquiries(status) {
+  const data = await request(`/admin/inquiries?status=${encodeURIComponent(status)}`);
+  if (!Array.isArray(data?.questions)) throw unexpected();
+  return data.questions.filter(isQuestion);
+}
+
+export async function getInquiry(id) {
+  const data = await request(`/admin/inquiries/${encodeURIComponent(id)}`);
+  if (!isQuestion(data) || !Array.isArray(data.inquiries)) throw unexpected();
+  return {
+    ...data,
+    inquiries: data.inquiries.map((i) => ({ ...i, messages: Array.isArray(i?.messages) ? i.messages : [] })),
+  };
+}
+
+// POST /admin/inquiries/{id}/answer {text} -> {ledger_id, delivered, total,
+//   results: [{inquiry_id, conversation_id, status: delivered|not_covered|failed|skipped,
+//   delivered, reply, reason}]}
+export async function answerInquiry(id, text) {
+  const data = await sendJson(`/admin/inquiries/${encodeURIComponent(id)}/answer`, "POST", { text });
+  if (!Number.isSafeInteger(data?.delivered) || !Number.isSafeInteger(data.total) || !Array.isArray(data.results)) {
+    throw unexpected();
+  }
+  return data;
+}
+
+// PATCH /admin/inquiries/{id} {status: ignored|pending} -> the question
+export async function setInquiryStatus(id, status) {
+  const data = await sendJson(`/admin/inquiries/${encodeURIComponent(id)}`, "PATCH", { status });
+  if (!isQuestion(data)) throw unexpected();
+  return data;
+}
+
+// POST /admin/inquiries/{id}/requeue -> {ledger_id, requeued: [inquiry ids]}
+export async function requeueInquiry(id) {
+  const data = await sendJson(`/admin/inquiries/${encodeURIComponent(id)}/requeue`, "POST");
+  if (!Array.isArray(data?.requeued)) throw unexpected();
+  return data;
 }

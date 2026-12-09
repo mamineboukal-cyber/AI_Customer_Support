@@ -1,5 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, deleteDocument, listDocuments, uploadDocument } from "./api";
+import {
+  ApiError,
+  answerInquiry,
+  deleteDocument,
+  getInquiry,
+  listDocuments,
+  listInquiries,
+  requeueInquiry,
+  setInquiryStatus,
+  uploadDocument,
+} from "./api";
 import STRINGS from "./strings";
 
 function mockFetch(status, body) {
@@ -70,5 +80,51 @@ describe("deleteDocument", () => {
   it("uses the server's 404 text", async () => {
     mockFetch(404, { detail: "document 7 not found" });
     await expect(deleteDocument(7)).rejects.toMatchObject({ message: "document 7 not found", status: 404 });
+  });
+});
+
+describe("inquiries", () => {
+  const Q = { id: 3, topic: "do you sell ps5", status: "pending", frequency: 2, waiting: 2, first_asked: "2026-12-01T10:00:00+00:00", last_asked: "2026-12-02T10:00:00+00:00" };
+
+  it("lists with the status filter and keeps the API's fields", async () => {
+    const fetch = mockFetch(200, { status: "all", questions: [Q, { id: "bad" }] });
+    expect(await listInquiries("all")).toEqual([Q]);
+    expect(fetch).toHaveBeenCalledWith("/admin/inquiries?status=all", undefined);
+  });
+
+  it("reads one question with its inquiries", async () => {
+    mockFetch(200, { ...Q, approved_answer: null, reviewed_at: null, inquiries: [{ inquiry_id: 9, messages: [] }] });
+    const q = await getInquiry(3);
+    expect(q.topic).toBe("do you sell ps5");
+    expect(q.inquiries[0].inquiry_id).toBe(9);
+  });
+
+  it("posts the answer as JSON", async () => {
+    const fetch = mockFetch(200, { ledger_id: 3, delivered: 1, total: 2, results: [] });
+    await answerInquiry(3, "Yes, from Monday.");
+    const [url, options] = fetch.mock.calls[0];
+    expect(url).toBe("/admin/inquiries/3/answer");
+    expect(options.method).toBe("POST");
+    expect(options.headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(options.body)).toEqual({ text: "Yes, from Monday." });
+  });
+
+  it("keeps the server's rejection text", async () => {
+    mockFetch(409, { detail: "no waiting inquiries for ledger question 3" });
+    await expect(answerInquiry(3, "x")).rejects.toMatchObject({
+      message: "no waiting inquiries for ledger question 3",
+      status: 409,
+    });
+  });
+
+  it("changes the status with PATCH and requeues with POST", async () => {
+    let fetch = mockFetch(200, { ...Q, status: "ignored" });
+    expect((await setInquiryStatus(3, "ignored")).status).toBe("ignored");
+    expect(fetch.mock.calls[0][1].method).toBe("PATCH");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ status: "ignored" });
+
+    fetch = mockFetch(200, { ledger_id: 3, requeued: [4, 5] });
+    expect((await requeueInquiry(3)).requeued).toEqual([4, 5]);
+    expect(fetch.mock.calls[0][0]).toBe("/admin/inquiries/3/requeue");
   });
 });
