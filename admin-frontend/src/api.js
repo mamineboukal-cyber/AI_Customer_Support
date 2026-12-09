@@ -250,3 +250,17 @@ export async function generateReport({ weekStart = null, replace = false } = {})
   if (!isReport(data)) throw unexpected();
   return data;
 }
+
+// --- dashboard numbers (app.admin_data.stats) ---
+// GET /admin/stats -> {day: "YYYY-MM-DD" (today in time_zone), time_zone,
+//   waiting_inquiries (all waiting, not only today's), conversations_today,
+//   handoffs_today, inquiries_today, documents (all)}
+const STAT_KEYS = ["waiting_inquiries", "conversations_today", "handoffs_today", "inquiries_today", "documents"];
+
+export async function getStats() {
+  const data = await request("/admin/stats");
+  if (typeof data?.day !== "string" || !STAT_KEYS.every((k) => Number.isSafeInteger(data[k]))) {
+    throw unexpected();
+  }
+  return data;
+}

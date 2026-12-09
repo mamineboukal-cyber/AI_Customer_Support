@@ -8,6 +8,7 @@ import {
   getInquiry,
   getReport,
   getSettings,
+  getStats,
   getVisitorConversations,
   listDocuments,
   listInquiries,
@@ -203,5 +204,15 @@ describe("reports", () => {
   it("keeps the 409 text and status", async () => {
     mockFetch(409, { detail: "a report for the week of 2026-11-30 already exists" });
     await expect(generateReport()).rejects.toMatchObject({ status: 409, message: "a report for the week of 2026-11-30 already exists" });
+  });
+});
+
+describe("stats", () => {
+  it("reads the stats and checks the numbers", async () => {
+    const STATS = { day: "2026-12-09", time_zone: "Africa/Casablanca", waiting_inquiries: 3, conversations_today: 8, handoffs_today: 1, inquiries_today: 2, documents: 12 };
+    mockFetch(200, STATS);
+    expect(await getStats()).toEqual(STATS);
+    mockFetch(200, { ...STATS, documents: "12" });
+    await expect(getStats()).rejects.toThrow(STRINGS.errors.unexpected);
   });
 });
