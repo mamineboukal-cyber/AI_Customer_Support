@@ -8,6 +8,8 @@ import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
 import StatCard from "../components/StatCard";
 import Icon from "../components/Icon";
+import NeedsAttention from "../components/NeedsAttention";
+import LatestReport from "../components/LatestReport";
 
 const T = STRINGS.home;
 // The fields of GET /admin/stats, in the order shown.
@@ -55,6 +57,8 @@ export default function HomePage() {
       </section>
 
       <div className="home-grid">
+        <NeedsAttention />
+        <LatestReport />
         <section className="card" aria-labelledby="quick-title">
           <h2 className="card__title" id="quick-title">{T.quickTitle}</h2>
           <ul className="plain-list quick">

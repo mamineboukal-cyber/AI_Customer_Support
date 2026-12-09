@@ -376,10 +376,10 @@ const STRINGS = {
     bannerDay: (day) => `Today is ${day} in Casablanca.`,
     bannerWaiting: (n) =>
       n === 0
-        ? "No customer is waiting for an answer."
+        ? "No inquiry is waiting for an answer."
         : n === 1
-          ? "1 customer question is waiting for an answer."
-          : `${n} customer questions are waiting for an answer.`,
+          ? "1 inquiry is waiting for an answer."
+          : `${n} inquiries are waiting for an answer.`,
     statsLabel: "Today's numbers",
     stats: {
       conversations_today: "Conversations today",
@@ -405,6 +405,26 @@ const STRINGS = {
     quickInquiries: "Open inquiries",
     quickSettings: "Open settings",
 
+    attentionTitle: "Needs attention",
+    attentionLoading: "Loading waiting questions…",
+    attentionError: (reason) => `Could not load the waiting questions: ${reason}`,
+    attentionEmpty: "Nothing is waiting. Every customer question has been answered or handled.",
+    waitingBadge: (n) => `${n} waiting`,
+    attentionAll: "All waiting questions",
+    attentionMore: (n) => `All waiting questions (${n} more)`,
+
+    reportTitle: "Latest report",
+    reportLoading: "Loading the latest report…",
+    reportError: (reason) => `Could not load the latest report: ${reason}`,
+    reportWeek: (range) => `Week of ${range}`,
+    reportSummary: (inquiries, themes) =>
+      `${inquiries} ${inquiries === 1 ? "inquiry" : "inquiries"} in ${themes} ${themes === 1 ? "theme" : "themes"}.`,
+    reportTopThemes: "Top themes",
+    reportNoThemes: "No question went unanswered that week.",
+    reportOpen: "Open the report",
+    reportEmpty: "No report yet. A weekly report groups the questions the bot could not answer into themes.",
+    reportGenerate: "Generate one in Reports",
+    themeInquiries: (n) => (n === 1 ? "1 inquiry" : `${n} inquiries`),
   },
 
   // api.js errors that do not come with the server's own text

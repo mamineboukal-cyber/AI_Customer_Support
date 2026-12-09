@@ -245,3 +245,4 @@ button:disabled { cursor: default; opacity: 0.6; }
 .quick__link:hover { border-color: var(--accent); color: var(--accent-dark); }
 .home-list li { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .card__foot { margin: 12px 0 0; }
+.latest__week { margin-top: 8px; }
