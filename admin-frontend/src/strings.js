@@ -20,6 +20,12 @@ const STRINGS = {
   collapse: "Collapse",
   expand: "Expand sidebar",
 
+  // The signed-in admin, top right. A placeholder until Google sign-in gives a name and photo.
+  topbar: {
+    initial: "A",
+    accountLabel: "Signed-in admin (sign-in is not set up yet)",
+  },
+
   common: {
     retry: "Retry",
     cancel: "Cancel",
