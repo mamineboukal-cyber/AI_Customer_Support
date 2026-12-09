@@ -204,3 +204,63 @@ export async function getSettings() {
 export async function updateSettings(changes) {
   return settingsFrom(await sendJson("/admin/settings", "PATCH", changes));
 }
+
+// --- weekly reports (app.reports) ---
+// A week is Monday to Sunday in Africa/Casablanca. The model only groups the week's
+// questions into themes; every number is counted by the server's code.
+// GET /admin/reports -> {reports: [{id, week_start, week_end, created_at, groups, inquiries}]}
+//   newest week first
+// GET /admin/reports/{id} and POST /admin/reports/weekly -> {id, created_at, week_start,
+//   week_end, time_zone, totals: {conversations, messages, handoffs, errors, inquiries,
+//   questions, customers_waiting}, inquiries_per_day: [{date, inquiries}] (7 days),
+//   groups: [{theme, questions, inquiries, customers_waiting,
+//   items: [{id (ledger question), topic, inquiries}]}] ("Other" last)}
+
+function isReport(r) {
+  return (
+    Number.isSafeInteger(r?.id) &&
+    typeof r.week_start === "string" &&
+    r.totals !== null &&
+    typeof r.totals === "object" &&
+    Array.isArray(r.inquiries_per_day) &&
+    Array.isArray(r.groups)
+  );
+}
+
+export async function listReports() {
+  const data = await request("/admin/reports");
+  if (!Array.isArray(data?.reports)) throw unexpected();
+  return data.reports.filter((r) => Number.isSafeInteger(r?.id) && typeof r.week_start === "string");
+}
+
+export async function getReport(id) {
+  const data = await request(`/admin/reports/${encodeURIComponent(id)}`);
+  if (!isReport(data)) throw unexpected();
+  return data;
+}
+
+// POST /admin/reports/weekly {week_start?: "YYYY-MM-DD" (a Monday of a finished week;
+// omitted: the last finished week), replace}. Calls the model once and saves the report.
+// 409: that week has a report and replace is false; 422: not a Monday or not over;
+// 502: the model's grouping was unusable. Nothing is saved on those three.
+export async function generateReport({ weekStart = null, replace = false } = {}) {
+  const body = { replace };
+  if (weekStart) body.week_start = weekStart;
+  const data = await sendJson("/admin/reports/weekly", "POST", body);
+  if (!isReport(data)) throw unexpected();
+  return data;
+}
+
+// --- dashboard numbers (app.admin_data.stats) ---
+// GET /admin/stats -> {day: "YYYY-MM-DD" (today in time_zone), time_zone,
+//   waiting_inquiries (all waiting, not only today's), conversations_today,
+//   handoffs_today, inquiries_today, documents (all)}
+const STAT_KEYS = ["waiting_inquiries", "conversations_today", "handoffs_today", "inquiries_today", "documents"];
+
+export async function getStats() {
+  const data = await request("/admin/stats");
+  if (typeof data?.day !== "string" || !STAT_KEYS.every((k) => Number.isSafeInteger(data[k]))) {
+    throw unexpected();
+  }
+  return data;
+}

@@ -32,8 +32,6 @@ const STRINGS = {
     showing: (from, to, total) => `${from}–${to} of ${total}`,
   },
 
-  comingSoon: "Coming soon",
-  comingSoonText: "This section is not built yet.",
 
   documents: {
     intro: "The files the bot answers from. Upload a PDF to add or update one.",
@@ -296,6 +294,137 @@ const STRINGS = {
       n === 1 ? "Your change to 1 setting will be lost." : `Your changes to ${n} settings will be lost.`,
     leave: "Leave",
     stay: "Stay",
+  },
+
+  reports: {
+    intro:
+      "A weekly report groups the questions the bot could not answer in one week (Monday to Sunday, Casablanca time) into themes.",
+    honesty:
+      "The AI model only groups the questions into themes. Every number is counted by the server's code.",
+    listTitle: "Saved reports",
+    colWeek: "Week",
+    colThemes: "Themes",
+    colInquiries: "Inquiries",
+    colCreated: "Created",
+    count: (n) => (n === 1 ? "1 report" : `${n} reports`),
+    loading: "Loading reports…",
+    loadError: (reason) => `Could not load the reports: ${reason}`,
+    emptyTitle: "No report yet",
+    emptyText:
+      "A weekly report shows how busy the chat was and which themes customers asked about that the bot could not answer, so you know which documents to add. Generate the first one with the button above.",
+    weekLink: (range) => `Week of ${range}`,
+
+    back: "All reports",
+    detailTitle: (range) => `Week of ${range}`,
+    detailLoading: "Loading the report…",
+    detailError: (reason) => `Could not load the report: ${reason}`,
+    weekSpan: (from, to, zone) => `${from} to ${to}, Casablanca time (${zone}).`,
+    created: (date) => `Created ${date}.`,
+    totalsTitle: "The week in numbers",
+    totals: {
+      conversations: "Conversations",
+      messages: "Messages",
+      handoffs: "Handoffs",
+      errors: "Errors",
+      inquiries: "Inquiries",
+      questions: "Questions",
+      customers_waiting: "Customers waiting",
+    },
+    totalsHelp:
+      "Conversations: those with at least one message that week. Inquiries: customer questions the bot promised to come back to. Questions: different questions among them. Customers waiting: still waiting when the report was created.",
+    chartTitle: "Inquiries per day",
+    chartLabel: (total) => `Bar chart of inquiries per day, ${total} in the week.`,
+    chartDay: "Day",
+    chartValue: "Inquiries",
+    chartTip: (day, n) => `${day}: ${n} ${n === 1 ? "inquiry" : "inquiries"}`,
+    themesTitle: (n) => `Themes (${n})`,
+    noThemes: "No question went unanswered this week, so there are no themes.",
+    themeCounts: (q, i, w) =>
+      `${q} ${q === 1 ? "question" : "questions"} · ${i} ${i === 1 ? "inquiry" : "inquiries"} · ${w} ${w === 1 ? "customer" : "customers"} waiting`,
+    itemInquiries: (n) => (n === 1 ? "1 inquiry" : `${n} inquiries`),
+
+    generateTitle: "Generate a report",
+    generateHint:
+      "Only finished weeks can be reported, one report per week. Generating calls the AI model once and saves the report.",
+    weekLabel: "Week",
+    lastWeekOption: (range) => `Last finished week (${range})`,
+    weekOption: (range) => range,
+    hasReport: "report saved",
+    generate: "Generate report",
+    confirmTitle: "Generate the report?",
+    confirmWeek: (label) => `Week: ${label}.`,
+    confirmText:
+      "This calls the AI model once to group the week's unanswered questions into themes, then saves a report. Every number is counted by the server's code. It can take a while.",
+    confirmGenerate: "Generate",
+    working: "Generating the report… the AI model is grouping the questions, this can take a while.",
+    workingShort: "Generating…",
+    generated: (range) => `Report saved for the week of ${range}.`,
+    openReport: "Open the report",
+    exists: (reason) => `${reason}.`,
+    replace: "Replace it",
+    replaceTitle: "Replace the saved report?",
+    replaceText:
+      "The report already saved for this week will be overwritten by a new one. This calls the AI model again and can take a while.",
+    confirmReplace: "Replace",
+    failed: (reason) => `The report was not generated: ${reason}`,
+    nothingSaved: "Nothing was saved.",
+  },
+
+  home: {
+    greeting: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" },
+    bannerText: "Here is how the MoroccoTech support chat is doing.",
+    bannerDay: (day) => `Today is ${day} in Casablanca.`,
+    bannerWaiting: (n) =>
+      n === 0
+        ? "No inquiry is waiting for an answer."
+        : n === 1
+          ? "1 inquiry is waiting for an answer."
+          : `${n} inquiries are waiting for an answer.`,
+    statsLabel: "Today's numbers",
+    stats: {
+      conversations_today: "Conversations today",
+      handoffs_today: "Handoffs today",
+      inquiries_today: "Follow-up promises today",
+      waiting_inquiries: "Waiting inquiries",
+      documents: "Documents",
+    },
+    statHints: {
+      conversations_today: "with at least one message today",
+      handoffs_today: "bot replies that handed over",
+      inquiries_today: "bot replies promising to come back",
+      waiting_inquiries: "all days: one per customer and question",
+      documents: "in the knowledge base",
+    },
+    statsNote: (zone) =>
+      `"Today" is the calendar day in Casablanca (${zone}), from midnight to midnight. Waiting inquiries and documents are totals, not only today's.`,
+    statsLoading: "Loading today's numbers…",
+    statsError: (reason) => `Could not load today's numbers: ${reason}`,
+
+    quickTitle: "Quick actions",
+    quickUpload: "Upload a document",
+    quickInquiries: "Open inquiries",
+    quickSettings: "Open settings",
+
+    attentionTitle: "Needs attention",
+    attentionLoading: "Loading waiting questions…",
+    attentionError: (reason) => `Could not load the waiting questions: ${reason}`,
+    attentionEmpty: "Nothing is waiting. Every customer question has been answered or handled.",
+    waitingBadge: (n) => `${n} waiting`,
+    attentionAll: "All waiting questions",
+    attentionMore: (n) => `All waiting questions (${n} more)`,
+
+    reportTitle: "Latest report",
+    reportLoading: "Loading the latest report…",
+    reportError: (reason) => `Could not load the latest report: ${reason}`,
+    reportWeek: (range) => `Week of ${range}`,
+    reportSummary: (inquiries, themes) =>
+      `${inquiries} ${inquiries === 1 ? "inquiry" : "inquiries"} in ${themes} ${themes === 1 ? "theme" : "themes"}.`,
+    reportTopThemes: "Top themes",
+    reportNoThemes: "No question went unanswered that week.",
+    reportOpen: "Open the report",
+    reportEmpty: "No report yet. A weekly report groups the questions the bot could not answer into themes.",
+    reportGenerate: "Generate one in Reports",
+    themeInquiries: (n) => (n === 1 ? "1 inquiry" : `${n} inquiries`),
   },
 
   // api.js errors that do not come with the server's own text

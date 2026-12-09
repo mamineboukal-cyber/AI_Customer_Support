@@ -97,9 +97,11 @@ and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run 
 
 ## Admin dashboard (`admin-frontend/`)
 
-A separate React app (Vite, same tooling and tests as `frontend/`). Home and Reports
-show "Coming soon"; the other sections work:
+A separate React app (Vite, same tooling and tests as `frontend/`), with six sections:
 
+- **Home**: read only. Today's numbers from `GET /admin/stats` ("today" is the
+  Casablanca day), the questions with the most customers waiting, the latest
+  report's top themes, and links to the other sections.
 - **Inquiries**: the questions the bot could not answer (the waiting ones, or all,
   or one status), and per question the customers who asked with the messages around
   their question. Changes data: **Send** an answer (after a confirmation the bot
@@ -114,6 +116,10 @@ show "Coming soon"; the other sections work:
 - **Settings**: the chat page texts and the store facts given to the bot. Changes
   data: **Save** (all changes at once, or none if the server refuses one). The
   maximum lengths in `src/settingsFields.js` copy `app/settings.py`: keep them in step.
+- **Reports**: the saved weekly reports and each report's numbers, inquiries per day
+  and themes. **Generate report** (and **Replace it** when the week already has one)
+  calls the AI model once and saves a report, after a confirmation. The model only
+  groups the questions into themes; the server's code counts every number.
 
 1. Start the API on the loopback address: `uvicorn app.main:app --host 127.0.0.1 --port 8000`
 2. `cd admin-frontend && npm ci`, then `npm run dev` and open http://localhost:5174
