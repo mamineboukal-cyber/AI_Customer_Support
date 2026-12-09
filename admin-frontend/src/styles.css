@@ -275,20 +275,25 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 .table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .card > .table {
   width: calc(100% + 2 * var(--space-6));
-  margin: var(--space-2) calc(-1 * var(--space-6)) calc(-1 * var(--space-5));
+  margin: var(--space-2) calc(-1 * var(--space-6)) var(--space-3);
+  border-bottom: 1px solid var(--c-border);
 }
+.card > .table:last-child { margin-bottom: calc(-1 * var(--space-5)); border-bottom: 0; }
 .table th, .table td { padding: var(--space-3) var(--space-3); text-align: start; border-bottom: 1px solid var(--c-border); vertical-align: middle; }
 .card > .table th:first-child, .card > .table td:first-child { padding-inline-start: var(--space-6); }
 .card > .table th:last-child, .card > .table td:last-child { padding-inline-end: var(--space-6); }
 .table th {
   background: var(--c-surface-2); border-top: 1px solid var(--c-border);
-  font-size: var(--fs-sm); color: var(--c-text-2); font-weight: 600; white-space: nowrap;
+  font-size: var(--fs-sm); color: var(--c-text-2); font-weight: 600; line-height: 1.3;
 }
+/* a card with a table scrolls sideways instead of overflowing on narrow screens */
+.card:has(> .table) { overflow-x: auto; }
+.table td:first-child { min-width: 12em; }
 .table tbody tr { transition: background-color 0.1s; }
 .table tbody tr:hover { background: var(--c-surface-2); }
 .card > .table tbody tr:last-child td { border-bottom: 0; }
-.card > .table tbody tr:last-child td:first-child { border-end-start-radius: var(--radius-lg); }
-.card > .table tbody tr:last-child td:last-child { border-end-end-radius: var(--radius-lg); }
+.card > .table:last-child tbody tr:last-child td:first-child { border-end-start-radius: var(--radius-lg); }
+.card > .table:last-child tbody tr:last-child td:last-child { border-end-end-radius: var(--radius-lg); }
 .table .num { text-align: end; }
 .table .actions { text-align: end; width: 1%; }
 .table td a { color: var(--c-text); font-weight: 600; text-decoration: none; }
@@ -446,6 +451,13 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 .theme { border-top: 1px solid var(--c-border); padding-top: var(--space-3); margin-top: var(--space-3); }
 .theme__name { margin: 0; font-size: var(--fs-base); }
 .theme .muted { margin: 2px 0 var(--space-1); }
+/* the questions of a theme: rows, like every other list */
+.theme .plain-list { gap: 0; margin-inline: calc(-1 * var(--space-3)); }
+.theme .plain-list li { padding: 6px var(--space-3); border-radius: var(--radius-sm); }
+.theme .plain-list li:hover { background: var(--c-surface-2); }
+.theme .link { color: var(--c-text); font-weight: 500; text-decoration: none; }
+.theme .link:hover { color: var(--c-blue-text); text-decoration: underline; }
+.theme .link::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--c-blue-600); margin-inline-end: var(--space-2); vertical-align: middle; }
 .toolbar-label { color: var(--c-text-2); }
 
 /* --- home --- */
@@ -522,10 +534,13 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   .stats--home { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .stats--home > .stat { grid-column: span 2; }
   .stats--home > .stat:nth-child(-n + 2) { grid-column: span 3; }
+  .page, .topbar { padding-inline: var(--space-7); }
+}
+/* the three Home cards need more room than the numbers: two, then quick actions across */
+@media (max-width: 1359px) {
   .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-grid > :last-child { grid-column: 1 / -1; }
   .home-grid > :last-child .row-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .page, .topbar { padding-inline: var(--space-7); }
 }
 @media (max-width: 1100px) {
   .banner__art { width: 170px; }
