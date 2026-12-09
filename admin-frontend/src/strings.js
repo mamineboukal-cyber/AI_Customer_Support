@@ -20,6 +20,16 @@ const STRINGS = {
   collapse: "Collapse",
   expand: "Expand sidebar",
 
+  common: {
+    retry: "Retry",
+    cancel: "Cancel",
+    back: "Back",
+    none: "—",
+    previous: "Previous",
+    next: "Next",
+    showing: (from, to, total) => `${from}–${to} of ${total}`,
+  },
+
   comingSoon: "Coming soon",
   comingSoonText: "This section is not built yet.",
 

@@ -1,12 +1,7 @@
 import STRINGS from "../strings";
+import { formatDate } from "../format";
 
 const T = STRINGS.documents;
-const DATE = new Intl.DateTimeFormat(STRINGS.locale, { dateStyle: "medium", timeStyle: "short" });
-
-function formatDate(iso) {
-  const date = iso ? new Date(iso) : null;
-  return date && !Number.isNaN(date.getTime()) ? DATE.format(date) : "—";
-}
 
 export default function DocumentsTable({ documents, onDelete, disabled }) {
   if (documents.length === 0) {
