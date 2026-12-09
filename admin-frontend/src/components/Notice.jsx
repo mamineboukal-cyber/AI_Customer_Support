@@ -8,7 +8,7 @@ export default function Notice({ kind, children, onDismiss }) {
       <span>{children}</span>
       {onDismiss && (
         <button type="button" className="btn--link" onClick={onDismiss}>
-          {STRINGS.documents.dismiss}
+          {STRINGS.common.dismiss}
         </button>
       )}
     </div>

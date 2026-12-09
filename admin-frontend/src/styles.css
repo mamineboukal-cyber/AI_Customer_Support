@@ -185,3 +185,5 @@ button:disabled { cursor: default; opacity: 0.6; }
 .results li { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
 .results p { margin: 6px 0 0; }
 .dialog .topic { font-size: 0.95rem; max-height: 200px; overflow: auto; }
+.action-list { display: grid; gap: 12px; }
+.action-list p { margin: 4px 0 0; }

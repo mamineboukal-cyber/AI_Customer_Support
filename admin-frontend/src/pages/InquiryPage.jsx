@@ -9,6 +9,7 @@ import QuestionStatus from "../components/QuestionStatus";
 import Facts from "../components/Facts";
 import InquiryCard from "../components/InquiryCard";
 import AnswerForm from "../components/AnswerForm";
+import StatusActions from "../components/StatusActions";
 
 const T = STRINGS.inquiries;
 
@@ -41,6 +42,7 @@ export default function InquiryPage() {
           </section>
 
           <AnswerForm question={q} onDone={request.reload} />
+          <StatusActions question={q} onDone={request.reload} />
 
           <section className="card" aria-labelledby="customers-title">
             <h2 className="card__title" id="customers-title">{T.customersTitle(q.inquiries.length)}</h2>

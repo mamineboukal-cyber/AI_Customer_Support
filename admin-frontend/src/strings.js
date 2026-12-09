@@ -28,6 +28,7 @@ const STRINGS = {
     previous: "Previous",
     next: "Next",
     sending: "Sending…",
+    dismiss: "Dismiss",
     showing: (from, to, total) => `${from}–${to} of ${total}`,
   },
 
@@ -157,6 +158,30 @@ const STRINGS = {
     resultStatus: { delivered: "Delivered", not_covered: "Not covered", failed: "Failed", skipped: "Skipped" },
     resultReply: "Reply sent",
     resultReason: "Reason",
+
+    actionsTitle: "Status",
+    ignore: "Ignore this question",
+    ignoreHelp:
+      "New customers who ask it will get the handoff notice instead of a promise of an answer.",
+    confirmIgnoreTitle: "Ignore this question?",
+    confirmIgnoreText:
+      "New customers who ask it will get the handoff notice instead of a promise of an answer.",
+    confirmIgnoreWaiting: (n) =>
+      n === 0
+        ? "No customer is waiting on it now."
+        : `The ${n} ${n === 1 ? "customer" : "customers"} already waiting stay waiting: you can still answer them.`,
+    confirmIgnore: "Ignore",
+    restore: "Set back to pending",
+    restoreHelp: "New customers who ask it will again be promised an answer.",
+    requeue: (n) => `Retry the ${n} undelivered ${n === 1 ? "answer" : "answers"}`,
+    requeueHelp:
+      "Puts the customers whose answer was not delivered back to waiting; then send an answer again. Delivered answers are never sent twice.",
+    noActions: "A resolved question cannot be ignored or set back to pending.",
+    working: "Saving…",
+    ignored: "The question is now ignored.",
+    restored: "The question is pending again.",
+    requeued: (n) => `${n} ${n === 1 ? "customer is" : "customers are"} waiting again: send an answer above.`,
+    actionError: (reason) => `Not changed: ${reason}`,
 
     status: { pending: "Pending", reviewed: "Reviewed", resolved: "Resolved", ignored: "Ignored" },
     statusHelp: {
