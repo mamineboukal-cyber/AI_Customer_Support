@@ -12,7 +12,9 @@ from fastapi.routing import APIRoute
 
 from pydantic import BaseModel
 
-from app import admin_conversations, admin_data, settings
+from datetime import date
+
+from app import admin_conversations, admin_data, reports, settings
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
 from app.rag import admin_answers
 
@@ -332,3 +334,54 @@ def update_settings(body: object = Body(..., examples=[{"support_hours": "Every 
 
 
 router.include_router(settings_router)
+
+
+# --- weekly report ---
+
+reports_router = APIRouter(route_class=DetailErrorRoute)
+
+_REPORT_ERROR_STATUS = {"invalid": 422, "exists": 409, "model": 502}
+
+
+class WeeklyReportRequest(BaseModel):
+    week_start: date | None = None
+    replace: bool = False
+
+
+# Plain def: one model call inside the request.
+@reports_router.post("/reports/weekly")
+def weekly_report(body: WeeklyReportRequest | None = None):
+    """Build and save the report of one week (default: the last full week, Monday to
+    Sunday in Africa/Casablanca). 409 if it exists and replace is false; 502 if the
+    model's grouping is unusable (nothing saved)."""
+    body = body or WeeklyReportRequest()
+    try:
+        return reports.build_weekly_report(body.week_start, body.replace)
+    except reports.ReportError as e:
+        return _error(_REPORT_ERROR_STATUS[e.reason], str(e))
+    except Exception as e:
+        return _error(500, f"could not build the report: {type(e).__name__}: {e}")
+
+
+@reports_router.get("/reports")
+def list_reports():
+    """Saved reports, newest week first."""
+    try:
+        return {"reports": reports.list_reports()}
+    except Exception as e:
+        return _error(500, f"could not list the reports: {type(e).__name__}: {e}")
+
+
+@reports_router.get("/reports/{report_id}")
+def report_detail(report_id: str):
+    not_found = _error(404, f"report {report_id} not found")
+    if not (report_id.isascii() and report_id.isdigit()):
+        return not_found
+    try:
+        found = reports.get_report(int(report_id))
+    except Exception as e:
+        return _error(500, f"could not read the report: {type(e).__name__}: {e}")
+    return found if found is not None else not_found
+
+
+router.include_router(reports_router)
