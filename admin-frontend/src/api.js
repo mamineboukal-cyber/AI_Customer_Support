@@ -148,3 +148,37 @@ export async function requeueInquiry(id) {
   if (!Array.isArray(data?.requeued)) throw unexpected();
   return data;
 }
+
+// --- visitors and conversations (app.admin_conversations, read-only) ---
+
+// GET /admin/visitors?limit=&offset= -> {total, limit, offset, visitors: [{id (null for
+//   the conversations without a visitor), conversations, messages, first_activity,
+//   last_activity, handoffs, inquiries}]}. limit 1..100 (server default 20).
+export async function listVisitors(limit, offset) {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const data = await request(`/admin/visitors?${query}`);
+  if (!Array.isArray(data?.visitors) || !Number.isSafeInteger(data.total)) throw unexpected();
+  return data;
+}
+
+// The path word for the conversations that have no visitor.
+export const NO_VISITOR = "null";
+
+// GET /admin/visitors/{id or null}/conversations -> {visitor_id, total, conversations:
+//   [{id, session_id, messages, first_message, last_message, handoffs, inquiries, preview}]}
+export async function getVisitorConversations(visitorId) {
+  const data = await request(`/admin/visitors/${encodeURIComponent(visitorId)}/conversations`);
+  if (!Array.isArray(data?.conversations)) throw unexpected();
+  return data;
+}
+
+// GET /admin/conversations/{id} -> {id, session_id, visitor_id, started_at,
+//   messages: [{id, role, text, created_at, reply_kind}],
+//   inquiries: [{inquiry_id, ledger_id, topic, status}]}
+export async function getConversation(id) {
+  const data = await request(`/admin/conversations/${encodeURIComponent(id)}`);
+  if (!Number.isSafeInteger(data?.id) || !Array.isArray(data.messages) || !Array.isArray(data.inquiries)) {
+    throw unexpected();
+  }
+  return data;
+}

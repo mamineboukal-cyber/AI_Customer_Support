@@ -3,9 +3,12 @@ import {
   ApiError,
   answerInquiry,
   deleteDocument,
+  getConversation,
   getInquiry,
+  getVisitorConversations,
   listDocuments,
   listInquiries,
+  listVisitors,
   requeueInquiry,
   setInquiryStatus,
   uploadDocument,
@@ -126,5 +129,26 @@ describe("inquiries", () => {
     fetch = mockFetch(200, { ledger_id: 3, requeued: [4, 5] });
     expect((await requeueInquiry(3)).requeued).toEqual([4, 5]);
     expect(fetch.mock.calls[0][0]).toBe("/admin/inquiries/3/requeue");
+  });
+});
+
+describe("conversations", () => {
+  it("lists visitors with limit and offset", async () => {
+    const fetch = mockFetch(200, { total: 1, limit: 20, offset: 40, visitors: [{ id: null, conversations: 2 }] });
+    expect((await listVisitors(20, 40)).visitors[0].id).toBeNull();
+    expect(fetch).toHaveBeenCalledWith("/admin/visitors?limit=20&offset=40", undefined);
+  });
+
+  it("reads the conversations of the no-visitor group with the word null", async () => {
+    const fetch = mockFetch(200, { visitor_id: null, total: 0, conversations: [] });
+    await getVisitorConversations("null");
+    expect(fetch).toHaveBeenCalledWith("/admin/visitors/null/conversations", undefined);
+  });
+
+  it("reads one conversation and keeps the 404 text", async () => {
+    mockFetch(200, { id: 5, session_id: "s", visitor_id: null, started_at: null, messages: [], inquiries: [] });
+    expect((await getConversation(5)).id).toBe(5);
+    mockFetch(404, { detail: "conversation 5 not found" });
+    await expect(getConversation(5)).rejects.toThrow("conversation 5 not found");
   });
 });
