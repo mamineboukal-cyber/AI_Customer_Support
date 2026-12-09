@@ -1,4 +1,4 @@
-// Small line icons for the sidebar (24×24, drawn with the current text colour).
+// Small line icons (24×24, drawn with the current text colour).
 const PATHS = {
   home: "M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10",
   inquiries: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01",
@@ -10,6 +10,12 @@ const PATHS = {
   collapse: "M15 6l-6 6 6 6",
   expand: "M9 6l6 6-6 6",
   upload: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4",
+  handoff: "M15 3h6v6M21 3l-8 8M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
+  hourglass: "M7 3h10M7 21h10M8 3c0 4 8 5 8 9s-8 5-8 9M16 3c0 4-8 5-8 9s8 5 8 9",
+  chevron: "M9 6l6 6-6 6",
+  check: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l2.5 2.5L16 9.5",
+  inbox: "M3 13l3-8h12l3 8v6H3zM3 13h5l1 2h6l1-2h5",
 };
 
 export default function Icon({ name, size = 20 }) {

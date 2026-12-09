@@ -10,10 +10,22 @@ import StatCard from "../components/StatCard";
 import Icon from "../components/Icon";
 import NeedsAttention from "../components/NeedsAttention";
 import LatestReport from "../components/LatestReport";
+import BannerArt from "../components/BannerArt";
 
 const T = STRINGS.home;
-// The fields of GET /admin/stats, in the order shown.
-const STATS = ["conversations_today", "handoffs_today", "inquiries_today", "waiting_inquiries", "documents"];
+// The fields of GET /admin/stats, in the order shown, each with its icon and accent.
+const STATS = [
+  { key: "conversations_today", icon: "conversations", tone: "blue" },
+  { key: "handoffs_today", icon: "handoff", tone: "violet" },
+  { key: "inquiries_today", icon: "clock", tone: "amber" },
+  { key: "waiting_inquiries", icon: "hourglass", tone: "rose" },
+  { key: "documents", icon: "documents", tone: "teal" },
+];
+const QUICK = [
+  { to: "/documents", icon: "upload", text: T.quickUpload },
+  { to: "/inquiries", icon: "inquiries", text: T.quickInquiries },
+  { to: "/settings", icon: "settings", text: T.quickSettings },
+];
 
 function greeting() {
   const hour = casablancaHour();
@@ -33,13 +45,16 @@ export default function HomePage() {
       <PageTitle>{STRINGS.nav.home}</PageTitle>
 
       <section className="banner" aria-label={greeting()}>
-        <h2 className="banner__title">{greeting()}</h2>
-        <p>{T.bannerText}</p>
-        {s && (
-          <p className="banner__sub">
-            {T.bannerDay(formatDay(s.day))} {T.bannerWaiting(s.waiting_inquiries)}
-          </p>
-        )}
+        <div className="banner__text">
+          <h2 className="banner__title">{greeting()}</h2>
+          <p>{T.bannerText}</p>
+          {s && (
+            <p className="banner__sub">
+              {T.bannerDay(formatDay(s.day))} {T.bannerWaiting(s.waiting_inquiries)}
+            </p>
+          )}
+        </div>
+        <BannerArt />
       </section>
 
       <section aria-label={T.statsLabel} aria-busy={stats.loading}>
@@ -47,8 +62,8 @@ export default function HomePage() {
         {s && (
           <>
             <div className="stats stats--home">
-              {STATS.map((key) => (
-                <StatCard key={key} label={T.stats[key]} value={s[key]} hint={T.statHints[key]} />
+              {STATS.map(({ key, icon, tone }) => (
+                <StatCard key={key} label={T.stats[key]} value={s[key]} hint={T.statHints[key]} icon={icon} tone={tone} />
               ))}
             </div>
             <p className="muted small">{T.statsNote(s.time_zone)}</p>
@@ -61,10 +76,16 @@ export default function HomePage() {
         <LatestReport />
         <section className="card" aria-labelledby="quick-title">
           <h2 className="card__title" id="quick-title">{T.quickTitle}</h2>
-          <ul className="plain-list quick">
-            <li><Link className="quick__link" to="/documents"><Icon name="upload" />{T.quickUpload}</Link></li>
-            <li><Link className="quick__link" to="/inquiries"><Icon name="inquiries" />{T.quickInquiries}</Link></li>
-            <li><Link className="quick__link" to="/settings"><Icon name="settings" />{T.quickSettings}</Link></li>
+          <ul className="row-list quick">
+            {QUICK.map(({ to, icon, text }) => (
+              <li key={to}>
+                <Link className="quick__link" to={to}>
+                  <span className="quick__icon"><Icon name={icon} /></span>
+                  <span className="quick__text">{text}</span>
+                  <span className="row-list__chevron"><Icon name="chevron" size={18} /></span>
+                </Link>
+              </li>
+            ))}
           </ul>
         </section>
       </div>

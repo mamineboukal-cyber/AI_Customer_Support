@@ -4,6 +4,7 @@ import { getReport, listReports } from "../api";
 import { formatDate, formatWeek } from "../format";
 import useRequest from "../useRequest";
 import RequestStatus from "./RequestStatus";
+import EmptyState from "./EmptyState";
 
 const T = STRINGS.home;
 const TOP = 3;
@@ -23,10 +24,10 @@ export default function LatestReport() {
       <h2 className="card__title" id="latest-title">{T.reportTitle}</h2>
       <RequestStatus request={request} loadingText={T.reportLoading} errorText={T.reportError} />
       {request.data && !report && (
-        <>
+        <EmptyState icon="reports">
           <p className="muted">{T.reportEmpty}</p>
-          <p className="card__foot"><Link className="link" to="/reports">{T.reportGenerate}</Link></p>
-        </>
+          <p className="card__foot"><Link className="foot-link" to="/reports">{T.reportGenerate}</Link></p>
+        </EmptyState>
       )}
       {report && (
         <>
@@ -37,17 +38,18 @@ export default function LatestReport() {
           {report.groups.length === 0 ? (
             <p className="muted">{T.reportNoThemes}</p>
           ) : (
-            <ul className="plain-list home-list" aria-label={T.reportTopThemes}>
+            <ul className="row-list" aria-label={T.reportTopThemes}>
               {/* the API's order: most asked first, "Other" last */}
               {report.groups.slice(0, TOP).map((g) => (
-                <li key={g.theme}>
-                  <span>{g.theme}</span>
+                <li key={g.theme} className="row-list__item row-list__item--static">
+                  <span className="dot dot--accent" aria-hidden="true" />
+                  <span className="row-list__text">{g.theme}</span>
                   <span className="muted small">{T.themeInquiries(g.inquiries)}</span>
                 </li>
               ))}
             </ul>
           )}
-          <p className="card__foot"><Link className="link" to={`/reports/${report.id}`}>{T.reportOpen}</Link></p>
+          <p className="card__foot"><Link className="foot-link" to={`/reports/${report.id}`}>{T.reportOpen}</Link></p>
         </>
       )}
     </section>

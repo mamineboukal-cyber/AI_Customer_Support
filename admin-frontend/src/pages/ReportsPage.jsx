@@ -5,6 +5,7 @@ import { formatDate, formatNumber, formatWeek } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
+import EmptyState from "../components/EmptyState";
 import GenerateReport from "../components/GenerateReport";
 
 const T = STRINGS.reports;
@@ -29,10 +30,9 @@ export default function ReportsPage() {
         </div>
         <RequestStatus request={request} loadingText={T.loading} errorText={T.loadError} />
         {reports && reports.length === 0 && (
-          <div className="empty">
-            <h3>{T.emptyTitle}</h3>
+          <EmptyState icon="reports" title={T.emptyTitle}>
             <p className="muted">{T.emptyText}</p>
-          </div>
+          </EmptyState>
         )}
         {reports && reports.length > 0 && (
           <table className="table" aria-label={T.listTitle}>

@@ -12,7 +12,7 @@ const H = 180;
 const TOP = 22; // room for the value label
 const BOTTOM = 26; // room for the day names
 const PLOT = H - TOP - BOTTOM;
-const BAR_COLOR = "#00917a"; // checked: contrast >= 3:1 on the white card
+// The bar colour is the --c-chart-bar token in styles.css (checked: contrast >= 3:1 on the white card).
 const RADIUS = 4;
 
 function barPath(x, width, height) {
@@ -58,7 +58,7 @@ export default function DailyBarChart({ days }) {
               {value > 0 && (
                 <path
                   d={barPath(cx - barWidth / 2, barWidth, height)}
-                  fill={BAR_COLOR}
+                  className="chart__bar"
                   opacity={active === null || active === i ? 1 : 0.45}
                 />
               )}

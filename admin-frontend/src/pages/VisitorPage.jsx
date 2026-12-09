@@ -5,6 +5,7 @@ import { formatDate, formatNumber } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
+import EmptyState from "../components/EmptyState";
 
 const T = STRINGS.conversations;
 
@@ -31,9 +32,9 @@ export default function VisitorPage() {
         </div>
         <RequestStatus request={request} loadingText={T.visitorLoading} errorText={T.visitorError} />
         {list && list.length === 0 && (
-          <div className="empty">
+          <EmptyState icon="conversations">
             <p className="muted">{anonymous ? T.noAnonymous : T.noConversations}</p>
-          </div>
+          </EmptyState>
         )}
         {list && list.length > 0 && (
           <table className="table" aria-label={T.conversationsLabel}>

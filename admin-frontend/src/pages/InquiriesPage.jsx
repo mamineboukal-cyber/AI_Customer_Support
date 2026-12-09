@@ -6,6 +6,7 @@ import { formatDate, formatNumber } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
+import EmptyState from "../components/EmptyState";
 import QuestionStatus from "../components/QuestionStatus";
 
 const T = STRINGS.inquiries;
@@ -76,9 +77,9 @@ export default function InquiriesPage() {
         <RequestStatus request={request} loadingText={T.loading} errorText={T.loadError} />
 
         {rows && rows.length === 0 && (
-          <div className="empty">
+          <EmptyState icon={show === "waiting" ? "check" : "inbox"}>
             <p className="muted">{show === "waiting" ? T.emptyWaiting : T.emptyFiltered}</p>
-          </div>
+          </EmptyState>
         )}
         {rows && rows.length > 0 && (
           <table className="table" aria-label={T.tableLabel}>
