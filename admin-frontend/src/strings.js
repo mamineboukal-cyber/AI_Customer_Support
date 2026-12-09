@@ -27,6 +27,7 @@ const STRINGS = {
     none: "—",
     previous: "Previous",
     next: "Next",
+    sending: "Sending…",
     showing: (from, to, total) => `${from}–${to} of ${total}`,
   },
 
@@ -134,6 +135,28 @@ const STRINGS = {
     aroundNote:
       "The server finds the message by time: the first customer message saved at or after the inquiry. The marked message is probably the one that raised this question, with up to 3 messages before and after it.",
     triggered: "Probably raised this question (matched by time)",
+
+    answerTitle: "Answer the waiting customers",
+    answerLabel: "Your answer",
+    answerHint:
+      "Write the facts in plain words. For each waiting customer the bot writes a reply from your answer, in the customer's language.",
+    answerNobody: "No customer is waiting on this question, so there is nothing to send.",
+    send: "Send…",
+    confirmSendTitle: "Send this answer?",
+    confirmSendText: (n) =>
+      n === 1
+        ? "The bot will write a reply from your answer for the 1 waiting customer and add it to their chat, where they will see it. This cannot be undone."
+        : `The bot will write a reply from your answer for each of the ${n} waiting customers and add it to their chat, where they will see it. This cannot be undone.`,
+    confirmSendGuard:
+      "A customer gets nothing when the bot finds that your answer does not cover the question, or when its reply would add a number that is not in your answer.",
+    confirmSend: (n) => (n === 1 ? "Send to 1 customer" : `Send to ${n} customers`),
+    sending: "Sending… one model call per customer, this can take a while.",
+    answerError: (reason) => `The answer was not sent: ${reason}`,
+    answerMaybe: "The connection failed during sending: the page was reloaded to show what the server did.",
+    answerResult: (delivered, total) => `Delivered to ${delivered} of ${total} waiting ${total === 1 ? "customer" : "customers"}.`,
+    resultStatus: { delivered: "Delivered", not_covered: "Not covered", failed: "Failed", skipped: "Skipped" },
+    resultReply: "Reply sent",
+    resultReason: "Reason",
 
     status: { pending: "Pending", reviewed: "Reviewed", resolved: "Resolved", ignored: "Ignored" },
     statusHelp: {

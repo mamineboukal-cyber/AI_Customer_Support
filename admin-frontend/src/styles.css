@@ -178,3 +178,10 @@ button:disabled { cursor: default; opacity: 0.6; }
 .message__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); }
 .message__meta strong { color: var(--text); }
 .message__text { margin: 4px 0 0; white-space: pre-wrap; }
+.answer textarea, .field textarea, .field input { width: 100%; max-width: 760px; display: block; }
+.field__label { display: block; font-weight: 600; margin-top: 8px; }
+.actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
+.results { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.results li { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.results p { margin: 6px 0 0; }
+.dialog .topic { font-size: 0.95rem; max-height: 200px; overflow: auto; }
