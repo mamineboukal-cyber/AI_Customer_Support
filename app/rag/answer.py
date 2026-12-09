@@ -270,6 +270,10 @@ class ChatTurn:
     reply_kind: str
     session_id: object  # uuid.UUID
     visitor_id: object  # uuid.UUID
+    # ids of the two stored messages: the page polls GET /chat/{session}/messages
+    # with after=reply_message_id to see later messages (an admin's answer)
+    user_message_id: int | None = None
+    reply_message_id: int | None = None
 
 
 def chat_turn(question, session_id=None, visitor_id=None):
@@ -290,9 +294,9 @@ def chat_turn(question, session_id=None, visitor_id=None):
             print("Could not record inquiry:", e)
             reply, kind = ui_text("error_message"), "error"
     # saved after answering, so `history` never contains the current question
-    save_message(conversation_id, "user", question)
-    save_message(conversation_id, "assistant", reply, kind)
-    return ChatTurn(reply, kind, session_id, visitor_id)
+    user_message_id = save_message(conversation_id, "user", question)
+    reply_message_id = save_message(conversation_id, "assistant", reply, kind)
+    return ChatTurn(reply, kind, session_id, visitor_id, user_message_id, reply_message_id)
 
 
 def chat(question, session_id=None):

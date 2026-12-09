@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import Message from "./Message";
-import HandoffNotice from "./HandoffNotice";
 import ErrorNotice from "./ErrorNotice";
 import TypingIndicator from "./TypingIndicator";
+import { FALLBACK_TEXTS } from "../useSettings";
 
 // The scrolling list of everything in the chat. Each item's `role` decides
 // how it is drawn. It scrolls to the newest item whenever something changes.
-export default function MessageList({ messages, waiting, onRetry }) {
+// `texts`: the editable texts (bot name, welcome message, error text).
+export default function MessageList({ messages, waiting, onRetry, texts = FALLBACK_TEXTS }) {
   const endRef = useRef(null);
 
   useEffect(() => {
@@ -17,10 +18,15 @@ export default function MessageList({ messages, waiting, onRetry }) {
     <div className="message-scroll">
       <ol className="message-list" role="log" aria-live="polite">
         {messages.map((message) => {
-          if (message.role === "handoff") return <HandoffNotice key={message.id} />;
+          // the old "no live agent" card is no longer drawn
+          if (message.role === "handoff") return null;
           if (message.role === "error")
-            return <ErrorNotice key={message.id} onRetry={() => onRetry(message.id)} />;
-          return <Message key={message.id} message={message} />;
+            return (
+              <ErrorNotice key={message.id} text={texts.errorText} onRetry={() => onRetry(message.id)} />
+            );
+          return (
+            <Message key={message.id} message={message} botName={texts.botName} welcome={texts.welcome} />
+          );
         })}
       </ol>
       {waiting && <TypingIndicator />}

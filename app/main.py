@@ -45,6 +45,9 @@ def chat_endpoint(body: ChatRequest):
         "reply_kind": turn.reply_kind,
         "handoff": turn.reply_kind == "handoff",
         "inquiry": turn.reply_kind == "inquiry",
+        # new fields (older clients ignore them): the ids of the two stored messages
+        "user_message_id": turn.user_message_id,
+        "reply_message_id": turn.reply_message_id,
     }
 
 

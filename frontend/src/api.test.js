@@ -43,7 +43,10 @@ describe("sendMessage", () => {
       reply: "Hello",
       sessionId: "B",
       handoff: true,
+      replyKind: "handoff", // no reply_kind from this (older) server: taken from handoff
       visitorId: V,
+      userMessageId: null,
+      replyMessageId: null,
     });
   });
 

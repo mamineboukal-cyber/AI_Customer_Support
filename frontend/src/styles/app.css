@@ -185,43 +185,19 @@ button:disabled {
   font-size: 0.75rem;
 }
 
-/* ---------- Handoff: centered system line + card ---------- */
+/* ---------- Handoff and error replies: the same bubble, marked by colour ----------
+   The reply text already says what happened, so nothing is added; a coloured
+   edge on the reading side tells these replies apart from ordinary answers. */
 
-.handoff {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.system-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  inline-size: 100%;
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-align: center;
-}
-
-.system-line::before,
-.system-line::after {
-  content: "";
-  flex: 1;
-  border-block-start: 1px solid var(--line);
-}
-
-.handoff-card {
-  max-inline-size: 420px;
-  padding: 14px 16px;
-  border-radius: 18px;
+.message-bot[data-kind="handoff"] .bubble {
   background: var(--sky);
-  line-height: 1.45;
+  border-inline-start: 4px solid var(--blue);
 }
 
-.handoff-title {
-  font-weight: 700;
-  margin-block-end: 4px;
+.message-bot[data-kind="error"] .bubble {
+  background: var(--error-bg);
+  color: var(--error-text);
+  border-inline-start: 4px solid var(--error-text);
 }
 
 /* ---------- Error ---------- */
@@ -459,7 +435,6 @@ button:disabled {
 
 @media (prefers-reduced-motion: no-preference) {
   .message,
-  .handoff,
   .error-notice,
   .typing {
     animation: appear 220ms ease-out;

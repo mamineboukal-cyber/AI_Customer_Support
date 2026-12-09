@@ -12,7 +12,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("storage", () => {
   test("save then load gives the same chat back", () => {
     saveChat(chat);
-    expect(loadChat()).toEqual(chat);
+    expect(loadChat()).toEqual({ ...chat, cursor: null });
   });
 
   test("nothing saved gives null", () => {
@@ -57,7 +57,7 @@ describe("storage", () => {
       }),
     );
 
-    expect(loadChat()).toEqual({ sessionId: "abc", messages: [good] });
+    expect(loadChat()).toEqual({ sessionId: "abc", cursor: null, messages: [good] });
   });
 
   test("no valid message left gives null", () => {
@@ -71,7 +71,7 @@ describe("storage", () => {
   test("a session id that is not a string is forgotten", () => {
     localStorage.setItem(KEY, JSON.stringify({ sessionId: 42, messages: chat.messages }));
 
-    expect(loadChat()).toEqual({ sessionId: null, messages: chat.messages });
+    expect(loadChat()).toEqual({ sessionId: null, cursor: null, messages: chat.messages });
   });
 
   test("clearChat removes the saved chat", () => {

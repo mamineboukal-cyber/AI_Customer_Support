@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import STRINGS from "./strings";
-import { sendMessage } from "./api";
+import { fetchNewMessages, sendMessage } from "./api";
 import { clearChat, loadChat, loadVisitorId, saveChat, saveVisitorId } from "./storage";
+
+// New messages (for example an admin's later answer) are fetched every POLL_MS while
+// a conversation exists and the page is visible; after an error the wait doubles up
+// to MAX_BACKOFF_MS, and goes back to POLL_MS after the next success.
+export const POLL_MS = 10_000;
+export const MAX_BACKOFF_MS = 120_000;
 
 // Not crypto.randomUUID(): browsers only offer it on https or localhost,
 // and the page may be opened from a phone on the local network over http.
@@ -15,27 +20,41 @@ function makeMessage(role, text, extra = {}) {
   return { id: newId(), role, text, time: new Date().toISOString(), ...extra };
 }
 
+// The first bubble: its text follows the welcome setting (see Message.jsx).
 function freshChat() {
-  return { sessionId: null, messages: [makeMessage("bot", STRINGS.greeting)] };
+  return { sessionId: null, cursor: null, messages: [makeMessage("bot", "", { greeting: true })] };
 }
 
-// The saved chat, or a new one. If the page was closed while waiting (the last
-// item is the customer's question), add an error item so they can press Retry.
+// The saved chat, or a new one. The old "no live agent" cards are dropped: the
+// server's reply already says it could not answer. If the page was closed while
+// waiting (the last item is the customer's question), add an error item so they
+// can press Retry.
 function restoreChat() {
   const saved = loadChat();
   if (!saved) return freshChat();
-  const last = saved.messages[saved.messages.length - 1];
-  if (last.role !== "user") return saved;
-  return { ...saved, messages: [...saved.messages, makeMessage("error", "", { retryText: last.text })] };
+  const messages = saved.messages.filter((message) => message.role !== "handoff");
+  if (messages.length === 0) return freshChat();
+  const last = messages[messages.length - 1];
+  if (last.role !== "user") return { ...saved, messages };
+  return { ...saved, messages: [...messages, makeMessage("error", "", { retryText: last.text })] };
+}
+
+function highest(...ids) {
+  const known = ids.filter((id) => Number.isSafeInteger(id));
+  return known.length ? Math.max(...known) : null;
 }
 
 // All the chat logic in one place; the components only display what it returns.
-// - messages: everything shown in the chat (user, bot, handoff and error items)
+// - messages: everything shown in the chat (user, bot and error items); a bot item
+//   carries the server's reply kind ("handoff", "error", ...) in `kind`
 // - waiting: true while a reply is on its way
 // - send(text), retry(errorId), newChat()
 export default function useChat() {
   const [chat, setChat] = useState(restoreChat);
   const [waiting, setWaiting] = useState(false);
+  // Goes up after every answered message: restarts the polling loop (for example
+  // after a 404 stopped it), with its timer counted from the latest reply.
+  const [pollRound, setPollRound] = useState(0);
   // Refs change immediately (state only changes on the next render), so they
   // can stop a second send in the same moment and spot replies from an old chat.
   const busy = useRef(false);
@@ -45,6 +64,9 @@ export default function useChat() {
   // so "New chat" keeps it.
   const visitorId = useRef(undefined);
   if (visitorId.current === undefined) visitorId.current = loadVisitorId();
+  // The latest chat, for the polling loop (which outlives a single render).
+  const chatRef = useRef(chat);
+  chatRef.current = chat;
 
   useEffect(() => {
     saveChat(chat);
@@ -67,14 +89,24 @@ export default function useChat() {
       }
       if (myGeneration !== generation.current) return; // "New chat" was pressed meanwhile
       // Always keep the id from the LAST response: the server replaces ids it does not know.
-      setChat((current) => ({
-        sessionId: result.sessionId,
-        messages: [
-          ...current.messages,
-          makeMessage("bot", result.reply),
-          ...(result.handoff ? [makeMessage("handoff", "")] : []),
-        ],
-      }));
+      setChat((current) => {
+        const sameConversation = current.sessionId === result.sessionId;
+        const shown = current.messages.some(
+          (m) => result.replyMessageId !== null && m.serverId === result.replyMessageId,
+        );
+        const reply = makeMessage("bot", result.reply, {
+          kind: result.replyKind,
+          ...(result.replyMessageId !== null ? { serverId: result.replyMessageId } : {}),
+        });
+        return {
+          sessionId: result.sessionId,
+          // a new conversation (the server replaced the session) starts a new cursor
+          cursor: highest(sameConversation ? current.cursor : null, result.replyMessageId),
+          // the polling loop may have shown this reply already: never twice
+          messages: shown ? current.messages : [...current.messages, reply],
+        };
+      });
+      setPollRound((n) => n + 1);
     } catch {
       if (myGeneration !== generation.current) return;
       addMessages(makeMessage("error", "", { retryText: text }));
@@ -85,6 +117,98 @@ export default function useChat() {
       }
     }
   }
+
+  // Polling for messages that came later. Runs while there is a conversation;
+  // stops on "New chat" (sessionId becomes null) and when the page unmounts.
+  useEffect(() => {
+    const sessionId = chat.sessionId;
+    if (!sessionId) return undefined;
+    const myGeneration = generation.current;
+    let stopped = false;
+    let timer = null;
+    let inFlight = false;
+    let failures = 0;
+    // The highest id this loop has seen. The cursor in state only reaches chatRef
+    // on the next render; the next request must not wait for that.
+    let seen = null;
+    // A chat saved before message ids existed has no cursor: the first round only
+    // learns where the conversation is (nothing is added), so old replies are
+    // never shown a second time.
+    let catchingUp = chatRef.current.cursor === null;
+
+    const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+    const isCurrent = () =>
+      !stopped && myGeneration === generation.current && chatRef.current.sessionId === sessionId;
+
+    function schedule(ms) {
+      clearTimeout(timer);
+      timer = setTimeout(tick, ms);
+    }
+
+    async function tick() {
+      if (!isCurrent()) return;
+      if (hidden()) return; // resumed by the visibilitychange listener
+      // No visitor id, or a reply on its way (its result brings the new ids): try later.
+      if (!visitorId.current || busy.current) {
+        schedule(POLL_MS);
+        return;
+      }
+      inFlight = true;
+      try {
+        const after = highest(chatRef.current.cursor, seen) ?? 0;
+        const result = await fetchNewMessages(sessionId, visitorId.current, after);
+        if (!isCurrent()) return;
+        failures = 0;
+        seen = highest(seen, after || null, ...result.messages.map((m) => m.id));
+        const wasCatchingUp = catchingUp;
+        if (!result.hasMore) catchingUp = false;
+        setChat((current) => {
+          if (current.sessionId !== sessionId) return current;
+          const cursor = highest(current.cursor, ...result.messages.map((m) => m.id));
+          if (wasCatchingUp) return { ...current, cursor };
+          const shown = new Set(current.messages.map((m) => m.serverId).filter(Boolean));
+          const fresh = result.messages.filter(
+            (m) => m.role === "assistant" && m.id > (current.cursor ?? 0) && !shown.has(m.id),
+          );
+          return {
+            ...current,
+            cursor,
+            messages: [
+              ...current.messages,
+              ...fresh.map((m) => makeMessage("bot", m.text, { kind: m.replyKind, serverId: m.id })),
+            ],
+          };
+        });
+        schedule(result.hasMore ? 0 : POLL_MS);
+      } catch (error) {
+        if (!isCurrent()) return;
+        // 404: the server does not show this conversation to this visitor; asking
+        // again would only repeat it. Polling starts again with the next message.
+        if (error?.status === 404) return;
+        failures += 1;
+        schedule(Math.min(POLL_MS * 2 ** failures, MAX_BACKOFF_MS));
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    function onVisibilityChange() {
+      if (hidden()) {
+        clearTimeout(timer);
+      } else if (!inFlight) {
+        schedule(0); // back on the page: look for news at once
+      }
+    }
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    if (!hidden()) schedule(POLL_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+    // a new session (first reply, or the server replaced it) or a new reply restarts the loop
+  }, [chat.sessionId, pollRound]);
 
   function send(text) {
     if (busy.current) return;

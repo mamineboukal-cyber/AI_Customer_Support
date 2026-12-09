@@ -378,3 +378,43 @@ def test_old_stored_messages_keep_their_old_text(sdb, model):
     body = get(session, v).json()
 
     assert body["messages"][1]["text"] == OLD_HANDOFF
+
+
+# ------------------------------------------ /chat returns the ids of the stored messages
+
+def test_chat_returns_the_ids_of_the_two_stored_messages(sdb, model):
+    model("Yes, 8 in stock.")
+
+    body = client.post("/chat", json={"message": "Is the K1 in stock?"}).json()
+
+    # the old fields are unchanged; the ids are new fields
+    assert {"reply", "session_id", "visitor_id", "reply_kind", "handoff", "inquiry"} <= set(body)
+    stored = sdb.execute("SELECT id, role FROM messages ORDER BY id").fetchall()
+    assert stored == [(body["user_message_id"], "user"), (body["reply_message_id"], "assistant")]
+
+
+def test_polling_after_the_reply_id_shows_only_what_came_later(sdb, model):
+    model("We will check.")
+    body = client.post("/chat", json={"message": "Loyalty program?"}).json()
+    cid = sdb.execute("SELECT conversation_id FROM messages WHERE id = %s",
+                      (body["reply_message_id"],)).fetchone()[0]
+
+    assert get(body["session_id"], body["visitor_id"], after=body["reply_message_id"]).json()[
+        "messages"] == []
+    later = add(sdb, cid, "assistant", "Yes, 10% off after your third order.")
+    polled = get(body["session_id"], body["visitor_id"], after=body["reply_message_id"]).json()
+
+    assert [(m["id"], m["text"]) for m in polled["messages"]] == [
+        (later, "Yes, 10% off after your third order.")]
+
+
+def test_save_message_returns_the_new_id(sdb):
+    from app.rag.memory import save_message
+
+    cid, _, _ = new_conversation(sdb, new_visitor(sdb))
+    first = save_message(cid, "user", "a")
+    second = save_message(cid, "assistant", "b", "normal")
+
+    assert second > first
+    assert sdb.execute("SELECT id FROM messages WHERE conversation_id = %s ORDER BY id",
+                       (cid,)).fetchall() == [(first,), (second,)]

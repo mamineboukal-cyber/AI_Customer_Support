@@ -1,5 +1,7 @@
 // Every text the customer can see lives here, so the page can be translated
 // later by swapping this one object. `dir` will become "rtl" for Arabic.
+// botName, greeting and errorText are only fallbacks: the page shows the texts
+// from GET /settings when they arrive (see useSettings.js).
 const STRINGS = {
   botName: "Zelli",
   locale: "en",
@@ -19,10 +21,9 @@ const STRINGS = {
   errorText: "Sorry, I couldn't reach our server. Please check your connection and try again.",
   retry: "Retry",
 
-  handoffLine: "Zelli couldn't answer this one",
-  handoffTitle: "No live agent in this chat",
-  handoffBody:
-    "Nobody from our team is following this chat right now, so you won't get a reply here. You can ask something else or start a new chat.",
+  // The server sends its own handoff and error replies (editable in the admin
+  // settings); these are only the page's fallbacks when GET /settings fails.
+  handoffNotice: "Sorry, I could not answer that. You can ask me something else, or start a new chat.",
 
   botTagline: "MoroccoTech assistant",
 

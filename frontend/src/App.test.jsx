@@ -5,19 +5,23 @@ import App from "./App";
 import useChat from "./useChat";
 import STRINGS from "./strings";
 
-// fetch replaced by a queue we control: each call waits until the test answers it.
+// fetch replaced by a queue we control: each POST /chat waits until the test answers
+// it. Other requests (GET /settings, polling) fail at once: the page then uses its
+// own texts, and polling is tested in live.test.jsx.
 function controlledFetch() {
   const calls = [];
-  const fetchMock = vi.fn(
-    (url, options) =>
-      new Promise((resolve, reject) => {
-        calls.push({ body: JSON.parse(options.body), resolve, reject });
-      }),
-  );
+  const fetchMock = vi.fn((url, options) => {
+    if (url !== "/chat") return Promise.reject(new TypeError("not in this test"));
+    return new Promise((resolve, reject) => {
+      calls.push({ body: JSON.parse(options.body), resolve, reject });
+    });
+  });
   vi.stubGlobal("fetch", fetchMock);
+  const chatCalls = () => fetchMock.mock.calls.filter(([url]) => url === "/chat").length;
   const ok = (data) => new Response(JSON.stringify(data), { status: 200 });
   return {
     fetchMock,
+    chatCalls,
     calls,
     async answer(i, reply, sessionId, handoff = false) {
       await act(async () => calls[i].resolve(ok({ reply, session_id: sessionId, handoff })));
@@ -88,20 +92,23 @@ describe("App", () => {
     expect(screen.getByText("Back online")).toBeInTheDocument();
     expect(screen.queryByText(STRINGS.errorText)).toBeNull();
     expect(screen.getAllByText("hi")).toHaveLength(1);
-    expect(api.fetchMock).toHaveBeenCalledTimes(2);
+    expect(api.chatCalls()).toBe(2);
     expect(api.calls[1].body).toEqual({ message: "hi" });
   });
 
-  test("handoff shows the reply, the system line and the card", async () => {
+  test("a handoff shows the server's one honest reply, marked, and no second card", async () => {
     const api = controlledFetch();
-    render(<App />);
+    const { container } = render(<App />);
+    const notice = "Sorry, I could not answer that. You can ask me something else, or start a new chat.";
 
     await send("Can you fix my TV?");
-    await api.answer(0, "I don't know. Let me connect you to a human agent.", "A", true);
+    await api.answer(0, notice, "A", true);
 
-    expect(screen.getByText("I don't know. Let me connect you to a human agent.")).toBeInTheDocument();
-    expect(screen.getByText(STRINGS.handoffLine)).toBeInTheDocument();
-    expect(screen.getByText(STRINGS.handoffTitle)).toBeInTheDocument();
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.queryByText("No live agent in this chat")).toBeNull();
+    const items = [...container.querySelectorAll(".message-list > li")];
+    expect(items).toHaveLength(3); // greeting, question, reply: nothing else
+    expect(items[2].dataset.kind).toBe("handoff");
   });
 
   test("a quick question is sent when clicked, and the buttons are off while waiting", async () => {
@@ -187,7 +194,7 @@ describe("useChat", () => {
       result.current.send("b");
     });
 
-    await waitFor(() => expect(api.fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.chatCalls()).toBe(1));
     expect(result.current.messages.filter((m) => m.role === "user")).toHaveLength(1);
   });
 });

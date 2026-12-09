@@ -3,7 +3,27 @@
 // every access is wrapped: a problem means "no saved chat", never a crash.
 const KEY = "moroccotech-chat-v1";
 
+// "handoff" is the old "no live agent" card: still read so old saved chats load,
+// but the page no longer draws it (useChat drops it).
 const ROLES = ["user", "bot", "handoff", "error"];
+const KINDS = ["normal", "inquiry", "handoff", "error"];
+
+function isMessageId(value) {
+  return Number.isSafeInteger(value) && value > 0;
+}
+
+// Optional fields that are damaged are removed, the message itself is kept:
+// kind (the server's reply_kind), serverId (its message id), greeting (the
+// first bubble, whose text follows the welcome setting).
+function cleanMessage(message) {
+  const { kind, serverId, greeting, ...rest } = message;
+  return {
+    ...rest,
+    ...(KINDS.includes(kind) ? { kind } : {}),
+    ...(isMessageId(serverId) ? { serverId } : {}),
+    ...(greeting === true ? { greeting } : {}),
+  };
+}
 
 // Saved data may come from an older version of the page or be edited by hand:
 // keep only messages the page can draw, so one bad item cannot break it.
@@ -22,18 +42,20 @@ export function loadChat() {
   try {
     const data = JSON.parse(localStorage.getItem(KEY));
     if (!data || !Array.isArray(data.messages)) return null;
-    const messages = data.messages.filter(isValidMessage);
+    const messages = data.messages.filter(isValidMessage).map(cleanMessage);
     if (messages.length === 0) return null;
     const sessionId = typeof data.sessionId === "string" ? data.sessionId : null;
-    return { sessionId, messages };
+    // the id of the last server message seen: where polling continues after a reload
+    const cursor = sessionId && (isMessageId(data.cursor) || data.cursor === 0) ? data.cursor : null;
+    return { sessionId, cursor, messages };
   } catch {
     return null;
   }
 }
 
-export function saveChat({ sessionId, messages }) {
+export function saveChat({ sessionId, cursor = null, messages }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ sessionId, messages }));
+    localStorage.setItem(KEY, JSON.stringify({ sessionId, cursor, messages }));
   } catch {
     // nothing to do: the chat still works, it just won't survive a reload
   }
