@@ -97,8 +97,23 @@ and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run 
 
 ## Admin dashboard (`admin-frontend/`)
 
-A separate React app (Vite, same tooling and tests as `frontend/`). Only the
-Documents section works so far; the other sections show "Coming soon".
+A separate React app (Vite, same tooling and tests as `frontend/`). Home and Reports
+show "Coming soon"; the other sections work:
+
+- **Inquiries**: the questions the bot could not answer (the waiting ones, or all,
+  or one status), and per question the customers who asked with the messages around
+  their question. Changes data: **Send** an answer (after a confirmation the bot
+  writes a reply for every waiting customer and posts it in their chat, so real
+  customers see it), **Ignore** / **Set back to pending**, and **Retry undelivered
+  answers** (puts them back to waiting; nothing is sent until you answer again).
+- **Conversations**: read only. Visitors (one per browser, 20 per page; the
+  conversations from before visitors existed are one "No visitor" row), a visitor's
+  conversations, and each conversation's messages.
+- **Documents**: the knowledge base. Changes data: **upload** a PDF and **delete** a
+  document (the processed file stays on disk).
+- **Settings**: the chat page texts and the store facts given to the bot. Changes
+  data: **Save** (all changes at once, or none if the server refuses one). The
+  maximum lengths in `src/settingsFields.js` copy `app/settings.py`: keep them in step.
 
 1. Start the API on the loopback address: `uvicorn app.main:app --host 127.0.0.1 --port 8000`
 2. `cd admin-frontend && npm ci`, then `npm run dev` and open http://localhost:5174
