@@ -88,3 +88,32 @@ def get_history(conversation_id, limit=HISTORY_LIMIT):
             ") AS last ORDER BY id",
             (conversation_id, limit),
         ).fetchall()
+
+
+MESSAGE_ID_MAX = 2**63 - 1  # messages.id is a bigint
+
+
+def messages_after(session_id, visitor_id, after=0, limit=100):
+    """The customer page's view of its own conversation: (messages, has_more), or None.
+
+    None unless the conversation with this session_id belongs to exactly this visitor
+    (a conversation without a visitor is never shown). Messages with id > after,
+    oldest first, user and assistant only, at most `limit`. Read-only: the connection
+    is read-only, so this can never create a visitor or a conversation."""
+    after = min(after, MESSAGE_ID_MAX)
+    with _connect() as conn:
+        conn.read_only = True
+        owned = conn.execute(
+            "SELECT id FROM conversations WHERE session_id = %s AND visitor_id = %s",
+            (session_id, visitor_id),
+        ).fetchone()
+        if owned is None:
+            return None
+        rows = conn.execute(
+            "SELECT id, role, content, created_at, reply_kind FROM messages "
+            "WHERE conversation_id = %s AND id > %s AND role IN ('user', 'assistant') "
+            "ORDER BY id LIMIT %s",
+            (owned[0], after, limit + 1),
+        ).fetchall()
+    keys = ("id", "role", "text", "created_at", "reply_kind")
+    return [dict(zip(keys, row)) for row in rows[:limit]], len(rows) > limit

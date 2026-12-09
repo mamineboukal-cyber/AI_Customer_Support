@@ -156,6 +156,23 @@ def store_facts() -> dict:
     return {key: found.get(key, SETTINGS[key].default) for key in STORE_KEYS}
 
 
+def ui_text(key: str) -> str:
+    """One ui text (for example handoff_notice), read on every use so an admin's edit
+    applies to the next reply. If the table cannot be read, the default from SETTINGS
+    is used and the problem is printed: this never raises."""
+    if key not in UI_KEYS:
+        raise KeyError(key)
+    try:
+        with _connect() as conn:
+            row = conn.execute(
+                "SELECT value FROM settings WHERE key = %s AND kind = 'ui'", (key,)
+            ).fetchone()
+    except Exception as e:
+        print(f"Could not read the setting {key}, using the default:", e)
+        row = None
+    return row[0] if row else SETTINGS[key].default
+
+
 def store_block(facts: dict) -> str:
     """The store facts as a clearly delimited data block for the system instructions.
     Each value is a JSON string, with < and > escaped, so a value can neither close
