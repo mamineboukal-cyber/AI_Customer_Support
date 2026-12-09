@@ -72,6 +72,50 @@ const STRINGS = {
     deleteError: (reason) => `Could not delete: ${reason}`,
   },
 
+  // Roles and reply kinds as the API stores them (messages.role, messages.reply_kind).
+  messages: {
+    roles: { user: "Customer", assistant: "Bot", system: "System" },
+    replyKinds: { normal: "Answer", inquiry: "Promised follow-up", handoff: "Handoff", error: "Error" },
+    adminNote:
+      "An answer sent by an admin is stored as a bot message, so it is shown as Bot here.",
+    empty: "No messages.",
+  },
+
+  inquiries: {
+    intro: "Questions the bot could not answer from the documents, and the customers waiting for an answer.",
+    tableLabel: "Inquiries",
+    showLabel: "Show",
+    show: {
+      waiting: "With customers waiting",
+      all: "All questions",
+      pending: "Pending",
+      reviewed: "Reviewed",
+      resolved: "Resolved",
+      ignored: "Ignored",
+    },
+    sortLabel: "Order",
+    sort: { newest: "Newest first", waiting: "Most customers waiting first" },
+    colQuestion: "Question",
+    colStatus: "Status",
+    colWaiting: "Customers waiting",
+    colFrequency: "Conversations that asked",
+    colFirst: "First asked",
+    colLast: "Last asked",
+    count: (n) => (n === 1 ? "1 question" : `${n} questions`),
+    loading: "Loading inquiries…",
+    loadError: (reason) => `Could not load the inquiries: ${reason}`,
+    emptyWaiting: "No customer is waiting for an answer.",
+    emptyFiltered: "No question matches this filter.",
+
+    status: { pending: "Pending", reviewed: "Reviewed", resolved: "Resolved", ignored: "Ignored" },
+    statusHelp: {
+      pending: "No admin has answered it yet.",
+      reviewed: "An admin has answered it; there is no approved answer yet.",
+      resolved: "An approved answer exists.",
+      ignored: "New customers who ask it get the handoff notice instead of a promise of an answer.",
+    },
+  },
+
   // api.js errors that do not come with the server's own text
   errors: {
     network: "the server could not be reached. Is the API running on 127.0.0.1:8000?",
