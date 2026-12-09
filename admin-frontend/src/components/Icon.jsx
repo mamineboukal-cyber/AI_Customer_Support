@@ -1,0 +1,32 @@
+// Small line icons for the sidebar (24×24, drawn with the current text colour).
+const PATHS = {
+  home: "M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10",
+  inquiries: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01",
+  conversations: "M4 5h12v9H8l-4 3zM16 9h4v9l-3-2h-6v-2",
+  documents: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6",
+  settings:
+    "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-1.7-1L15 3.5h-4L10.7 6a7.5 7.5 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7.5 7.5 0 0 0 1.7-1l2.4 1 2-3.4z",
+  reports: "M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3",
+  collapse: "M15 6l-6 6 6 6",
+  expand: "M9 6l6 6-6 6",
+  upload: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4",
+};
+
+export default function Icon({ name, size = 20 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
