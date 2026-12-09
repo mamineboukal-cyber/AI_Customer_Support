@@ -9,6 +9,7 @@ import VisitorsPage from "./pages/VisitorsPage";
 import VisitorPage from "./pages/VisitorPage";
 import ConversationPage from "./pages/ConversationPage";
 import SettingsPage from "./pages/SettingsPage";
+import ReportsPage from "./pages/ReportsPage";
 
 // Every page of the dashboard. A data router (createBrowserRouter) is used so a page
 // can block navigation while it has unsaved changes (useBlocker).
@@ -25,7 +26,7 @@ export const routes = [
       { path: "conversations/:id", element: <ConversationPage /> },
       { path: "documents", element: <DocumentsPage /> },
       { path: "settings", element: <SettingsPage /> },
-      { path: "reports", element: <ComingSoonPage title={STRINGS.nav.reports} /> },
+      { path: "reports", element: <ReportsPage /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],
   },

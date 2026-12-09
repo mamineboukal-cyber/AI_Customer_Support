@@ -298,6 +298,26 @@ const STRINGS = {
     stay: "Stay",
   },
 
+  reports: {
+    intro:
+      "A weekly report groups the questions the bot could not answer in one week (Monday to Sunday, Casablanca time) into themes.",
+    honesty:
+      "The AI model only groups the questions into themes. Every number is counted by the server's code.",
+    listTitle: "Saved reports",
+    colWeek: "Week",
+    colThemes: "Themes",
+    colInquiries: "Inquiries",
+    colCreated: "Created",
+    count: (n) => (n === 1 ? "1 report" : `${n} reports`),
+    loading: "Loading reports…",
+    loadError: (reason) => `Could not load the reports: ${reason}`,
+    emptyTitle: "No report yet",
+    emptyText:
+      "A weekly report shows how busy the chat was and which themes customers asked about that the bot could not answer, so you know which documents to add. Generate the first one with the button above.",
+    weekLink: (range) => `Week of ${range}`,
+
+  },
+
   // api.js errors that do not come with the server's own text
   errors: {
     network: "the server could not be reached. Is the API running on 127.0.0.1:8000?",

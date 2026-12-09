@@ -27,10 +27,10 @@ describe("App shell", () => {
   });
 
   it("shows Coming soon with the section title for unbuilt sections", () => {
-    renderAt("/reports");
-    expect(screen.getByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
+    renderAt("/");
+    expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
-    expect(document.title).toBe("Reports · MoroccoTech Admin");
+    expect(document.title).toBe("Home · MoroccoTech Admin");
   });
 
   it("navigates when a section is clicked", async () => {
