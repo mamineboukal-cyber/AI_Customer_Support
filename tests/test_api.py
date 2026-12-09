@@ -63,12 +63,12 @@ def test_same_session_id_continues_the_conversation(memory_db, fake_respond):
 
 def test_handoff_reply_is_flagged(memory_db, monkeypatch):
     monkeypatch.setattr(
-        rag, "respond", lambda question, history=None: rag.AnswerResult(rag.HANDOFF_MESSAGE, None)
+        rag, "respond", lambda question, history=None: rag.AnswerResult("Sorry, I cannot help with that.", None, "handoff")
     )
 
     body = client.post("/chat", json={"message": "Can I speak to someone?"}).json()
 
-    assert body["reply"] == rag.HANDOFF_MESSAGE
+    assert body["reply"] == "Sorry, I cannot help with that."
     assert body["handoff"] is True
 
 

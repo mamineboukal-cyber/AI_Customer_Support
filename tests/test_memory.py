@@ -11,6 +11,9 @@ from app.settings import SETTINGS, STORE_KEYS
 from app.rag import memory
 from app.rag.memory import get_history, get_or_create_conversation, save_message
 
+HANDOFF_TEXT = SETTINGS["handoff_notice"].default
+ERROR_TEXT = SETTINGS["error_message"].default
+
 
 def messages(conn, conversation_id):
     return conn.execute(
@@ -144,6 +147,7 @@ def _capture_generate(monkeypatch, text="Sure, how can I help?"):
     monkeypatch.setattr(rag, "_generate", generate)
     # these tests have no test DB: the store facts must not be read from any database
     monkeypatch.setattr(rag, "store_facts", lambda: {k: SETTINGS[k].default for k in STORE_KEYS})
+    monkeypatch.setattr(rag, "ui_text", lambda key: SETTINGS[key].default)
     return seen
 
 
@@ -182,8 +186,8 @@ def test_error_reply_is_saved(memory_db, monkeypatch):
 
     reply, session_id = rag.chat("Is the K1 in stock?")
 
-    assert reply == rag.ERROR_MESSAGE
+    assert reply == ERROR_TEXT
     conversation_id, _ = get_or_create_conversation(session_id)
     assert messages(memory_db, conversation_id) == [
-        ("user", "Is the K1 in stock?"), ("assistant", rag.ERROR_MESSAGE),
+        ("user", "Is the K1 in stock?"), ("assistant", ERROR_TEXT),
     ]

@@ -1,5 +1,6 @@
 import STRINGS from "./strings";
 import useChat from "./useChat";
+import useSettings from "./useSettings";
 import ChatCard from "./components/ChatCard";
 import BotCard from "./components/BotCard";
 import QuickQuestions from "./components/QuickQuestions";
@@ -11,6 +12,8 @@ import "./styles/app.css";
 // (one column) it is the first thing you see.
 export default function App() {
   const chat = useChat();
+  // the admin's texts when they arrive; the page's own texts until then
+  const texts = useSettings();
 
   return (
     <div className="page" dir={STRINGS.dir} lang={STRINGS.locale}>
@@ -21,8 +24,9 @@ export default function App() {
           onSend={chat.send}
           onRetry={chat.retry}
           onNewChat={chat.newChat}
+          texts={texts}
         />
-        <BotCard />
+        <BotCard botName={texts.botName} />
         <QuickQuestions disabled={chat.waiting} onAsk={chat.send} />
         <StoreFacts />
       </main>

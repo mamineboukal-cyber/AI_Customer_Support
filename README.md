@@ -13,8 +13,8 @@ documents never touches it.
 | --- | --- | --- | --- |
 | `bot_name` | ui | 40 | chat page |
 | `welcome_message` | ui | 300 | chat page |
-| `handoff_notice` | ui | 300 | chat page (not used yet) |
-| `error_message` | ui | 300 | chat page (not used yet) |
+| `handoff_notice` | ui | 300 | the bot's reply when it cannot help (handoff) |
+| `error_message` | ui | 300 | the bot's reply when something fails (error) |
 | `store_name` | store | 60 | the bot's instructions |
 | `store_about` | store | 600 | the bot's instructions |
 | `support_hours` | store | 120 | the bot's instructions |
@@ -31,6 +31,7 @@ documents never touches it.
 
 After pulling this change, run `alembic upgrade head` to create and seed the table.
 
+feature/weekly-report-api
 ## Weekly report
 
 Once a week the admin sees which topics customers asked about that the bot could not
@@ -50,6 +51,49 @@ zone of `/admin/stats`); by default the report covers the last full week.
 
 From the command line: `python -m app.admin report [--week-start YYYY-MM-DD]
 [--replace]` (exit code 0 saved, 1 the model's grouping was unusable, 2 refused).
+=======
+`handoff_notice` and `error_message` are read each time the bot gives such a reply, so
+an edit applies to the next one; if the table cannot be read, the defaults from
+`app/settings.py` are used. Messages already stored keep the text they were sent with.
+Whether a reply is a handoff or an error is decided where the reply is made (the
+`reply_kind` stored with it, and the `handoff` flag of `/chat`), never by comparing
+its text.
+
+## Customer chat routes
+
+- `POST /chat` with `{"message": "...", "session_id": ..., "visitor_id": ...}`: one turn
+  of the conversation. The response has `reply`, `session_id`, `visitor_id`,
+  `reply_kind` (`normal`, `inquiry`, `handoff` or `error`), `handoff` and `inquiry`,
+  and `user_message_id` / `reply_message_id`: the ids of the two messages it stored
+  (the page polls the endpoint below with `after=reply_message_id`).
+- `GET /chat/{session_id}/messages?visitor_id=<uuid>&after=<message id>`: the
+  conversation's messages with an id greater than `after` (default 0: all), oldest
+  first, each with `id`, `role` (`user` or `assistant`), `text`, `created_at` and
+  `reply_kind`. At most 100 per call: `has_more` says whether more are waiting, and
+  `next_after` is the `after` to send next. This is how the chat page sees an answer an
+  admin sent later. Only the conversation's own visitor can read it: an unknown
+  session, a wrong or missing visitor, a conversation without a visitor or a malformed
+  id all give the same `404 {"detail": "conversation not found"}`. Read-only.
+
+## Customer chat page (`frontend/`)
+
+A React page (Vite). `cd frontend && npm ci`, then `npm run dev` (port 5173; `/chat`
+and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run build`.
+
+- On load it reads `GET /settings` and shows `bot_name` in the header and
+  `welcome_message` in the first bubble. The texts in `src/strings.js` are shown
+  first and kept if the request fails or takes more than 4 seconds: the page never
+  waits for it.
+- A handoff or error reply is the server's own text (the editable settings), shown
+  once, in a bubble of its own colour; nothing is added under it. When the server
+  cannot be reached, the page shows the `error_message` text with a Retry button.
+- While a conversation exists and the tab is visible, the page asks
+  `GET /chat/{session_id}/messages` for new messages about every 10 seconds (after
+  an error the wait doubles, up to 2 minutes), so an admin's later answer appears
+  in the chat. It pauses while the tab is hidden, stops on "New chat", never shows
+  a message twice, and remembers where it was (the last message id) across reloads.
+  A 404 stops it until the customer's next message.
+
 
 ## Admin routes (`/admin/...`): no authentication yet
 
@@ -74,7 +118,7 @@ The admin routes have **no login yet**:
   exactly like `python -m app.admin answer`. One Gemini call per waiting conversation,
   one after another, inside the request.
 - `PATCH /admin/inquiries/{id}` with `{"status": "ignored"}` or `{"status": "pending"}`:
-  ignore a question (new customers asking it are handed to a human instead of being
+  ignore a question (new customers asking it get the handoff notice instead of being
   promised an answer) or bring it back.
 - `POST /admin/inquiries/{id}/requeue`: puts the answers that could not be delivered
   back to waiting, to answer them again. Delivered answers are never sent twice.

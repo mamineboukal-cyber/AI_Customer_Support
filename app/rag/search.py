@@ -37,4 +37,4 @@ if __name__ == "__main__":
             print(text)
             print("---")
     else:
-        print("I don't know. Let me connect you to a human agent.")
+        print("No answer in the documents (every result is above the threshold).")

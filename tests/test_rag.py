@@ -79,7 +79,7 @@ def ask_full(rag, question):
     result = rag.respond(question)
     time.sleep(10)  # stay under the free-tier limit of 15 requests per minute
     print(f"\n  Q: {question}\n  A: {result.reply}\n  inquiry: {result.inquiry_topic}")
-    if result.reply == rag.ERROR_MESSAGE:
+    if result.kind == "error":
         pytest.skip("Gemini error")
     return result
 
@@ -105,7 +105,7 @@ def test_not_offered(rag, question, words):
 def test_direct_answer(rag, question, any_of):
     result = ask_full(rag, question)
     assert not result.inquiry_topic, f"raised an inquiry: {result.inquiry_topic}"
-    assert result.reply != rag.HANDOFF_MESSAGE
+    assert result.kind != "handoff"
     reply = result.reply.lower().replace("’", "'")
     assert any(w in reply for w in any_of), f"expected one of {any_of}, got: {result.reply}"
 
@@ -114,17 +114,17 @@ def test_direct_answer(rag, question, any_of):
 def test_inquiry(rag, question):
     result = ask_full(rag, question)
     assert result.inquiry_topic, f"no inquiry, got: {result.reply}"
-    assert result.reply != rag.HANDOFF_MESSAGE
+    assert result.kind != "handoff"
 
 
 @pytest.mark.parametrize("question", HANDOFF)
 def test_handoff(rag, question):
-    reply = ask(rag, question)
-    assert reply == rag.HANDOFF_MESSAGE, f"got: {reply}"
+    result = ask_full(rag, question)
+    assert result.kind == "handoff", f"got: {result.reply}"
 
 
 @pytest.mark.parametrize("question", POLITE)
 def test_polite_reply(rag, question):
     result = ask_full(rag, question)
-    assert result.reply != rag.HANDOFF_MESSAGE
+    assert result.kind != "handoff"
     assert result.inquiry_topic is None, f"raised an inquiry: {result.inquiry_topic}"

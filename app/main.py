@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.admin_api import router as admin_router
 from app.rag.answer import chat_turn
+from app.rag.memory import messages_after
 from app.settings import ui_settings
 
 app = FastAPI()
@@ -44,4 +45,50 @@ def chat_endpoint(body: ChatRequest):
         "reply_kind": turn.reply_kind,
         "handoff": turn.reply_kind == "handoff",
         "inquiry": turn.reply_kind == "inquiry",
+        # new fields (older clients ignore them): the ids of the two stored messages
+        "user_message_id": turn.user_message_id,
+        "reply_message_id": turn.reply_message_id,
+    }
+
+
+MESSAGES_PER_CALL = 100
+NOT_FOUND = {"detail": "conversation not found"}
+
+
+def _uuid(raw):
+    """A UUID in its usual 36-character form, else None."""
+    if raw is None or len(raw) != 36:
+        return None
+    try:
+        return UUID(raw)
+    except ValueError:
+        return None
+
+
+@app.get("/chat/{session_id}/messages")
+def new_messages(session_id: str, visitor_id: str | None = None, after: str = "0"):
+    """Messages after `after` (a message id; 0 = all), oldest first, at most 100.
+    Only the conversation's own visitor can read it: every other case, including an
+    unknown session or a malformed id, is the same 404, so nobody can probe sessions."""
+    if not (after.isascii() and after.isdigit()):
+        return JSONResponse(
+            {"detail": "after must be a message id (a whole number, 0 or more)"}, status_code=422
+        )
+    session, visitor = _uuid(session_id), _uuid(visitor_id)
+    if session is None or visitor is None:
+        return JSONResponse(NOT_FOUND, status_code=404)
+    try:
+        found = messages_after(session, visitor, int(after), MESSAGES_PER_CALL)
+    except Exception as e:
+        return JSONResponse(
+            {"detail": f"could not read the messages: {type(e).__name__}"}, status_code=500
+        )
+    if found is None:
+        return JSONResponse(NOT_FOUND, status_code=404)
+    messages, has_more = found
+    return {
+        "messages": messages,
+        "has_more": has_more,
+        # pass this as `after` on the next call
+        "next_after": messages[-1]["id"] if messages else int(after),
     }
