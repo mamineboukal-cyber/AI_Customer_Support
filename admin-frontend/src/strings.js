@@ -192,6 +192,30 @@ const STRINGS = {
     },
   },
 
+  conversations: {
+    intro: "Every conversation with the bot, grouped by visitor (one browser). Read only.",
+    visitorsLabel: "Visitors",
+    colVisitor: "Visitor",
+    colConversations: "Conversations",
+    colMessages: "Messages",
+    colHandoffs: "Handoffs",
+    colInquiries: "Inquiries",
+    colFirstActivity: "First activity",
+    colLastActivity: "Last activity",
+    visitorsLoading: "Loading visitors…",
+    visitorsError: (reason) => `Could not load the visitors: ${reason}`,
+    noVisitors: "No visitors yet: nobody has used the chat.",
+    noVisitorGroup: "No visitor (older conversations)",
+    noVisitorHelp:
+      "Conversations from before visitors were recorded, or whose visitor was removed, have no visitor: they are listed together.",
+    visitorShort: (id) => id.slice(0, 8),
+    pageLabel: "Pages",
+    pageInfo: (from, to, total) => `${from}–${to} of ${total}`,
+    beyondEnd: "There is nothing on this page.",
+    firstPage: "Go to the first page",
+
+  },
+
   // api.js errors that do not come with the server's own text
   errors: {
     network: "the server could not be reached. Is the API running on 127.0.0.1:8000?",
