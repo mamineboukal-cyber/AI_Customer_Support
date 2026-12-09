@@ -68,14 +68,14 @@ def get_or_create_conversation(session_id=None):
 
 
 def save_message(conversation_id, role, content, reply_kind=None):
-    """reply_kind is required for assistant messages and must be None for the others
-    (enforced by the database)."""
+    """Store one message; returns its id. reply_kind is required for assistant
+    messages and must be None for the others (enforced by the database)."""
     with _connect() as conn:
-        conn.execute(
+        return conn.execute(
             "INSERT INTO messages (conversation_id, role, content, reply_kind) "
-            "VALUES (%s, %s, %s, %s)",
+            "VALUES (%s, %s, %s, %s) RETURNING id",
             (conversation_id, role, content, reply_kind),
-        )
+        ).fetchone()[0]
 
 
 def get_history(conversation_id, limit=HISTORY_LIMIT):

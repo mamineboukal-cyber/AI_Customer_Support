@@ -13,6 +13,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/chat": API,
+      "/settings": API,
       "/health": API,
     },
   },

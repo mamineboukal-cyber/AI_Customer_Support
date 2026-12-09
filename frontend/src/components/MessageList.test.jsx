@@ -50,14 +50,50 @@ describe("MessageList", () => {
     expect(screen.getByText("واش كاين K1؟")).toHaveAttribute("dir", "auto");
   });
 
-  test("a handoff item shows the system line and the card", () => {
-    render(
+  test("an old saved handoff card item draws nothing", () => {
+    const { container } = render(
       <MessageList messages={[{ id: "1", role: "handoff", text: "", time }]} waiting={false} onRetry={() => {}} />,
     );
 
-    expect(screen.getByText(STRINGS.handoffLine)).toBeInTheDocument();
-    expect(screen.getByText(STRINGS.handoffTitle)).toBeInTheDocument();
-    expect(screen.getByText(STRINGS.handoffBody)).toBeInTheDocument();
+    expect(container.querySelectorAll("li")).toHaveLength(0);
+    expect(screen.queryByText("No live agent in this chat")).toBeNull();
+  });
+
+  test("handoff and error replies are marked by kind, with no extra text", () => {
+    const { container } = render(
+      <MessageList
+        messages={[
+          { id: "1", role: "bot", text: "Sorry, I could not answer that.", time, kind: "handoff" },
+          { id: "2", role: "bot", text: "Something went wrong.", time, kind: "error" },
+          { id: "3", role: "bot", text: "Yes, 8 in stock.", time, kind: "normal" },
+        ]}
+        waiting={false}
+        onRetry={() => {}}
+      />,
+    );
+
+    const items = container.querySelectorAll("li");
+    expect([...items].map((li) => li.dataset.kind ?? null)).toEqual(["handoff", "error", null]);
+    expect([...items].map((li) => li.querySelector(".bubble").textContent)).toEqual([
+      "Sorry, I could not answer that.",
+      "Something went wrong.",
+      "Yes, 8 in stock.",
+    ]);
+    expect(items).toHaveLength(3); // one item per reply: nothing added under a handoff
+  });
+
+  test("the greeting bubble shows the welcome text it is given", () => {
+    render(
+      <MessageList
+        messages={[{ id: "1", role: "bot", text: "", time, greeting: true }]}
+        waiting={false}
+        onRetry={() => {}}
+        texts={{ botName: "Nour", welcome: "Salam! Ana Nour.", errorText: "e" }}
+      />,
+    );
+
+    expect(screen.getByText("Salam! Ana Nour.")).toBeInTheDocument();
+    expect(screen.getByText("Nour · 10:05", { exact: false })).toBeInTheDocument();
   });
 
   test("an error item shows a friendly text and Retry calls onRetry with its id", async () => {

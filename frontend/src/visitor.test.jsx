@@ -14,9 +14,11 @@ function controlledFetch() {
   const calls = [];
   vi.stubGlobal(
     "fetch",
-    vi.fn(
-      (url, options) =>
-        new Promise((resolve) => calls.push({ body: JSON.parse(options.body), resolve })),
+    vi.fn((url, options) =>
+      // only POST /chat is answered here; GET /settings and polling fail at once
+      url === "/chat"
+        ? new Promise((resolve) => calls.push({ body: JSON.parse(options.body), resolve }))
+        : Promise.reject(new TypeError("not in this test")),
     ),
   );
   return {

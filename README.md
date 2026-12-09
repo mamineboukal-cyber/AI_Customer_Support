@@ -42,7 +42,9 @@ its text.
 
 - `POST /chat` with `{"message": "...", "session_id": ..., "visitor_id": ...}`: one turn
   of the conversation. The response has `reply`, `session_id`, `visitor_id`,
-  `reply_kind` (`normal`, `inquiry`, `handoff` or `error`), `handoff` and `inquiry`.
+  `reply_kind` (`normal`, `inquiry`, `handoff` or `error`), `handoff` and `inquiry`,
+  and `user_message_id` / `reply_message_id`: the ids of the two messages it stored
+  (the page polls the endpoint below with `after=reply_message_id`).
 - `GET /chat/{session_id}/messages?visitor_id=<uuid>&after=<message id>`: the
   conversation's messages with an id greater than `after` (default 0: all), oldest
   first, each with `id`, `role` (`user` or `assistant`), `text`, `created_at` and
@@ -51,6 +53,25 @@ its text.
   admin sent later. Only the conversation's own visitor can read it: an unknown
   session, a wrong or missing visitor, a conversation without a visitor or a malformed
   id all give the same `404 {"detail": "conversation not found"}`. Read-only.
+
+## Customer chat page (`frontend/`)
+
+A React page (Vite). `cd frontend && npm ci`, then `npm run dev` (port 5173; `/chat`
+and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run build`.
+
+- On load it reads `GET /settings` and shows `bot_name` in the header and
+  `welcome_message` in the first bubble. The texts in `src/strings.js` are shown
+  first and kept if the request fails or takes more than 4 seconds: the page never
+  waits for it.
+- A handoff or error reply is the server's own text (the editable settings), shown
+  once, in a bubble of its own colour; nothing is added under it. When the server
+  cannot be reached, the page shows the `error_message` text with a Retry button.
+- While a conversation exists and the tab is visible, the page asks
+  `GET /chat/{session_id}/messages` for new messages about every 10 seconds (after
+  an error the wait doubles, up to 2 minutes), so an admin's later answer appears
+  in the chat. It pauses while the tab is hidden, stops on "New chat", never shows
+  a message twice, and remembers where it was (the last message id) across reloads.
+  A 404 stops it until the customer's next message.
 
 ## Admin routes (`/admin/...`): no authentication yet
 
