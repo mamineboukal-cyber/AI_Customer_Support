@@ -1,15 +1,15 @@
 import STRINGS from "../strings";
 import { formatDate } from "../format";
+import EmptyState from "./EmptyState";
 
 const T = STRINGS.documents;
 
 export default function DocumentsTable({ documents, onDelete, disabled }) {
   if (documents.length === 0) {
     return (
-      <div className="empty">
-        <h3>{T.emptyTitle}</h3>
+      <EmptyState icon="documents" title={T.emptyTitle}>
         <p className="muted">{T.emptyText}</p>
-      </div>
+      </EmptyState>
     );
   }
   return (

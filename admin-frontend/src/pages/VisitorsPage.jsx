@@ -5,6 +5,7 @@ import { formatDate, formatNumber } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
+import EmptyState from "../components/EmptyState";
 
 const T = STRINGS.conversations;
 export const PAGE_SIZE = 20; // the API's default limit (it allows 1 to 100)
@@ -38,7 +39,7 @@ export default function VisitorsPage() {
         <RequestStatus request={request} loadingText={T.visitorsLoading} errorText={T.visitorsError} />
 
         {visitors && visitors.length === 0 && (
-          <div className="empty">
+          <EmptyState icon="conversations">
             {page > 1 ? (
               <p className="muted">
                 {T.beyondEnd} <Link className="link" to="/conversations">{T.firstPage}</Link>
@@ -46,7 +47,7 @@ export default function VisitorsPage() {
             ) : (
               <p className="muted">{T.noVisitors}</p>
             )}
-          </div>
+          </EmptyState>
         )}
         {visitors && visitors.length > 0 && (
           <table className="table" aria-label={T.visitorsLabel}>

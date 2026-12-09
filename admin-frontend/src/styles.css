@@ -222,14 +222,39 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 }
 
 /* --- table --- */
-.table { width: 100%; border-collapse: collapse; }
-.table th, .table td { padding: 10px var(--space-2); text-align: start; border-bottom: 1px solid var(--c-border); }
-.table th { font-size: var(--fs-sm); color: var(--c-text-2); font-weight: 600; }
-.table tr:last-child td { border-bottom: 0; }
-.table .num { text-align: end; font-variant-numeric: tabular-nums; }
+/* A table inside a card runs to the card's edges, with a tinted header row. */
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.card > .table {
+  width: calc(100% + 2 * var(--space-6));
+  margin: var(--space-2) calc(-1 * var(--space-6)) calc(-1 * var(--space-5));
+}
+.table th, .table td { padding: var(--space-3) var(--space-3); text-align: start; border-bottom: 1px solid var(--c-border); vertical-align: middle; }
+.card > .table th:first-child, .card > .table td:first-child { padding-inline-start: var(--space-6); }
+.card > .table th:last-child, .card > .table td:last-child { padding-inline-end: var(--space-6); }
+.table th {
+  background: var(--c-surface-2); border-top: 1px solid var(--c-border);
+  font-size: var(--fs-sm); color: var(--c-text-2); font-weight: 600; white-space: nowrap;
+}
+.table tbody tr { transition: background-color 0.1s; }
+.table tbody tr:hover { background: var(--c-surface-2); }
+.card > .table tbody tr:last-child td { border-bottom: 0; }
+.card > .table tbody tr:last-child td:first-child { border-end-start-radius: var(--radius-lg); }
+.card > .table tbody tr:last-child td:last-child { border-end-end-radius: var(--radius-lg); }
+.table .num { text-align: end; }
 .table .actions { text-align: end; width: 1%; }
-.empty { text-align: center; padding: var(--space-7) 0 var(--space-4); }
-.empty h3 { margin: 0 0 6px; font-size: var(--fs-base); }
+.table td a { color: var(--c-text); font-weight: 600; text-decoration: none; }
+.table td a:hover { color: var(--c-blue-text); text-decoration: underline; }
+.table td a:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: 2px; }
+
+/* --- empty states --- */
+.empty { display: grid; justify-items: center; gap: var(--space-1); text-align: center; padding: var(--space-7) var(--space-4) var(--space-5); }
+.empty__icon {
+  width: 44px; height: 44px; border-radius: 50%; margin-bottom: var(--space-2);
+  display: grid; place-items: center; background: var(--c-blue-50); color: var(--c-blue-600);
+}
+.empty h3 { margin: 0; font-size: var(--fs-base); }
+.empty .muted { max-width: 52ch; }
+.empty .card__foot { margin-top: var(--space-2); }
 
 /* --- dialog --- */
 .backdrop {
@@ -246,11 +271,14 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 .documents-list { margin-top: var(--space-5); }
 
 /* --- shared: badges, toolbars, links, facts --- */
+/* A badge always carries its word; the dot repeats the tone as a second cue. */
 .badge {
-  display: inline-block; padding: 2px var(--space-2); border-radius: var(--radius-pill);
-  font-size: var(--fs-xs); font-weight: 600; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 10px 2px var(--space-2); border-radius: var(--radius-pill);
+  font-size: var(--fs-xs); font-weight: 600; line-height: 1.5; white-space: nowrap;
   background: var(--c-neutral-bg); color: var(--c-neutral-fg);
 }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .badge--accent { background: var(--c-accent-bg); color: var(--c-accent-fg); }
 .badge--success { background: var(--c-success-bg); color: var(--c-success-fg); }
 .badge--warning { background: var(--c-warning-bg); color: var(--c-warning-fg); }
@@ -261,7 +289,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   font: inherit; color: var(--c-text); border: 1px solid var(--c-border-strong); border-radius: var(--radius-md);
   padding: 6px 10px; background: var(--c-surface);
 }
-.table a, .link { color: var(--c-blue-text); }
+.link { color: var(--c-blue-text); }
 .back { display: inline-block; margin-bottom: var(--space-3); color: var(--c-blue-text); }
 .mono { font-family: var(--font-mono); font-size: var(--fs-sm); }
 .small { font-size: var(--fs-sm); }
