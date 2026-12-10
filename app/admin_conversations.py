@@ -1,19 +1,37 @@
-"""Database reads behind GET /admin/visitors and GET /admin/conversations (app/admin_api.py).
+"""Database reads behind GET /admin/visitors and GET /admin/conversations (app/admin_api.py),
+and the two writes of the human handoff: the team's message and return-to-bot.
 
-Read-only: nothing here writes.
+Every `mode` shown here is the EFFECTIVE mode, as on the customer side
+(app.rag.handoff.effective_mode): a waiting_human or human conversation whose time has
+run out counts as "bot", and a non-bot mode without mode_updated_at counts as run out.
 """
 import uuid
 
+from app.rag.handoff import (HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME,
+                             effective_mode, lock_mode)
 from app.rag.memory import _connect
 
 PREVIEW_CHARS = 100
 CONVERSATION_ID_MAX = 2**63 - 1  # conversations.id is a bigint
+MESSAGE_MAX_CHARS = 2000  # same limit as the customer's message (ChatRequest in app/main.py)
 ANONYMOUS = "null"  # the path word for conversations without a visitor
+
+# SQL twin of handoff.effective_mode for the columns of conversations `c`. Named
+# parameters: the durations come from handoff.py, never copied here.
+_EFFECTIVE_MODE = """
+    CASE WHEN c.mode = 'bot' OR c.mode_updated_at IS NULL THEN 'bot'
+         WHEN now() - c.mode_updated_at >
+              CASE c.mode WHEN 'waiting_human' THEN %(waiting_resume)s
+                          ELSE %(human_resume)s END THEN 'bot'
+         ELSE c.mode END
+"""
+_MODE_PARAMS = {"waiting_resume": WAITING_HUMAN_RESUME, "human_resume": HUMAN_SILENCE_RESUME}
 
 # One row per conversation with its message statistics. Aggregating per conversation
 # first keeps the visitor totals right (no join fan-out between conversations and messages).
 _PER_CONVERSATION = """
     SELECT c.id, c.session_id, c.visitor_id, c.started_at AS created_at,
+           {mode} AS mode,
            count(m.id) AS messages,
            min(m.created_at) AS first_message,
            max(m.created_at) AS last_message,
@@ -21,7 +39,7 @@ _PER_CONVERSATION = """
            count(*) FILTER (WHERE m.role = 'assistant' AND m.reply_kind = 'inquiry') AS inquiries
     FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id
     GROUP BY c.id
-"""
+""".replace("{mode}", _EFFECTIVE_MODE)
 
 
 def parse_visitor_id(raw: str):
@@ -59,9 +77,9 @@ def list_visitors(limit: int, offset: int) -> dict:
             )
             SELECT * FROM per_visitor
             ORDER BY last_activity DESC, visitor_id::text NULLS LAST
-            LIMIT %s OFFSET %s
+            LIMIT %(limit)s OFFSET %(offset)s
             """,
-            (limit, offset),
+            {**_MODE_PARAMS, "limit": limit, "offset": offset},
         ).fetchall()
         total = conn.execute(
             "SELECT (SELECT count(*) FROM visitors) "
@@ -90,18 +108,18 @@ def visitor_conversations(visitor):
         rows = conn.execute(
             f"""
             WITH conv AS ({_PER_CONVERSATION})
-            SELECT conv.id, conv.session_id, conv.messages, conv.first_message,
+            SELECT conv.id, conv.session_id, conv.mode, conv.messages, conv.first_message,
                    conv.last_message, conv.handoffs, conv.inquiries,
                    (SELECT left(m.content, {PREVIEW_CHARS}) FROM messages m
                     WHERE m.conversation_id = conv.id AND m.role = 'user'
                     ORDER BY m.id LIMIT 1) AS preview
             FROM conv
-            WHERE conv.visitor_id IS NOT DISTINCT FROM %s
+            WHERE conv.visitor_id IS NOT DISTINCT FROM %(visitor)s
             ORDER BY coalesce(conv.last_message, conv.created_at) DESC, conv.id DESC
             """,
-            (None if anonymous else visitor,),
+            {**_MODE_PARAMS, "visitor": None if anonymous else visitor},
         ).fetchall()
-    keys = ("id", "session_id", "messages", "first_message", "last_message",
+    keys = ("id", "session_id", "mode", "messages", "first_message", "last_message",
             "handoffs", "inquiries", "preview")
     conversations = []
     for row in rows:
@@ -122,8 +140,9 @@ def conversation_detail(conversation_id: int):
         return None
     with _connect() as conn:
         head = conn.execute(
-            "SELECT id, session_id, visitor_id, started_at FROM conversations WHERE id = %s",
-            (conversation_id,),
+            f"SELECT c.id, c.session_id, c.visitor_id, c.started_at, {_EFFECTIVE_MODE} "
+            "FROM conversations c WHERE c.id = %(id)s",
+            {**_MODE_PARAMS, "id": conversation_id},
         ).fetchone()
         if head is None:
             return None
@@ -138,12 +157,13 @@ def conversation_detail(conversation_id: int):
             "WHERE i.conversation_id = %s ORDER BY i.created_at, i.id",
             (conversation_id,),
         ).fetchall()
-    cid, session_id, visitor_id, started_at = head
+    cid, session_id, visitor_id, started_at, mode = head
     return {
         "id": cid,
         "session_id": str(session_id),
         "visitor_id": str(visitor_id) if visitor_id is not None else None,
         "started_at": started_at,
+        "mode": mode,
         "messages": [
             {"id": mid, "role": role, "text": text, "created_at": at, "reply_kind": kind,
              "by_admin": by_admin}
@@ -154,3 +174,93 @@ def conversation_detail(conversation_id: int):
             for iid, lid, topic, status in inquiries
         ],
     }
+
+
+def list_conversations(mode, limit: int, offset: int) -> dict:
+    """Conversations by effective mode (None = every mode), newest activity first (last
+    message, else the start; for every filter). `total` counts the filter; `waiting_human`
+    counts every effectively waiting conversation whatever the filter. Each entry carries
+    the stored mode_updated_at."""
+    with _connect() as conn:
+        rows = conn.execute(
+            f"""
+            WITH conv AS ({_PER_CONVERSATION})
+            SELECT conv.id, conv.visitor_id, conv.mode, c.mode_updated_at, conv.messages,
+                   coalesce(conv.last_message, conv.created_at) AS last_message_at,
+                   (SELECT left(m.content, {PREVIEW_CHARS}) FROM messages m
+                    WHERE m.conversation_id = conv.id AND m.role = 'user'
+                    ORDER BY m.id LIMIT 1) AS preview
+            FROM conv JOIN conversations c ON c.id = conv.id
+            WHERE %(mode)s::text IS NULL OR conv.mode = %(mode)s
+            ORDER BY last_message_at DESC, conv.id DESC
+            LIMIT %(limit)s OFFSET %(offset)s
+            """,
+            {**_MODE_PARAMS, "mode": mode, "limit": limit, "offset": offset},
+        ).fetchall()
+        total, waiting = conn.execute(
+            f"""
+            WITH conv AS ({_PER_CONVERSATION})
+            SELECT count(*) FILTER (WHERE %(mode)s::text IS NULL OR mode = %(mode)s),
+                   count(*) FILTER (WHERE mode = 'waiting_human')
+            FROM conv
+            """,
+            {**_MODE_PARAMS, "mode": mode},
+        ).fetchone()
+    keys = ("id", "visitor_id", "mode", "mode_updated_at", "messages", "last_message_at",
+            "preview")
+    conversations = []
+    for row in rows:
+        entry = dict(zip(keys, row))
+        if entry["visitor_id"] is not None:
+            entry["visitor_id"] = str(entry["visitor_id"])
+        conversations.append(entry)
+    return {"conversations": conversations, "total": total, "waiting_human": waiting}
+
+
+def add_admin_message(conversation_id: int, text: str):
+    """The team's message in the conversation: stored as an assistant message with reply
+    kind normal and by_admin, and the conversation goes to 'human' at now(), in one
+    transaction under the row lock. Returns {"message", "mode", "previous_mode"}
+    (previous_mode is the effective mode before), or None for an unknown id. The caller
+    has trimmed and checked `text`."""
+    if not 0 < conversation_id <= CONVERSATION_ID_MAX:
+        return None
+    with _connect() as conn:
+        locked = lock_mode(conn, conversation_id)
+        if locked is None:
+            return None
+        mode, updated_at, now = locked
+        previous = effective_mode(mode, updated_at, now)
+        mid, role, content, at, kind, by_admin = conn.execute(
+            "INSERT INTO messages (conversation_id, role, content, reply_kind, by_admin) "
+            "VALUES (%s, 'assistant', %s, 'normal', true) "
+            "RETURNING id, role, content, created_at, reply_kind, by_admin",
+            (conversation_id, text),
+        ).fetchone()
+        conn.execute(
+            "UPDATE conversations SET mode = 'human', mode_updated_at = %s WHERE id = %s",
+            (now, conversation_id),
+        )
+    return {
+        "message": {"id": mid, "role": role, "text": content, "created_at": at,
+                    "reply_kind": kind, "by_admin": by_admin},
+        "mode": "human",
+        "previous_mode": previous,
+    }
+
+
+def return_to_bot(conversation_id: int):
+    """Give the conversation back to the bot (stored mode 'bot'; mode_updated_at is left
+    as it is, like an auto-resume). `changed` is true when the effective mode before was
+    not 'bot'. None for an unknown id."""
+    if not 0 < conversation_id <= CONVERSATION_ID_MAX:
+        return None
+    with _connect() as conn:
+        locked = lock_mode(conn, conversation_id)
+        if locked is None:
+            return None
+        mode, updated_at, now = locked
+        previous = effective_mode(mode, updated_at, now)
+        conn.execute("UPDATE conversations SET mode = 'bot' WHERE id = %s", (conversation_id,))
+    return {"conversation_id": conversation_id, "previous_mode": previous, "mode": "bot",
+            "changed": previous != "bot"}

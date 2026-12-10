@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.admin_api import router as admin_router
+from app.admin_conversations import MESSAGE_MAX_CHARS
 from app.rag.answer import chat_turn
 from app.rag.memory import messages_and_mode
 from app.settings import ui_settings
@@ -13,7 +14,7 @@ app = FastAPI()
 app.include_router(admin_router, prefix="/admin")
 
 class ChatRequest(BaseModel):
-    message: str = Field(min_length=1, max_length=2000)
+    message: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)
     # Both ids are created by the server: a missing or unknown one gets a new id,
     # returned in the response; a malformed one is a 422.
     session_id: UUID | None = None

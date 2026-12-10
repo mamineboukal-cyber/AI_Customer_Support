@@ -297,6 +297,28 @@ The admin routes have **no login yet**:
   (inquiry id, ledger id, topic, status). `by_admin` is `true` for a message a team
   member sent (`messages.by_admin`, migration 0011): today the delivered inquiry answer,
   still an `assistant` message with reply kind `normal`. 404 if unknown.
+- `GET /admin/conversations?mode=&limit=20&offset=0`: conversations with `id`,
+  `visitor_id`, `mode`, `mode_updated_at` (as stored), `messages`, `last_message_at` and a
+  100-character `preview`, plus `total` (for the filter) and `waiting_human` (the count
+  of waiting conversations, whatever the filter: the sidebar badge). `mode` is optional
+  (`bot`, `waiting_human`, `human`; anything else is 422). `limit` is 1 to 100. Newest
+  activity (last message, else the start) first, for every filter.
+- Admin views show the **effective** mode, the same as the customer side: a
+  `waiting_human` conversation older than 2 hours (or `human` older than 30 minutes)
+  since `mode_updated_at`, or a non-bot mode with no `mode_updated_at`, counts as `bot` in
+  the list's `mode`, its filter, the `waiting_human` count, the visitor's conversations
+  and the conversation detail (which also gain `mode`). The durations are the ones in
+  `app/rag/handoff.py`. Nothing is rewritten by reading.
+- `POST /admin/conversations/{id}/messages` with `{"text": "..."}`: a team member's
+  message. It is trimmed (empty or over 2000 characters is 400; unknown or malformed id
+  is 404), stored as an `assistant` message with reply kind `normal` and `by_admin` true,
+  and the conversation goes to `human` with `mode_updated_at` now, in one transaction
+  with the row locked. No model call. Returns `{"message", "mode": "human",
+  "previous_mode"}`; `previous_mode` is the effective mode before.
+- `POST /admin/conversations/{id}/return-to-bot`: stores mode `bot` (`mode_updated_at` is
+  left as it is, like an auto-resume). Returns `{"conversation_id", "previous_mode",
+  "mode": "bot", "changed"}`; `changed` is true exactly when the effective mode before
+  was not `bot`.
 - `GET /admin/settings`: every setting with its value, kind (`ui` or `store`),
   `max_length`, `rule` and `updated_at`. `rule` is `null` (plain text), `single_line`
   (no line breaks, the store facts) or `email` (`support_email`).
