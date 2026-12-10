@@ -32,7 +32,17 @@ documents never touches it.
 
 After pulling this change, run `alembic upgrade head` to create and seed the table.
 
-feature/weekly-report-api
+This branch needs `alembic upgrade head` before the new code starts. It applies, in
+order, migration 0011 (admin messages), 0012 (inquiry message link) and 0013
+(conversation mode and the `waiting_human_notice` setting). Without them `/chat` and
+the messages route fail.
+
+Gemini calls (chat replies, admin answer checks and the weekly report grouping) are
+retried: 503 and 504 up to 3 attempts, waiting 2 s then 4 s; 429 (rate limit) has its
+own counter, 3 attempts waiting 2 s then 4 s, or the delay Google gives in its
+RetryInfo, capped at 20 s. Because the counters are separate, one call can wait up to
+about 46 s before the usual error reply.
+
 ## Weekly report
 
 Once a week the admin sees which topics customers asked about that the bot could not
@@ -52,7 +62,6 @@ zone of `/admin/stats`); by default the report covers the last full week.
 
 From the command line: `python -m app.admin report [--week-start YYYY-MM-DD]
 [--replace]` (exit code 0 saved, 1 the model's grouping was unusable, 2 refused).
-=======
 `handoff_notice` and `error_message` are read each time the bot gives such a reply, so
 an edit applies to the next one; if the table cannot be read, the defaults from
 `app/settings.py` are used. Messages already stored keep the text they were sent with.
@@ -136,8 +145,8 @@ Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
   conversation's messages with an id greater than `after` (default 0: all), oldest
   first, each with `id`, `role` (`user` or `assistant`), `text`, `created_at` and
   `reply_kind` and `by_admin` (`true` for a message a team member sent, such as a
-  delivered inquiry answer; those stay `assistant` messages). At most 100 per call: `has_more` says whether more are waiting, and
-  `next_after` is the `after` to send next. This is how the chat page sees an answer an
+  delivered inquiry answer; those stay `assistant` messages). At most 100 per call:
+  `has_more` says whether more are waiting, and `next_after` is the `after` to send next. This is how the chat page sees an answer an
   admin sent later. Only the conversation's own visitor can read it: an unknown
   session, a wrong or missing visitor, a conversation without a visitor or a malformed
   id all give the same `404 {"detail": "conversation not found"}`. Read-only.
@@ -190,7 +199,7 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
   [Saved answers](#saved-answers)); the saved text then shows under **Approved
   answer**, with **Edit** and **Remove**. When the bot finds the answer does not
   cover the question, it is not saved and the result says so and why.
-- **Conversations**: read only. Visitors (one per browser, 20 per page; the
+- **Conversations**: visitors (one per browser, 20 per page; the
   conversations from before visitors existed are one "No visitor" row), a visitor's
   conversations, and each conversation's messages.
   The **Show** filter (`?mode=waiting_human|human|bot`, "All visitors" by default) lists
@@ -358,7 +367,9 @@ The admin routes have **no login yet**:
   first, as `{"week_start", "week_end", "has_report", "report_id"}`.
 
 Anyone who can reach the server can read these numbers and conversations, add or
-delete documents in the bot's knowledge base, and send answers to customers. Until
+delete documents in the bot's knowledge base, and send answers to customers. Anyone who
+can reach the admin routes can also write to customers as the support team and silence
+or resume the bot. Until
 authentication exists, run the API on the loopback address only:
 
 ```
