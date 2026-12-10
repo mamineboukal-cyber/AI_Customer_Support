@@ -2,8 +2,8 @@
 that the bot is given on every question ("store").
 
 The set of keys is fixed here: admins change values, they never add or remove keys.
-Migration 0008 creates the table and seeds these same defaults (a test checks that the
-two agree). Document uploads and deletes never touch this table.
+Migration 0008 creates the table and seeds these same defaults, 0013 adds
+waiting_human_notice (a test checks that the migrations and this file agree). Document uploads and deletes never touch this table.
 """
 import json
 import unicodedata
@@ -34,6 +34,12 @@ SETTINGS = {
         "ui", 300,
         "Sorry, something went wrong on our side. Please try again in a moment, "
         "or start a new chat.",
+    ),
+    # the reply while the bot is silent (conversation mode waiting_human or human)
+    "waiting_human_notice": Setting(
+        "ui", 300,
+        "Thanks, your conversation has been passed to our support team. They reply here when "
+        "they are available, during support hours. You can also start a new chat at any time.",
     ),
     # store: given to the bot in its instructions
     "store_name": Setting("store", 60, "MoroccoTech", "single_line"),

@@ -17,7 +17,10 @@ from app.main import app
 from app.settings import SETTINGS, STORE_KEYS, UI_KEYS
 
 client = TestClient(app)
-MIGRATION = Path(__file__).parents[1] / "migrations" / "versions" / "0008_settings.py"
+VERSIONS = Path(__file__).parents[1] / "migrations" / "versions"
+MIGRATION = VERSIONS / "0008_settings.py"
+# later revisions that add a settings row (each with its own DEFAULTS list)
+LATER_MIGRATIONS = [VERSIONS / "0013_conversation_mode.py"]
 NEW_HOURS = "Every day from 07:15 to 23:45, Sunday included"
 
 
@@ -53,19 +56,26 @@ def test_0008_seeds_the_defaults_and_goes_down_and_up(db, migrate):
     migrate(command.upgrade, "0008_settings")
     seeded = {k: (kind, v) for k, v, kind, _ in
               db.execute("SELECT key, value, kind, updated_at FROM settings").fetchall()}
-    assert seeded == {k: (s.kind, s.default) for k, s in SETTINGS.items()}
+    assert seeded == {k: (kind, v) for k, kind, v in _defaults(MIGRATION)}
+
+
+def _defaults(path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.DEFAULTS
 
 
 def test_migration_defaults_are_the_code_defaults():
-    spec = importlib.util.spec_from_file_location("m0008", MIGRATION)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert {k: (kind, v) for k, kind, v in module.DEFAULTS} == {
+    seeded = [row for path in [MIGRATION, *LATER_MIGRATIONS] for row in _defaults(path)]
+    assert len({k for k, _, _ in seeded}) == len(seeded)  # no key seeded twice
+    assert {k: (kind, v) for k, kind, v in seeded} == {
         k: (s.kind, s.default) for k, s in SETTINGS.items()}
 
 
 def test_the_key_set_and_the_kinds():
-    assert UI_KEYS == ("bot_name", "welcome_message", "handoff_notice", "error_message")
+    assert UI_KEYS == ("bot_name", "welcome_message", "handoff_notice", "error_message",
+                       "waiting_human_notice")
     assert STORE_KEYS == ("store_name", "store_about", "support_hours", "support_email")
 
 

@@ -611,7 +611,6 @@ def test_0012_adds_the_message_link_and_goes_down_and_up(db, migrate):
     inquiry = _inquiry(db, _ledger_row(db, "q"), cid)
 
     assert _column(db, "admin_inquiries", "message_id") == ("bigint", "YES")
-    assert _version(db) == ("0012_inquiry_message",)
     assert _index_def(db, "admin_inquiries_message_id_idx")
     db.execute("UPDATE admin_inquiries SET message_id = %s WHERE id = %s", (mid, inquiry))
     db.execute("DELETE FROM messages WHERE id = %s", (mid,))  # ON DELETE SET NULL
@@ -622,7 +621,74 @@ def test_0012_adds_the_message_link_and_goes_down_and_up(db, migrate):
     assert db.execute("SELECT count(*) FROM admin_inquiries").fetchone() == (1,)
 
     migrate(command.upgrade, "0012_inquiry_message")
+    assert _version(db) == ("0012_inquiry_message",)
     assert _column(db, "admin_inquiries", "message_id") == ("bigint", "YES")
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY"
+    )
+
+
+# ------------------------------------------------------------ 0013: conversations.mode
+
+WAITING_NOTICE = (
+    "Thanks, your conversation has been passed to our support team. They reply here when "
+    "they are available, during support hours. You can also start a new chat at any time."
+)
+
+
+def test_mode_defaults_to_bot_and_only_the_three_modes_are_accepted(conn):
+    cid = _conversation(conn)
+    assert conn.execute(
+        "SELECT mode, mode_updated_at FROM conversations WHERE id = %s", (cid,)
+    ).fetchone() == ("bot", None)
+    for mode in ("waiting_human", "human", "bot"):
+        conn.execute("UPDATE conversations SET mode = %s WHERE id = %s", (mode, cid))
+    with pytest.raises(psycopg.errors.CheckViolation, match="conversations_mode_check"):
+        conn.execute("UPDATE conversations SET mode = 'admin' WHERE id = %s", (cid,))
+
+
+def test_mode_is_required(conn):
+    cid = _conversation(conn)
+    with pytest.raises(psycopg.errors.NotNullViolation):
+        conn.execute("UPDATE conversations SET mode = NULL WHERE id = %s", (cid,))
+
+
+def _notice_row(db):
+    return db.execute(
+        "SELECT kind, value FROM settings WHERE key = 'waiting_human_notice'").fetchone()
+
+
+def test_0013_old_conversations_become_bot_and_goes_down_and_up(db, migrate):
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY"
+    )
+    migrate(command.downgrade, "0012_inquiry_message")
+    assert _column(db, "conversations", "mode") is None
+    assert _column(db, "conversations", "mode_updated_at") is None
+    assert _notice_row(db) is None
+    old = _conversation(db)
+    _message(db, old, "user", "hello")
+
+    migrate(command.upgrade, "0013_conversation_mode")
+
+    assert _version(db) == ("0013_conversation_mode",)
+    assert _column(db, "conversations", "mode") == ("character varying", "NO")
+    assert _column(db, "conversations", "mode_updated_at") == ("timestamp with time zone", "YES")
+    assert db.execute("SELECT mode, mode_updated_at FROM conversations").fetchall() == [("bot", None)]
+    assert _notice_row(db) == ("ui", WAITING_NOTICE)
+
+    migrate(command.downgrade, "0012_inquiry_message")
+    assert _column(db, "conversations", "mode") is None
+    assert _notice_row(db) is None
+    assert db.execute("SELECT count(*) FROM conversations").fetchone() == (1,)
+    assert db.execute("SELECT count(*) FROM messages").fetchone() == (1,)
+
+    migrate(command.upgrade, "0013_conversation_mode")
+    assert _notice_row(db) == ("ui", WAITING_NOTICE)
+    with pytest.raises(psycopg.errors.CheckViolation, match="conversations_mode_check"):
+        db.execute("UPDATE conversations SET mode = 'nobody'")
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
         "document_chunks, documents RESTART IDENTITY"
