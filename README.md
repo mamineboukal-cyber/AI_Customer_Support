@@ -73,10 +73,17 @@ answers directly instead of promising to come back.
   `resolved`. Saving again replaces the chunk; there is never more than one per question.
 - Found by meaning, not by exact words: "Do regular customers get rewards?" finds the
   saved answer to "loyalty program".
-- Saving happens before any reply is sent, in the same transaction that checks the
-  question: it depends on the answer being valid (not empty, at most 600 characters,
-  the limit of the longest store fact), not on the replies being delivered. If it
-  fails, nothing is saved and nothing is sent.
+- Only an answer that covers the question is saved. The bot first writes the reply for
+  every waiting customer (nothing is sent yet); the answer is saved when at least one
+  of those replies could be written, i.e. the model judged it answers that customer's
+  question. When every reply is "not covered", or no reply could be written (model
+  error), saving is skipped and the result says why in `save_skipped_reason`; the
+  customers' results are the same as without saving. This uses the replies the bot
+  writes anyway: no extra Gemini call.
+- The answer must also be valid (not empty, at most 600 characters, the limit of the
+  longest store fact). Saving runs in one transaction with the question's status
+  change, before any reply is stored: if it fails (e.g. the embedding), nothing is
+  saved and nothing is sent, and the customers stay waiting.
 - The Documents list, its chunk counts, document deletes and ingestion only look at
   document chunks: saved answers never appear there and are never deleted with a
   document. They are listed, edited and removed with the `/admin/saved-answers` routes.
@@ -202,8 +209,10 @@ The admin routes have **no login yet**:
 - `POST /admin/inquiries/{id}/answer` with `{"text": "..."}`: answers everyone waiting,
   exactly like `python -m app.admin answer`. One Gemini call per waiting conversation,
   one after another, inside the request. With `"save_to_knowledge": true` the answer is
-  also saved for later customers (see [Saved answers](#saved-answers)); the result says
-  `"saved_to_knowledge"`. Without it (the default) nothing else changes.
+  also saved for later customers when it covers the question (see
+  [Saved answers](#saved-answers)); the result says `"saved_to_knowledge"` (true only
+  when it was saved) and `"save_skipped_reason"` (why it was not, or null). Without it
+  (the default) nothing else changes.
 - `GET /admin/saved-answers`: every saved answer (ledger id, question, answer, when it
   was last saved), most recent first.
 - `PUT /admin/saved-answers/{id}` with `{"text": "..."}`: replaces the text of a saved
