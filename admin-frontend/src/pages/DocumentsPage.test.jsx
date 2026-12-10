@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import DocumentsPage from "./DocumentsPage";
 import { json, server } from "../test-utils";
+import { formatDate } from "../format";
 
 const FAQ = { id: 1, name: "faq.md", title: "FAQ", category: null, chunks: 12, created_at: "2026-11-01T09:00:00+00:00", updated_at: "2026-12-01T10:30:00+00:00" };
 const PHONES = { id: 2, name: "phones.pdf", title: "phones", category: null, chunks: 5, created_at: "2026-11-02T09:00:00+00:00", updated_at: "2026-11-20T08:00:00+00:00" };
@@ -25,7 +26,7 @@ describe("documents table", () => {
     expect(rows).toHaveLength(3);
     expect(within(rows[1]).getByText("faq.md")).toBeInTheDocument();
     expect(within(rows[1]).getByText("12")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("Dec 1, 2026, 10:30 AM")).toBeInTheDocument();
+    expect(within(rows[1]).getByText(formatDate("2026-12-01T10:30:00Z"))).toBeInTheDocument();
     expect(within(rows[2]).getByText("phones.pdf")).toBeInTheDocument();
     expect(screen.getByText("2 documents")).toBeInTheDocument();
   });

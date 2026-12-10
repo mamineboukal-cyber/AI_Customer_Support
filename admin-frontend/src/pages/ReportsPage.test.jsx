@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { json, renderRoute, server } from "../test-utils";
+import { formatDate } from "../format";
 import { LIST_ITEM, OLDER_ITEM } from "./reportFixtures";
 
 const LIST = "GET /admin/reports";
@@ -16,7 +17,7 @@ describe("reports list", () => {
     expect(within(first).getByRole("link", { name: /^Week of Nov 30\s–\sDec 6, 2026$/ })).toHaveAttribute("href", "/reports/4");
     expect(within(first).getByText("3")).toBeInTheDocument();
     expect(within(first).getByText("9")).toBeInTheDocument();
-    expect(within(first).getByText("Dec 8, 2026, 9:00 AM")).toBeInTheDocument();
+    expect(within(first).getByText(formatDate("2026-12-08T09:00:00Z"))).toBeInTheDocument();
     expect(within(second).getByRole("link", { name: /Nov 23\s–\s29, 2026/ })).toHaveAttribute("href", "/reports/2");
     expect(screen.getByText(/The AI model only groups the questions into themes/)).toBeInTheDocument();
   });

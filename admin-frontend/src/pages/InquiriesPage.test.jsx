@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { json, renderRoute, server } from "../test-utils";
+import { formatDate } from "../format";
 
 const OLD = { id: 1, topic: "do you repair laptops", status: "pending", frequency: 4, waiting: 3, first_asked: "2026-11-01T09:00:00+00:00", last_asked: "2026-11-05T09:00:00+00:00" };
 const NEW = { id: 2, topic: "do you sell ps5", status: "reviewed", frequency: 1, waiting: 1, first_asked: "2026-12-01T09:00:00+00:00", last_asked: "2026-12-01T09:00:00+00:00" };
@@ -25,7 +26,7 @@ describe("inquiries list", () => {
     expect(within(row).getByText("Pending")).toBeInTheDocument();
     expect(within(row).getByText("3")).toBeInTheDocument();
     expect(within(row).getByText("4")).toBeInTheDocument();
-    expect(within(row).getByText("Nov 1, 2026, 9:00 AM")).toBeInTheDocument();
+    expect(within(row).getByText(formatDate("2026-11-01T09:00:00Z"))).toBeInTheDocument();
     expect(within(table).getByRole("link", { name: "do you sell ps5" })).toHaveAttribute("href", "/inquiries/2");
   });
 

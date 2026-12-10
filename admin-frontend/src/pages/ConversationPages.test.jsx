@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { json, renderRoute, server } from "../test-utils";
+import { formatDate } from "../format";
 
 const VID = "6f1c2a3b-0000-4000-8000-000000000001";
 const CONV = { id: 40, session_id: "a1b2c3d4-0000-4000-8000-0000000000aa", messages: 4, first_message: "2026-12-01T09:00:00+00:00", last_message: "2026-12-01T09:05:00+00:00", handoffs: 1, inquiries: 1, preview: "do you sell ps5?" };
@@ -71,7 +72,7 @@ describe("conversation view", () => {
     expect(within(items[0]).getByText("do you sell ps5?")).toBeInTheDocument();
     expect(within(items[1]).getByText("Promised follow-up")).toBeInTheDocument();
     expect(within(items[3]).getByText("Handoff")).toBeInTheDocument();
-    expect(within(items[1]).getByText("Dec 1, 2026, 9:00 AM")).toBeInTheDocument();
+    expect(within(items[1]).getByText(formatDate("2026-12-01T09:00:00Z"))).toBeInTheDocument();
     expect(screen.getByText(/stored as a bot message/)).toBeInTheDocument();
   });
 

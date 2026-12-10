@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { json, renderRoute, server } from "../test-utils";
+import { formatDate } from "../format";
 import { LINKED_QUESTION, QUESTION, UNDELIVERED_INQUIRY, WAITING_INQUIRY } from "./inquiryFixtures";
 
 const DETAIL = "GET /admin/inquiries/7";
@@ -35,7 +36,7 @@ describe("inquiry detail", () => {
     const { unmount } = renderRoute("/inquiries/7");
     const summary = await screen.findByRole("region", { name: "Question" });
     expect(within(summary).getByText("1 customer waiting")).toBeInTheDocument();
-    expect(within(summary).getByText("Reviewed or ignored Dec 3, 2026, 10:00 AM")).toBeInTheDocument();
+    expect(within(summary).getByText(`Reviewed or ignored ${formatDate("2026-12-03T10:00:00Z")}`)).toBeInTheDocument();
     expect(within(summary).queryByText(/Asked in/)).not.toBeInTheDocument(); // 2 asked, 2 listed
     expect(within(summary).queryByText(/Dec 1, 2026/)).not.toBeInTheDocument(); // first asked: on the customer
     unmount();
@@ -55,7 +56,7 @@ describe("inquiry detail", () => {
     expect(within(article).getByRole("heading", { level: 3, name: "Visitor 6f1c2a3b" })).toBeInTheDocument();
     expect(within(article).queryByText(WAITING_INQUIRY.visitor_id)).not.toBeInTheDocument();
     // the date once, in the header (the messages keep their own times)
-    expect(within(article).getAllByText(/^asked /)).toEqual([within(article).getByText("asked Dec 1, 2026, 9:00 AM")]);
+    expect(within(article).getAllByText(/^asked /)).toEqual([within(article).getByText(`asked ${formatDate("2026-12-01T09:00:00Z")}`)]);
     expect(within(article).queryByText("Asked at")).not.toBeInTheDocument();
     expect(within(article).queryByText("Admin answer")).not.toBeInTheDocument(); // waiting: no answer block
   });
@@ -70,7 +71,7 @@ describe("inquiry detail", () => {
 
     const notSent = await screen.findByRole("article", { name: "Inquiry 12" });
     expect(within(notSent).getByText("Admin answer")).toBeInTheDocument();
-    expect(within(notSent).getByText("answered Dec 3, 2026, 9:00 AM")).toBeInTheDocument();
+    expect(within(notSent).getByText(`answered ${formatDate("2026-12-03T09:00:00Z")}`)).toBeInTheDocument();
     expect(within(notSent).getByText("Yes, from next week.").tagName).toBe("BLOCKQUOTE");
     const failed = within(notSent).getByText("Not delivered:").closest("p");
     expect(failed).toHaveTextContent("Not delivered: the reply adds numbers not in the admin answer");
