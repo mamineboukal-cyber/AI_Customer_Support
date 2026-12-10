@@ -44,7 +44,18 @@ describe("conversations by mode", () => {
   it("links the Home card to the filtered list", async () => {
     server({ [WAITING]: [json(200, { total: 0, waiting_human: 2, conversations: [] })], "GET /admin/stats": [json(200, STATS)] });
     renderRoute("/");
-    expect(await screen.findByRole("link", { name: "Open the list" })).toHaveAttribute("href", "/conversations?mode=waiting_human");
+    const card = await screen.findByRole("link", { name: /Waiting for a human/ });
+    expect(card).toHaveAttribute("href", "/conversations?mode=waiting_human");
+    expect(card).toHaveTextContent("2");
+    expect(card.closest(".stats")).not.toBeNull();
+  });
+
+  it("shows no column named Mode; the badge sits in the first column", async () => {
+    server({ [WAITING]: [json(200, { total: 1, waiting_human: 1, conversations: [ROW] })], [LIST]: [json(200, { total: 1, waiting_human: 1, conversations: [ROW] })] });
+    renderRoute("/conversations?mode=waiting_human");
+    const table = await screen.findByRole("table", { name: "Waiting for a human" });
+    expect(within(table).queryByRole("columnheader", { name: "Mode" })).not.toBeInTheDocument();
+    expect(within(within(table).getAllByRole("row")[1].querySelector("td")).getByText("Waiting for a human")).toBeInTheDocument();
   });
 
   it("refreshes the count every 30 seconds while the tab is visible", async () => {

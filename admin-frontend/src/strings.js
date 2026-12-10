@@ -255,7 +255,7 @@ const STRINGS = {
   },
 
   conversations: {
-    intro: "Every conversation with the bot, grouped by visitor (one browser). Read only.",
+    intro: "Every conversation with the bot, grouped by visitor (one browser).",
     filterLabel: "Show",
     filterAll: "All visitors",
     modes: { waiting_human: "Waiting for a human", human: "A team member is replying", bot: "Bot" },
@@ -263,7 +263,6 @@ const STRINGS = {
     modeLoading: "Loading the conversations…",
     modeError: (reason) => `Could not load the conversations: ${reason}`,
     noModeConversations: "No conversation in this mode.",
-    colMode: "Mode",
     colLastMessageAt: "Last message",
     waitingBadge: (n) => `${n} waiting for a human`,
     visitorsLabel: "Visitors",
@@ -319,7 +318,7 @@ const STRINGS = {
     mode: "Mode",
     replyTitle: "Reply to the customer",
     replyLabel: "Your message",
-    replyHint: "The customer sees it in their chat as a message from the support team. The bot stays silent until you return the conversation to it.",
+    replyHint: "The customer sees it as a message from the support team. The bot stays silent until you return the conversation to it, or after 30 minutes without a team message.",
     replyCounter: (n, max) => `${n} / ${max}`,
     replyOver: "over the limit",
     send: "Send",
@@ -524,7 +523,7 @@ const STRINGS = {
     statsError: (reason) => `Could not load today's numbers: ${reason}`,
 
     waitingTitle: "Waiting for a human",
-    waitingLink: "Open the list",
+    waitingHint: "customers waiting for the team",
 
     quickTitle: "Quick actions",
     quickUpload: "Upload a document",

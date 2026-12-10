@@ -64,28 +64,21 @@ export default function HomePage() {
 
       <section aria-label={T.statsLabel} aria-busy={stats.loading}>
         <RequestStatus request={stats} loadingText={T.statsLoading} errorText={T.statsError} />
-        {s && (
+        {(s || waiting.data !== null) && (
           <>
             <div className="stats stats--home">
-              {STATS.filter(({ key }) => s[key] !== undefined).map(({ key, icon, tone }) => (
+              {s && STATS.filter(({ key }) => s[key] !== undefined).map(({ key, icon, tone }) => (
                 <StatCard key={key} label={T.stats[key]} value={s[key]} hint={T.statHints[key]} icon={icon} tone={tone} />
               ))}
+              {/* hidden while loading, on an older server without the route (null) and on any error */}
+              {waiting.data !== null && (
+                <StatCard label={T.waitingTitle} value={waiting.data} hint={T.waitingHint} icon="handoff" tone="violet" to="/conversations?mode=waiting_human" />
+              )}
             </div>
-            <p className="muted small">{T.statsNote(s.time_zone)}</p>
+            {s && <p className="muted small">{T.statsNote(s.time_zone)}</p>}
           </>
         )}
       </section>
-
-      {/* hidden while loading, on an older server without the route (null) and on any error */}
-      {waiting.data !== null && (
-        <section className="card" aria-labelledby="waiting-title">
-          <h2 className="card__title" id="waiting-title">{T.waitingTitle}</h2>
-          <p>
-            <span className="stat__value">{formatNumber(waiting.data)}</span>{" "}
-            <Link className="link" to="/conversations?mode=waiting_human">{T.waitingLink}</Link>
-          </p>
-        </section>
-      )}
 
       <div className="home-grid">
         <NeedsAttention />

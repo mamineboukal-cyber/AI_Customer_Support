@@ -23,6 +23,8 @@ describe("visitors list", () => {
       "/conversations/visitors/null",
     );
     expect(screen.getByText(/listed together/)).toBeInTheDocument();
+    expect(screen.getByText("Every conversation with the bot, grouped by visitor (one browser).")).toBeInTheDocument();
+    expect(screen.queryByText(/Read only/)).not.toBeInTheDocument();
     expect(screen.getByText("1–2 of 2")).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Pages" })).not.toBeInTheDocument();
   });

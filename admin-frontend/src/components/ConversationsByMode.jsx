@@ -33,7 +33,6 @@ export default function ConversationsByMode({ mode, page, pageSize, pageTo }) {
           <thead>
             <tr>
               <th scope="col">{T.colConversation}</th>
-              <th scope="col">{T.colMode}</th>
               <th scope="col">{T.colPreview}</th>
               <th scope="col" className="num">{T.colMessages}</th>
               <th scope="col">{T.colLastMessageAt}</th>
@@ -42,8 +41,10 @@ export default function ConversationsByMode({ mode, page, pageSize, pageTo }) {
           <tbody>
             {list.map((c) => (
               <tr key={c.id}>
-                <td><Link to={`/conversations/${c.id}`}>{T.conversationLink(c.id)}</Link></td>
-                <td><ModeBadge mode={c.mode} /></td>
+                <td>
+                  <Link to={`/conversations/${c.id}`}>{T.conversationLink(c.id)}</Link>
+                  <span className="mode-inline"><ModeBadge mode={c.mode} /></span>
+                </td>
                 <td>{c.preview ?? <span className="muted">{T.noPreview}</span>}</td>
                 <td className="num">{formatNumber(c.messages)}</td>
                 <td>{formatDate(c.last_message_at)}</td>
