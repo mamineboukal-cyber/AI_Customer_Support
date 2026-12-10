@@ -36,6 +36,9 @@ function AnswerBlock({ inquiry: i }) {
 
 // One customer conversation waiting on (or answered for) a question.
 export default function InquiryCard({ inquiry: i }) {
+  // "link": the server saved which message raised the inquiry; otherwise (or on an older server) it was matched by time.
+  const linked = i.trigger_method === "link";
+  const knowsAdmin = i.messages.some((m) => typeof m.by_admin === "boolean");
   return (
     <article className="inquiry" aria-label={T.inquiryLabel(i.inquiry_id)}>
       <div className="inquiry__head">
@@ -58,11 +61,11 @@ export default function InquiryCard({ inquiry: i }) {
       {i.status !== "waiting" && <AnswerBlock inquiry={i} />}
       <div className="subhead subhead--with-tip">
         <h4>{T.aroundTitle}</h4>
-        <InfoTip label={T.aroundInfo}>
-          {T.aroundNote} {STRINGS.messages.adminNote}
+        <InfoTip label={linked ? T.aroundInfoLinked : T.aroundInfo}>
+          {linked ? T.aroundNoteLinked : T.aroundNote}{knowsAdmin ? "" : ` ${STRINGS.messages.adminNote}`}
         </InfoTip>
       </div>
-      <MessageList messages={i.messages} triggeredLabel={T.triggered} showAdminNote={false} />
+      <MessageList messages={i.messages} triggeredLabel={linked ? T.triggeredLinked : T.triggered} showAdminNote={false} />
     </article>
   );
 }

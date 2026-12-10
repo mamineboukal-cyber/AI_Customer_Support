@@ -148,6 +148,8 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
 - **Conversations**: read only. Visitors (one per browser, 20 per page; the
   conversations from before visitors existed are one "No visitor" row), a visitor's
   conversations, and each conversation's messages.
+  Messages an admin sent are labelled **Admin**; a reply badge shows only for a handoff or an error.
+  On an inquiry, the message that raised the question is marked "Raised this question" when the server linked it, and "Probably raised this question (matched by time)" otherwise. An older server without these fields looks as before.
 - **Documents**: the knowledge base. Changes data: **upload** a PDF and **delete** a
   document (the processed file stays on disk). Under the documents, **Saved answers**
   lists the admin answers saved from Inquiries, with **Edit** and **Remove**.

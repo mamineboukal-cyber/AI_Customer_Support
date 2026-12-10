@@ -124,6 +124,7 @@ const STRINGS = {
   messages: {
     roles: { user: "Customer", assistant: "Bot", system: "System" },
     replyKinds: { normal: "Answer", inquiry: "Promised follow-up", handoff: "Handoff", error: "Error" },
+    adminLabel: "Admin",
     adminNote:
       "An answer sent by an admin is stored as a bot message, so it is shown as Bot here.",
     empty: "No messages.",
@@ -183,6 +184,10 @@ const STRINGS = {
     aroundInfo: "How the marked message is found",
     aroundNote:
       "The server finds the message by time: the first customer message saved at or after the inquiry. The marked message is probably the one that raised this question, with up to 3 messages before and after it.",
+    aroundInfoLinked: "How the marked message is known",
+    aroundNoteLinked:
+      "The server saved which customer message raised this question when it was asked, so the marked message is exactly that one, with up to 3 messages before and after it.",
+    triggeredLinked: "Raised this question",
     triggered: "Probably raised this question (matched by time)",
 
     answerTitle: "Answer the waiting customers",

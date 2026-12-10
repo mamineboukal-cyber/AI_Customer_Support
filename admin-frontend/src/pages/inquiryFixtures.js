@@ -18,6 +18,21 @@ export const WAITING_INQUIRY = {
   ],
 };
 
+// A newer server: the inquiry is linked to its message, messages carry reply_kind and by_admin.
+export const LINKED_INQUIRY = {
+  ...WAITING_INQUIRY,
+  inquiry_id: 13,
+  trigger_method: "link",
+  messages: [
+    { id: 200, role: "user", text: "hello", created_at: "2026-12-01T08:59:00+00:00", triggered_inquiry: false, reply_kind: null, by_admin: false },
+    { id: 201, role: "assistant", text: "Hi! How can I help?", created_at: "2026-12-01T08:59:01+00:00", triggered_inquiry: false, reply_kind: "normal", by_admin: false },
+    { id: 202, role: "user", text: "do you sell ps5?", created_at: "2026-12-01T09:00:00+00:00", triggered_inquiry: true, reply_kind: null, by_admin: false },
+    { id: 203, role: "assistant", text: "Let me pass this on.", created_at: "2026-12-01T09:00:01+00:00", triggered_inquiry: false, reply_kind: "handoff", by_admin: false },
+    { id: 204, role: "assistant", text: "Yes, we have it.", created_at: "2026-12-01T09:05:00+00:00", triggered_inquiry: false, reply_kind: "normal", by_admin: true },
+    { id: 205, role: "assistant", text: "Sorry, something broke.", created_at: "2026-12-01T09:06:00+00:00", triggered_inquiry: false, reply_kind: "error", by_admin: false },
+  ],
+};
+
 export const UNDELIVERED_INQUIRY = {
   inquiry_id: 12,
   conversation_id: 41,
@@ -44,3 +59,5 @@ export const QUESTION = {
   reviewed_at: null,
   inquiries: [WAITING_INQUIRY, UNDELIVERED_INQUIRY],
 };
+
+export const LINKED_QUESTION = { ...QUESTION, inquiries: [LINKED_INQUIRY] };
