@@ -80,3 +80,19 @@ def test_a_deleted_message_falls_back_to_time_and_clears_the_link(memory_db, rai
     assert _only_inquiry(memory_db)[0][1] is None  # ON DELETE SET NULL
     [entry] = question_detail(ledger)["inquiries"]
     assert entry["trigger_method"] == "time"
+
+
+def test_a_repeat_question_leaves_an_older_unlinked_inquiry_alone(memory_db, raise_inquiry):
+    cid = memory_db.execute("INSERT INTO conversations DEFAULT VALUES RETURNING id").fetchone()[0]
+    session = memory_db.execute("SELECT session_id FROM conversations WHERE id = %s", (cid,)).fetchone()[0]
+    ledger = memory_db.execute(
+        "INSERT INTO unanswered_questions (question, normalized_question) "
+        "VALUES ('loyalty program', 'loyalty program') RETURNING id").fetchone()[0]
+    old = _inquiry(memory_db, ledger, cid)  # pre-0012 style: message_id NULL
+
+    turn = rag.chat_turn("Do you have a loyalty program?", session)
+
+    assert turn.reply_kind == "inquiry"
+    assert memory_db.execute("SELECT id, message_id FROM admin_inquiries").fetchall() == [(old, None)]
+    [entry] = question_detail(ledger)["inquiries"]
+    assert entry["trigger_method"] == "time"

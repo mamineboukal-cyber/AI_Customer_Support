@@ -7,7 +7,9 @@ from google import genai
 from google.genai import types
 from google.genai import errors
 
-from app.rag.inquiries import link_inquiry_message, normalize_question, record_inquiry
+from app.rag.inquiries import (
+    link_inquiry_message, normalize_question, record_inquiry, take_new_inquiry_id,
+)
 from app.rag.memory import get_history, open_conversation, save_message
 from app.rag.search import search
 from app.settings import store_block, store_facts, ui_text
@@ -283,10 +285,12 @@ def chat_turn(question, session_id=None, visitor_id=None):
     history = get_history(conversation_id, HISTORY_LIMIT)
     result = respond(question, history)
     reply, kind = result.reply, result.kind
+    new_inquiry_id = None
     if result.inquiry_topic:
         try:
             if record_inquiry(conversation_id, result.inquiry_topic):
                 kind = "inquiry"
+                new_inquiry_id = take_new_inquiry_id()  # None: it already waited
             else:
                 # the admin ignores this question: do not promise to come back
                 reply, kind = ui_text("handoff_notice"), "handoff"
@@ -295,11 +299,11 @@ def chat_turn(question, session_id=None, visitor_id=None):
             reply, kind = ui_text("error_message"), "error"
     # saved after answering, so `history` never contains the current question
     user_message_id = save_message(conversation_id, "user", question)
-    if kind == "inquiry":
+    if new_inquiry_id is not None:
         try:
             # the dashboard shows exactly this message as the one that raised the inquiry;
             # without the link it falls back to guessing by time
-            link_inquiry_message(conversation_id, result.inquiry_topic, user_message_id)
+            link_inquiry_message(new_inquiry_id, user_message_id)
         except Exception as e:
             print("Could not link inquiry to its message:", e)
     reply_message_id = save_message(conversation_id, "assistant", reply, kind)
