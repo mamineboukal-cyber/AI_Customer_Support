@@ -124,11 +124,14 @@ export async function getInquiry(id) {
   };
 }
 
-// POST /admin/inquiries/{id}/answer {text} -> {ledger_id, delivered, total,
-//   results: [{inquiry_id, conversation_id, status: delivered|not_covered|failed|skipped,
-//   delivered, reply, reason}]}
-export async function answerInquiry(id, text) {
-  const data = await sendJson(`/admin/inquiries/${encodeURIComponent(id)}/answer`, "POST", { text });
+// POST /admin/inquiries/{id}/answer {text, save_to_knowledge?} -> {ledger_id,
+//   saved_to_knowledge, delivered, total, results: [{inquiry_id, conversation_id,
+//   status: delivered|not_covered|failed|skipped, delivered, reply, reason}]}
+// save_to_knowledge is sent only when true: without it the server does exactly what
+// it did before saved answers existed.
+export async function answerInquiry(id, text, saveToKnowledge = false) {
+  const body = saveToKnowledge ? { text, save_to_knowledge: true } : { text };
+  const data = await sendJson(`/admin/inquiries/${encodeURIComponent(id)}/answer`, "POST", body);
   if (!Number.isSafeInteger(data?.delivered) || !Number.isSafeInteger(data.total) || !Array.isArray(data.results)) {
     throw unexpected();
   }
@@ -147,6 +150,32 @@ export async function requeueInquiry(id) {
   const data = await sendJson(`/admin/inquiries/${encodeURIComponent(id)}/requeue`, "POST");
   if (!Array.isArray(data?.requeued)) throw unexpected();
   return data;
+}
+
+// --- saved answers (app.rag.saved_answers): admin answers kept as knowledge ---
+// A saved answer: {ledger_id, question, answer, updated_at}
+
+function isSavedAnswer(a) {
+  return Number.isSafeInteger(a?.ledger_id) && typeof a.question === "string" && typeof a.answer === "string";
+}
+
+// GET /admin/saved-answers -> {answers: [...]}, most recently saved first
+export async function listSavedAnswers() {
+  const data = await request("/admin/saved-answers");
+  if (!Array.isArray(data?.answers)) throw unexpected();
+  return data.answers.filter(isSavedAnswer);
+}
+
+// PUT /admin/saved-answers/{ledger_id} {text} -> the saved answer (embedded again)
+export async function editSavedAnswer(id, text) {
+  const data = await sendJson(`/admin/saved-answers/${encodeURIComponent(id)}`, "PUT", { text });
+  if (!isSavedAnswer(data)) throw unexpected();
+  return data;
+}
+
+// DELETE /admin/saved-answers/{ledger_id} -> 204
+export async function removeSavedAnswer(id) {
+  await request(`/admin/saved-answers/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 // --- visitors and conversations (app.admin_conversations, read-only) ---

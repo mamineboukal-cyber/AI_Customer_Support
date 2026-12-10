@@ -39,6 +39,48 @@ const STRINGS = {
   },
 
 
+  savedAnswers: {
+    title: "Saved answers",
+    intro:
+      "Admin answers saved to the knowledge base from Inquiries. The bot finds them like the documents and uses them for every customer who asks something similar.",
+    tableLabel: "Saved answers",
+    colQuestion: "Question",
+    colAnswer: "Answer",
+    colUpdated: "Last updated",
+    colActions: "Actions",
+    count: (n) => (n === 1 ? "1 saved answer" : `${n} saved answers`),
+    loading: "Loading the saved answers…",
+    loadError: (reason) => `Could not load the saved answers: ${reason}`,
+    emptyTitle: "No saved answers yet",
+    emptyText:
+      "When you answer a question in Inquiries, tick “Also save this answer to the knowledge base”. The answer is then listed here, and the bot uses it for future customers who ask something similar.",
+    openQuestion: (id) => `Open question ${id}`,
+    edit: "Edit",
+    editLabel: (question) => `Edit the saved answer to “${question}”`,
+    remove: "Remove",
+    removeLabel: (question) => `Remove the saved answer to “${question}”`,
+
+    editTitle: "Edit the saved answer?",
+    editQuestion: (question) => `Question: ${question}`,
+    editField: "Saved answer",
+    editText:
+      "The bot will use the new text for all future customers who ask something similar. Customers who already got a reply keep it.",
+    confirmEdit: "Save the new text",
+    editing: "Saving…",
+    edited: "The saved answer was updated.",
+    editError: (reason) => `Not saved: ${reason}`,
+
+    removeTitle: "Remove this saved answer?",
+    removeText: (question) =>
+      `The bot will stop using the answer to “${question}”. Customers who ask it again will be promised an answer, as before. Customers who already got a reply keep it.`,
+    confirmRemove: "Remove",
+    removing: "Removing…",
+    removed: "The saved answer was removed.",
+    removeError: (reason) => `Not removed: ${reason}`,
+
+    counter: (n, max) => `${n} / ${max}`,
+    overLimit: "over the limit",
+  },
   documents: {
     intro: "The files the bot answers from. Upload a PDF to add or update one.",
     tableLabel: "Knowledge base documents",
@@ -162,6 +204,14 @@ const STRINGS = {
     resultStatus: { delivered: "Delivered", not_covered: "Not covered", failed: "Failed", skipped: "Skipped" },
     resultReply: "Reply sent",
     resultReason: "Reason",
+    saveLabel: "Also save this answer to the knowledge base",
+    saveHelp:
+      "The bot will then use it for ALL future customers who ask something similar, not only the ones waiting now. Keep it free of personal data (names, phone numbers, order details) and of facts that expire (a promotion's end date, today's stock).",
+    confirmSaveYes:
+      "It will also be saved to the knowledge base: the bot will use it for all future customers who ask something similar.",
+    confirmSaveNo: "It will not be saved to the knowledge base: only the customers waiting now get a reply.",
+    answerSaved:
+      "Saved to the knowledge base: the bot will use this answer for future customers who ask something similar. Edit or remove it under Approved answer, or in Documents.",
 
     actionsTitle: "Status",
     ignore: "Ignore this question",
