@@ -5,6 +5,7 @@ import { answerInquiry } from "../api";
 import Badge from "./Badge";
 import ConfirmDialog from "./ConfirmDialog";
 import Notice from "./Notice";
+import { SavedAnswerCounter } from "./SavedAnswerDialogs";
 
 const T = STRINGS.inquiries;
 const C = STRINGS.common;
@@ -14,12 +15,14 @@ const TONES = { delivered: "success", not_covered: "warning", failed: "danger", 
 // question afterwards (also after an error: the server may have done part of it).
 export default function AnswerForm({ question, onDone }) {
   const [text, setText] = useState("");
+  const [save, setSave] = useState(false); // also save to the knowledge base (unticked by default)
   const [confirming, setConfirming] = useState(false);
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState(null); // the server's answer to the last send
   const [error, setError] = useState(null); // {text, maybe}
   const busy = useRef(false); // blocks a second click before React re-renders
   const fieldId = useId();
+  const saveId = useId();
   const n = question.waiting;
 
   async function send() {
@@ -29,9 +32,10 @@ export default function AnswerForm({ question, onDone }) {
     setError(null);
     setResult(null);
     try {
-      const data = await answerInquiry(question.id, text);
+      const data = await answerInquiry(question.id, text, save);
       setResult(data);
       setText("");
+      setSave(false);
     } catch (e) {
       // no HTTP status (network) or a server error: it may have sent some replies
       setError({ text: T.answerError(e.message), maybe: e.status === null || e.status >= 500 });
@@ -57,6 +61,21 @@ export default function AnswerForm({ question, onDone }) {
             onChange={(e) => setText(e.target.value)}
             disabled={sending}
           />
+          <div className="check">
+            <input
+              type="checkbox"
+              id={saveId}
+              checked={save}
+              onChange={(e) => setSave(e.target.checked)}
+              disabled={sending}
+              aria-describedby={`${saveId}-help`}
+            />
+            <div>
+              <label htmlFor={saveId} className="check__label">{T.saveLabel}</label>
+              <p className="muted small" id={`${saveId}-help`}>{T.saveHelp}</p>
+              {save && <p className="small"><SavedAnswerCounter text={text} /></p>}
+            </div>
+          </div>
           <div className="actions-row">
             <button
               type="button"
@@ -84,6 +103,7 @@ export default function AnswerForm({ question, onDone }) {
           <Notice kind={result.delivered === result.total ? "success" : "info"}>
             {T.answerResult(result.delivered, result.total)}
           </Notice>
+          {result.saved_to_knowledge === true && <Notice kind="success">{T.answerSaved}</Notice>}
           <ul className="results">
             {result.results.map((r) => (
               <li key={r.inquiry_id}>
@@ -112,6 +132,9 @@ export default function AnswerForm({ question, onDone }) {
           <p>{T.confirmSendText(n)}</p>
           <p className="muted">{T.confirmSendGuard}</p>
           <blockquote className="topic pre">{text}</blockquote>
+          <p className={save ? "confirm-save confirm-save--yes" : "confirm-save"}>
+            {save ? T.confirmSaveYes : T.confirmSaveNo}
+          </p>
         </ConfirmDialog>
       )}
     </section>

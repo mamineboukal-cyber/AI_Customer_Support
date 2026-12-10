@@ -397,6 +397,26 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 .counter--near { color: var(--c-warning-fg); font-weight: 600; }
 .counter--over { color: var(--c-danger-fg); font-weight: 600; }
 
+/* --- saved answers: the checkbox in the answer form, the approved answer, the Documents table --- */
+.check { display: flex; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-3); max-width: 760px; }
+.check input[type="checkbox"] {
+  width: 18px; height: 18px; margin: 3px 0 0; flex-shrink: 0;
+  accent-color: var(--c-blue-600); cursor: pointer;
+}
+.check input[type="checkbox"]:disabled { cursor: not-allowed; }
+.check input[type="checkbox"]:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+.check__label { font-weight: 600; cursor: pointer; }
+.check .muted { margin: 2px 0 0; }
+.confirm-save { margin: var(--space-3) 0 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--c-surface-2); color: var(--c-text-2); }
+.confirm-save--yes { background: var(--c-accent-bg); color: var(--c-accent-fg); font-weight: 600; }
+.dialog .field textarea { max-width: none; }
+.approved { display: grid; gap: var(--space-2); justify-items: start; }
+.saved-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.saved-answers__intro { margin: 0 0 var(--space-3); max-width: 75ch; }
+.saved-answers__answer { min-width: 18em; max-width: 48ch; }
+.saved-answers td { vertical-align: top; }
+.table .saved-actions { flex-wrap: nowrap; }
+
 /* --- settings: one card per group, one row per field (what it is | the input) --- */
 .settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; margin-bottom: var(--space-5); }
 .settings-card { margin-bottom: 0; padding: 0; overflow: hidden; container-type: inline-size; }

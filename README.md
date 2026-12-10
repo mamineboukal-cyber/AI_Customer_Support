@@ -59,6 +59,30 @@ Whether a reply is a handoff or an error is decided where the reply is made (the
 `reply_kind` stored with it, and the `handoff` flag of `/chat`), never by comparing
 its text.
 
+## Saved answers
+
+When an admin answers a question in the dashboard, they can tick **Also save this
+answer to the knowledge base**. The answer then also serves every LATER customer who
+asks something similar: the bot finds it with `search_documents`, like a document, and
+answers directly instead of promising to come back.
+
+- Stored as one chunk in `document_chunks` ("Question: <the question>\nAnswer: <the
+  answer>"), embedded with the same model as the documents, tied to its question by
+  `unanswered_question_id` (migration 0010; `document_id` is empty for these rows). The
+  text is also in `unanswered_questions.approved_answer`, and the question becomes
+  `resolved`. Saving again replaces the chunk; there is never more than one per question.
+- Found by meaning, not by exact words: "Do regular customers get rewards?" finds the
+  saved answer to "loyalty program".
+- Saving happens before any reply is sent, in the same transaction that checks the
+  question: it depends on the answer being valid (not empty, at most 600 characters,
+  the limit of the longest store fact), not on the replies being delivered. If it
+  fails, nothing is saved and nothing is sent.
+- The Documents list, its chunk counts, document deletes and ingestion only look at
+  document chunks: saved answers never appear there and are never deleted with a
+  document. They are listed, edited and removed with the `/admin/saved-answers` routes.
+- A saved answer reaches every customer who asks something similar, so keep it free of
+  personal data and of facts that expire (a promotion's end date, today's stock).
+
 ## Customer chat routes
 
 - `POST /chat` with `{"message": "...", "session_id": ..., "visitor_id": ...}`: one turn
@@ -108,11 +132,16 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
   writes a reply for every waiting customer and posts it in their chat, so real
   customers see it), **Ignore** / **Set back to pending**, and **Retry undelivered
   answers** (puts them back to waiting; nothing is sent until you answer again).
+  Ticking **Also save this answer to the knowledge base** (unticked by default) also
+  keeps the answer for every later customer who asks something similar (see
+  [Saved answers](#saved-answers)); the saved text then shows under **Approved
+  answer**, with **Edit** and **Remove**.
 - **Conversations**: read only. Visitors (one per browser, 20 per page; the
   conversations from before visitors existed are one "No visitor" row), a visitor's
   conversations, and each conversation's messages.
 - **Documents**: the knowledge base. Changes data: **upload** a PDF and **delete** a
-  document (the processed file stays on disk).
+  document (the processed file stays on disk). Under the documents, **Saved answers**
+  lists the admin answers saved from Inquiries, with **Edit** and **Remove**.
 - **Settings**: the chat page texts and the store facts given to the bot. Changes
   data: **Save** (all changes at once, or none if the server refuses one). The
   maximum lengths in `src/settingsFields.js` copy `app/settings.py`: keep them in step.
@@ -172,7 +201,16 @@ The admin routes have **no login yet**:
   to 3 messages before and 3 after it, oldest first.
 - `POST /admin/inquiries/{id}/answer` with `{"text": "..."}`: answers everyone waiting,
   exactly like `python -m app.admin answer`. One Gemini call per waiting conversation,
-  one after another, inside the request.
+  one after another, inside the request. With `"save_to_knowledge": true` the answer is
+  also saved for later customers (see [Saved answers](#saved-answers)); the result says
+  `"saved_to_knowledge"`. Without it (the default) nothing else changes.
+- `GET /admin/saved-answers`: every saved answer (ledger id, question, answer, when it
+  was last saved), most recent first.
+- `PUT /admin/saved-answers/{id}` with `{"text": "..."}`: replaces the text of a saved
+  answer and embeds it again. 400 for an empty or too long text, 404 when the question
+  has no saved answer.
+- `DELETE /admin/saved-answers/{id}`: removes a saved answer (204, or 404): the bot no
+  longer finds it, and the question goes back to `reviewed`.
 - `PATCH /admin/inquiries/{id}` with `{"status": "ignored"}` or `{"status": "pending"}`:
   ignore a question (new customers asking it get the handoff notice instead of being
   promised an answer) or bring it back.

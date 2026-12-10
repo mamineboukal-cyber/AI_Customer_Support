@@ -16,7 +16,7 @@ from datetime import date
 
 from app import admin_conversations, admin_data, reports, settings
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
-from app.rag import admin_answers
+from app.rag import admin_answers, saved_answers
 
 # Room for the multipart boundaries and part headers around the file itself; the
 # exact 10 MB limit on the file is enforced again while it is copied.
@@ -163,6 +163,8 @@ def _not_found(raw: str) -> JSONResponse:
 
 class AnswerRequest(BaseModel):
     text: str
+    # also keep the answer as knowledge the bot finds for later customers
+    save_to_knowledge: bool = False
 
 
 class StatusRequest(BaseModel):
@@ -204,13 +206,14 @@ def answer(ledger_id: str, body: AnswerRequest):
     if number is None:
         return _not_found(ledger_id)
     try:
-        results = admin_answers.answer_inquiry(number, body.text)
+        results = admin_answers.answer_inquiry(number, body.text, body.save_to_knowledge)
     except admin_answers.AdminAnswerError as e:
         return _answer_error(e)
     except Exception as e:
         return _error(500, f"could not answer the inquiry: {type(e).__name__}: {e}")
     return {
         "ledger_id": number,
+        "saved_to_knowledge": body.save_to_knowledge,  # an error above means nothing was saved
         "delivered": sum(r.status == "delivered" for r in results),
         "total": len(results),
         "results": [
@@ -259,6 +262,63 @@ def requeue(ledger_id: str):
 
 
 router.include_router(inquiries, prefix="/inquiries")
+
+
+# --- saved answers: admin answers kept as knowledge (app.rag.saved_answers) ---
+
+saved = APIRouter(route_class=DetailErrorRoute)
+
+class SavedAnswerRequest(BaseModel):
+    text: str
+
+
+_SAVED_ERROR_STATUS = {"empty": 400, "too_long": 400, "not_found": 404}
+
+
+def _saved_error(e: saved_answers.SavedAnswerError) -> JSONResponse:
+    return _error(_SAVED_ERROR_STATUS.get(e.reason, 400), str(e))
+
+
+@saved.get("")
+def list_saved_answers():
+    """Every saved answer (question, answer, when it was last saved), newest first."""
+    try:
+        return {"answers": saved_answers.list_saved()}
+    except Exception as e:
+        return _error(500, f"could not list the saved answers: {type(e).__name__}: {e}")
+
+
+@saved.put("/{ledger_id}")
+def edit_saved_answer(ledger_id: str, body: SavedAnswerRequest):
+    """Replace the text of a saved answer; its search chunk is embedded again."""
+    number = _ledger_id(ledger_id)
+    if number is None:
+        return _not_found(ledger_id)
+    try:
+        return saved_answers.edit_saved(number, body.text)
+    except saved_answers.SavedAnswerError as e:
+        return _saved_error(e)
+    except Exception as e:
+        return _error(500, f"could not edit the saved answer: {type(e).__name__}: {e}")
+
+
+@saved.delete("/{ledger_id}", status_code=204)
+def remove_saved_answer(ledger_id: str):
+    """Remove a saved answer: its search chunk is deleted, the text cleared, and the
+    question goes back to 'reviewed'."""
+    number = _ledger_id(ledger_id)
+    if number is None:
+        return _not_found(ledger_id)
+    try:
+        saved_answers.remove_saved(number)
+    except saved_answers.SavedAnswerError as e:
+        return _saved_error(e)
+    except Exception as e:
+        return _error(500, f"could not remove the saved answer: {type(e).__name__}: {e}")
+    return Response(status_code=204)
+
+
+router.include_router(saved, prefix="/saved-answers")
 
 
 # --- visitors and conversations (read-only) ---
