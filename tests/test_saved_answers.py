@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 
 from app import admin_data
 from app.main import app
-from app.rag import saved_answers, search as search_module
+from app.rag import admin_answers, saved_answers, search as search_module
 from app.rag.inquiries import record_inquiry
 from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
     ADMIN_ANSWER, ASKED, _conversation, _inquiry, _ledger, model, reply,
@@ -100,6 +100,7 @@ def test_saved_answer_is_stored_and_found_by_search(memory_db, waiting, model):
 
     assert response.status_code == 200
     assert response.json()["saved_to_knowledge"] is True
+    assert response.json()["save_skipped_reason"] is None
     assert response.json()["delivered"] == 1
 
     assert ledger_row(memory_db, waiting) == (
@@ -121,6 +122,7 @@ def test_without_the_flag_nothing_is_saved(memory_db, waiting, model):
 
     assert response.status_code == 200
     assert response.json()["saved_to_knowledge"] is False
+    assert response.json()["save_skipped_reason"] is None  # saving was not asked
     assert ledger_row(memory_db, waiting) == ("reviewed", None)  # exactly as before
     assert saved_chunks(memory_db) == []
 
@@ -175,28 +177,84 @@ def test_unknown_question_is_404_and_saves_nothing(memory_db, fake_embeddings):
     assert snapshot(memory_db) == before
 
 
-def test_saved_even_when_no_reply_could_be_delivered(memory_db, waiting, model):
-    """Saving depends on the answer being valid, not on delivery."""
+def test_not_saved_when_no_reply_could_be_written(memory_db, waiting, model):
+    """The model failed for every customer: coverage is unknown, so nothing is saved
+    (the admin can retry and answer again with saving)."""
     model(RuntimeError("model down"))
 
     body = answer(waiting, save_to_knowledge=True).json()
 
     assert body["delivered"] == 0
     assert body["results"][0]["status"] == "failed"
-    assert body["saved_to_knowledge"] is True
-    assert ledger_row(memory_db, waiting) == ("resolved", ADMIN_ANSWER)
-    assert len(saved_chunks(memory_db)) == 1
+    assert body["saved_to_knowledge"] is False
+    assert body["save_skipped_reason"] == admin_answers.SKIP_UNKNOWN
+    assert ledger_row(memory_db, waiting) == ("reviewed", None)
+    assert saved_chunks(memory_db) == []
 
 
-def test_saved_even_when_the_answer_does_not_cover_a_conversation(memory_db, waiting, model):
+def test_answer_that_does_not_cover_the_question_is_not_saved(memory_db, waiting, model):
     model(reply("", covered=False))
-    body = answer(waiting, save_to_knowledge=True).json()
+
+    body = answer(waiting, "i updated your knowledge base answer that", save_to_knowledge=True).json()
+
     assert body["results"][0]["status"] == "not_covered"
-    assert ledger_row(memory_db, waiting) == ("resolved", ADMIN_ANSWER)
+    assert body["saved_to_knowledge"] is False
+    assert body["save_skipped_reason"] == admin_answers.SKIP_NOT_COVERED
+    assert "does not cover the question" in body["save_skipped_reason"]
+    assert ledger_row(memory_db, waiting) == ("reviewed", None)  # as without the flag
+    assert saved_chunks(memory_db) == []
+    # the customer's inquiry is answered-not-delivered exactly as without the flag
+    assert memory_db.execute(
+        "SELECT status, delivery_error FROM admin_inquiries"
+    ).fetchall() == [("answered", admin_answers.NOT_COVERED)]
 
 
-def test_embedding_failure_writes_nothing_and_sends_nothing(memory_db, waiting, model, monkeypatch):
-    calls = model()
+@pytest.fixture
+def two_customers(waiting, memory_db):
+    _inquiry(memory_db, waiting, _conversation(memory_db, *ASKED))
+    return waiting
+
+
+@pytest.mark.parametrize(
+    "first, second, saved",
+    [
+        (reply("", covered=False), reply("Oui, 10%."), True),
+        (reply("Yes, 10%."), reply("", covered=False), True),
+        (RuntimeError("model down"), reply("Yes, 10%."), True),
+        (RuntimeError("model down"), reply("", covered=False), False),
+        (reply("", covered=False), reply("", covered=False), False),
+    ],
+    ids=["not-covered-then-covered", "covered-then-not-covered", "failed-then-covered",
+         "failed-and-not-covered", "both-not-covered"],
+)
+def test_mixed_customers_saved_when_at_least_one_reply_is_covered(
+    memory_db, two_customers, model, first, second, saved
+):
+    calls = model(first, second)
+
+    body = answer(two_customers, save_to_knowledge=True).json()
+
+    assert len(calls) == 2  # one model call per customer, none extra for the decision
+    assert body["saved_to_knowledge"] is saved
+    if saved:
+        assert body["save_skipped_reason"] is None
+        assert ledger_row(memory_db, two_customers) == ("resolved", ADMIN_ANSWER)
+        assert len(saved_chunks(memory_db)) == 1
+    else:
+        assert body["save_skipped_reason"] == admin_answers.SKIP_NOT_COVERED
+        assert ledger_row(memory_db, two_customers) == ("reviewed", None)
+        assert saved_chunks(memory_db) == []
+    # each customer gets their own result whatever the save decision
+    expected = [
+        "failed" if isinstance(out, Exception)
+        else ("delivered" if out["covered"] else "not_covered")
+        for out in (first, second)
+    ]
+    assert [r["status"] for r in body["results"]] == expected
+
+
+def test_embedding_failure_writes_nothing_and_sends_nothing(memory_db, two_customers, model, monkeypatch):
+    calls = model(reply("Yes, 10%."), reply("", covered=False))
 
     def broken(text):
         raise RuntimeError("embedding model not available")
@@ -204,13 +262,18 @@ def test_embedding_failure_writes_nothing_and_sends_nothing(memory_db, waiting, 
     monkeypatch.setattr(saved_answers, "embed", broken)
     before = snapshot(memory_db)
 
-    response = answer(waiting, save_to_knowledge=True)
+    response = answer(two_customers, save_to_knowledge=True)
 
     assert response.status_code == 500
     assert "embedding model not available" in response.json()["detail"]
-    # not even the 'reviewed' status: the save and the status change are one transaction
+    assert len(calls) == 2  # the replies were written, but none is stored or sent
+    # not even the 'reviewed' status or a not-covered result: the save and the status
+    # change are one transaction, and replies are stored only after it
     assert snapshot(memory_db) == before
-    assert calls == []
+    # still waiting: answering again works
+    model(reply("Yes, 10%."), reply("Oui, 10%."))
+    monkeypatch.setattr(saved_answers, "embed", fake_embed)
+    assert answer(two_customers, save_to_knowledge=True).json()["delivered"] == 2
 
 
 def test_saving_again_replaces_the_chunk(memory_db, waiting, model):
