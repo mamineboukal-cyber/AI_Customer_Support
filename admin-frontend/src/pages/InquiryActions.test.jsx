@@ -57,7 +57,7 @@ describe("status actions", () => {
     renderRoute("/inquiries/7");
     await userEvent.click(await screen.findByRole("button", { name: "Ignore this question" }));
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(s.calls).toEqual([DETAIL]);
+    expect(s.calls.filter((c) => !c.includes("/admin/conversations"))).toEqual([DETAIL]); // the sidebar count is not a change
   });
 
   it("shows the server's error when ignoring fails", async () => {

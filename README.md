@@ -193,6 +193,11 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
 - **Conversations**: read only. Visitors (one per browser, 20 per page; the
   conversations from before visitors existed are one "No visitor" row), a visitor's
   conversations, and each conversation's messages.
+  The **Show** filter (`?mode=waiting_human|human|bot`, "All visitors" by default) lists
+  conversations by handoff mode from `GET /admin/conversations`, with a mode badge per row
+  (visitor pages show it too). The sidebar badge and the Home card "Waiting for a human"
+  show the `waiting_human` count (refreshed every 30 s while the tab is visible) and are
+  hidden on an older server without that route.
   Messages an admin sent are labelled **Admin**; a reply badge shows only for a handoff or an error.
   On an inquiry, the message that raised the question is marked "Raised this question" when the server linked it, and "Probably raised this question (matched by time)" otherwise. An older server without these fields looks as before.
 - **Documents**: the knowledge base. Changes data: **upload** a PDF and **delete** a

@@ -1,9 +1,40 @@
-import { NavLink } from "react-router";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router";
+import { getWaitingCount } from "../api";
 import STRINGS from "../strings";
 import { SECTIONS } from "../sections";
 import Icon from "./Icon";
 
+const REFRESH_MS = 30000;
+
+// The number of conversations waiting for a human: loaded when the route changes and
+// every 30 s while the tab is visible. null (nothing shown) while loading, on error
+// and on an older server.
+function useWaitingCount() {
+  const { pathname } = useLocation();
+  const [count, setCount] = useState(null);
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      getWaitingCount().then(
+        (n) => live && setCount(n),
+        () => live && setCount(null),
+      );
+    };
+    load();
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, REFRESH_MS);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [pathname]);
+  return count;
+}
+
 export default function Sidebar({ collapsed, onToggle }) {
+  const waiting = useWaitingCount();
   return (
     <aside className={`sidebar${collapsed ? " sidebar--collapsed" : ""}`}>
       <div className="sidebar__brand">
@@ -26,6 +57,15 @@ export default function Sidebar({ collapsed, onToggle }) {
               >
                 <Icon name={key} />
                 <span className="sidebar__label">{STRINGS.nav[key]}</span>
+                {key === "conversations" && waiting > 0 && (
+                  <span
+                    className="sidebar__count"
+                    title={STRINGS.conversations.waitingBadge(waiting)}
+                    aria-label={STRINGS.conversations.waitingBadge(waiting)}
+                  >
+                    {waiting}
+                  </span>
+                )}
               </NavLink>
             </li>
           ))}

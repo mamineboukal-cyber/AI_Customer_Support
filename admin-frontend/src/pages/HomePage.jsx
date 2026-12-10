@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import STRINGS from "../strings";
-import { getStats } from "../api";
-import { formatDay } from "../format";
+import { getStats, getWaitingCount } from "../api";
+import { formatDay, formatNumber } from "../format";
 import { casablancaHour } from "../weeks";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
@@ -43,6 +43,7 @@ function greeting() {
 export default function HomePage() {
   const stats = useRequest(getStats, []);
   const s = stats.data;
+  const waiting = useRequest(getWaitingCount, []);
 
   return (
     <>
@@ -74,6 +75,17 @@ export default function HomePage() {
           </>
         )}
       </section>
+
+      {/* hidden while loading, on an older server without the route (null) and on any error */}
+      {waiting.data !== null && (
+        <section className="card" aria-labelledby="waiting-title">
+          <h2 className="card__title" id="waiting-title">{T.waitingTitle}</h2>
+          <p>
+            <span className="stat__value">{formatNumber(waiting.data)}</span>{" "}
+            <Link className="link" to="/conversations?mode=waiting_human">{T.waitingLink}</Link>
+          </p>
+        </section>
+      )}
 
       <div className="home-grid">
         <NeedsAttention />

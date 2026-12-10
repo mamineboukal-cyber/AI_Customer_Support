@@ -212,6 +212,31 @@ export async function getVisitorConversations(visitorId) {
   return data;
 }
 
+// GET /admin/conversations?mode=bot|waiting_human|human&limit=&offset= -> {total,
+//   waiting_human (all of them, whatever the filter), conversations: [{id, visitor_id,
+//   mode (the effective one: an expired mode reads "bot"), mode_updated_at, messages,
+//   last_message_at, preview}]}. 422 for an unknown mode.
+export async function listConversations(mode, limit, offset) {
+  const query = new URLSearchParams({ mode, limit: String(limit), offset: String(offset) });
+  const data = await request(`/admin/conversations?${query}`);
+  if (!Array.isArray(data?.conversations) || !Number.isSafeInteger(data.total)) throw unexpected();
+  return data;
+}
+
+// The number of conversations waiting for a human (the sidebar badge and the Home
+// card). Returns null when the server has no such route (404, an older server).
+export async function getWaitingCount() {
+  let data;
+  try {
+    data = await request("/admin/conversations?mode=waiting_human&limit=1");
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+  if (!Number.isSafeInteger(data?.waiting_human)) throw unexpected();
+  return data.waiting_human;
+}
+
 // GET /admin/conversations/{id} -> {id, session_id, visitor_id, started_at,
 //   messages: [{id, role, text, created_at, reply_kind}],
 //   inquiries: [{inquiry_id, ledger_id, topic, status}]}

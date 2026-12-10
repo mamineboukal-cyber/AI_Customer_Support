@@ -5,6 +5,7 @@ import { formatDate, formatNumber } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
+import ModeBadge from "../components/ModeBadge";
 import EmptyState from "../components/EmptyState";
 
 const T = STRINGS.conversations;
@@ -41,6 +42,7 @@ export default function VisitorPage() {
             <thead>
               <tr>
                 <th scope="col">{T.colConversation}</th>
+                <th scope="col">{T.colMode}</th>
                 <th scope="col">{T.colPreview}</th>
                 <th scope="col" className="num">{T.colMessages}</th>
                 <th scope="col" className="num">{T.colHandoffs}</th>
@@ -53,6 +55,7 @@ export default function VisitorPage() {
               {list.map((c) => (
                 <tr key={c.id}>
                   <td><Link to={`/conversations/${c.id}`}>{T.conversationLink(c.id)}</Link></td>
+                  <td><ModeBadge mode={c.mode} /></td>
                   <td>{c.preview ?? <span className="muted">{T.noPreview}</span>}</td>
                   <td className="num">{formatNumber(c.messages)}</td>
                   <td className="num">{formatNumber(c.handoffs)}</td>

@@ -256,6 +256,16 @@ const STRINGS = {
 
   conversations: {
     intro: "Every conversation with the bot, grouped by visitor (one browser). Read only.",
+    filterLabel: "Show",
+    filterAll: "All visitors",
+    modes: { waiting_human: "Waiting for a human", human: "A team member is replying", bot: "Bot" },
+    modeBadges: { waiting_human: "Waiting for a human", human: "Team member replying", bot: "Bot" },
+    modeLoading: "Loading the conversations…",
+    modeError: (reason) => `Could not load the conversations: ${reason}`,
+    noModeConversations: "No conversation in this mode.",
+    colMode: "Mode",
+    colLastMessageAt: "Last message",
+    waitingBadge: (n) => `${n} waiting for a human`,
     visitorsLabel: "Visitors",
     colVisitor: "Visitor",
     colConversations: "Conversations",
@@ -490,6 +500,9 @@ const STRINGS = {
       `"Today" is the calendar day in Casablanca (${zone}), from midnight to midnight. Waiting inquiries and documents are totals, not only today's.`,
     statsLoading: "Loading today's numbers…",
     statsError: (reason) => `Could not load today's numbers: ${reason}`,
+
+    waitingTitle: "Waiting for a human",
+    waitingLink: "Open the list",
 
     quickTitle: "Quick actions",
     quickUpload: "Upload a document",
