@@ -57,9 +57,10 @@ GROUPING_CONFIG = types.GenerateContentConfig(
 class ReportError(Exception):
     """Nothing was saved. reason: invalid (422), exists (409), model (502)."""
 
-    def __init__(self, message, reason):
+    def __init__(self, message, reason, week_start=None):
         super().__init__(message)
         self.reason = reason
+        self.week_start = week_start
 
 
 # --- the week ---------------------------------------------------------------------
@@ -234,7 +235,7 @@ def build_weekly_report(week_start: date | None = None, replace: bool = False) -
             "SELECT 1 FROM reports WHERE week_start = %s", (week_start,)
         ).fetchone()
         if exists and not replace:
-            raise ReportError(f"a report for the week of {week_start} already exists", "exists")
+            raise ReportError(f"a report for the week of {week_start} already exists", "exists", week_start)
         questions = _week_questions(conn, week_start)
         totals, per_day = _week_activity(conn, week_start)
 
@@ -278,8 +279,24 @@ def build_weekly_report(week_start: date | None = None, replace: bool = False) -
             ).fetchone()
             if row is None:  # another run saved this week in the meantime
                 raise ReportError(
-                    f"a report for the week of {week_start} already exists", "exists")
+                    f"a report for the week of {week_start} already exists", "exists",
+                    week_start)
     return {"id": row[0], "created_at": row[1], **data}
+
+
+def list_weeks(count: int = 12) -> list[dict]:
+    """The last `count` full weeks, newest first, with the id of the stored report
+    (the newest one if several) or None."""
+    with _connect() as conn:
+        newest = last_full_week(conn)
+        starts = [newest - timedelta(days=7 * i) for i in range(count)]
+        rows = conn.execute(
+            "SELECT week_start, max(id) FROM reports WHERE week_start = ANY(%s) "
+            "GROUP BY week_start", (starts,)
+        ).fetchall()
+    ids = dict(rows)
+    return [{"week_start": s.isoformat(), "week_end": (s + timedelta(days=6)).isoformat(),
+             "has_report": s in ids, "report_id": ids.get(s)} for s in starts]
 
 
 def list_reports() -> list[dict]:

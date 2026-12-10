@@ -7,4 +7,7 @@ export const STATS = {
   handoffs_today: 1,
   inquiries_today: 2,
   documents: 12,
+  messages_today: 40,
+  errors_today: 0,
+  new_waiting_today: 2,
 };

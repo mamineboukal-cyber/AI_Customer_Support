@@ -16,7 +16,7 @@ from datetime import date
 
 from app import admin_conversations, admin_data, reports, settings
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
-from app.rag import admin_answers, saved_answers
+from app.rag import admin_answers, handoff, saved_answers
 
 # Room for the multipart boundaries and part headers around the file itself; the
 # exact 10 MB limit on the file is enforced again while it is copied.
@@ -25,8 +25,8 @@ MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + MULTIPART_SLACK
 NO_FILE = "no file: send the PDF in a form field named 'file'"
 
 
-def _error(status: int, detail: str) -> JSONResponse:
-    return JSONResponse({"detail": detail}, status_code=status)
+def _error(status: int, detail: str, **extra) -> JSONResponse:
+    return JSONResponse({"detail": detail, **extra}, status_code=status)
 
 
 class SizeLimitedRoute(APIRoute):
@@ -325,7 +325,7 @@ def remove_saved_answer(ledger_id: str):
 router.include_router(saved, prefix="/saved-answers")
 
 
-# --- visitors and conversations (read-only) ---
+# --- visitors and conversations (the team's message and return-to-bot write) ---
 
 conversations = APIRouter(route_class=DetailErrorRoute)
 
@@ -368,6 +368,61 @@ def conversation_detail(conversation_id: str):
     return found if found is not None else not_found
 
 
+@conversations.get("/conversations")
+def list_conversations(mode: str | None = Query(None), limit: int = Query(20, ge=1, le=100),
+                       offset: int = Query(0, ge=0)):
+    """Conversations by (effective) mode, newest activity first for every filter."""
+    if mode is not None and mode not in handoff.MODES:
+        return _error(422, f"invalid request: mode: must be one of {', '.join(handoff.MODES)}")
+    try:
+        return admin_conversations.list_conversations(mode, limit, offset)
+    except Exception as e:
+        return _error(500, f"could not list the conversations: {type(e).__name__}: {e}")
+
+
+class AdminMessage(BaseModel):
+    text: str
+
+
+def _conversation_id(raw: str):
+    """The id as an int, or None when the text cannot be one (a 404 like the detail route)."""
+    return int(raw) if raw.isascii() and raw.isdigit() else None
+
+
+@conversations.post("/conversations/{conversation_id}/messages")
+def post_admin_message(conversation_id: str, body: AdminMessage):
+    """A team member's message in the conversation; it goes to 'human'. No model call."""
+    not_found = _error(404, f"conversation {conversation_id} not found")
+    cid = _conversation_id(conversation_id)
+    if cid is None:
+        return not_found
+    text = body.text.strip()
+    if not text:
+        return _error(400, "the message is empty")
+    if len(text) > admin_conversations.MESSAGE_MAX_CHARS:
+        return _error(400, f"the message is too long: the limit is "
+                           f"{admin_conversations.MESSAGE_MAX_CHARS} characters")
+    try:
+        done = admin_conversations.add_admin_message(cid, text)
+    except Exception as e:
+        return _error(500, f"could not send the message: {type(e).__name__}: {e}")
+    return done if done is not None else not_found
+
+
+@conversations.post("/conversations/{conversation_id}/return-to-bot")
+def return_conversation_to_bot(conversation_id: str):
+    """Give the conversation back to the bot."""
+    not_found = _error(404, f"conversation {conversation_id} not found")
+    cid = _conversation_id(conversation_id)
+    if cid is None:
+        return not_found
+    try:
+        done = admin_conversations.return_to_bot(cid)
+    except Exception as e:
+        return _error(500, f"could not return the conversation to the bot: {type(e).__name__}: {e}")
+    return done if done is not None else not_found
+
+
 router.include_router(conversations)
 
 
@@ -392,7 +447,7 @@ def update_settings(body: object = Body(..., examples=[{"support_hours": "Every 
     try:
         return {"settings": settings.update_settings(body)}
     except settings.SettingsError as e:
-        return _error(422, str(e))
+        return _error(422, str(e), errors=e.errors)
     except Exception as e:
         return _error(500, f"could not save the settings: {type(e).__name__}: {e}")
 
@@ -422,7 +477,8 @@ def weekly_report(body: WeeklyReportRequest | None = None):
     try:
         return reports.build_weekly_report(body.week_start, body.replace)
     except reports.ReportError as e:
-        return _error(_REPORT_ERROR_STATUS[e.reason], str(e))
+        extra = {"week_start": e.week_start.isoformat()} if e.reason == "exists" and e.week_start else {}
+        return _error(_REPORT_ERROR_STATUS[e.reason], str(e), **extra)
     except Exception as e:
         return _error(500, f"could not build the report: {type(e).__name__}: {e}")
 
@@ -434,6 +490,15 @@ def list_reports():
         return {"reports": reports.list_reports()}
     except Exception as e:
         return _error(500, f"could not list the reports: {type(e).__name__}: {e}")
+
+
+@reports_router.get("/reports/weeks")
+def report_weeks(count: int = Query(12, ge=1, le=104)):
+    """The last `count` full weeks, newest first, each with its saved report if any."""
+    try:
+        return {"weeks": reports.list_weeks(count)}
+    except Exception as e:
+        return _error(500, f"could not list the weeks: {type(e).__name__}: {e}")
 
 
 @reports_router.get("/reports/{report_id}")

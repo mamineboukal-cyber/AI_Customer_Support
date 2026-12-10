@@ -470,3 +470,18 @@ button:disabled {
     transform: translateY(-5px);
   }
 }
+
+/* ---------- Conversation mode banner (waiting for the team / a team member replies) ---------- */
+
+.mode-banner {
+  padding: 12px 20px;
+  background: var(--sky);
+  color: var(--text);
+  border-block-end: 1px solid var(--line);
+  border-inline-start: 4px solid var(--blue);
+  font-size: 0.9rem;
+}
+
+.mode-banner p {
+  margin-block-start: 2px;
+}

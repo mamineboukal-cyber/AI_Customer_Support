@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import STRINGS from "../strings";
-import { getStats } from "../api";
-import { formatDay } from "../format";
+import { getStats, getWaitingCount } from "../api";
+import { formatDay, formatNumber } from "../format";
 import { casablancaHour } from "../weeks";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
@@ -20,6 +20,10 @@ const STATS = [
   { key: "inquiries_today", icon: "clock", tone: "amber" },
   { key: "waiting_inquiries", icon: "hourglass", tone: "rose" },
   { key: "documents", icon: "documents", tone: "teal" },
+  // newer servers only: hidden when the field is missing, shown when it is 0
+  { key: "messages_today", icon: "conversations", tone: "blue" },
+  { key: "errors_today", icon: "handoff", tone: "rose" },
+  { key: "new_waiting_today", icon: "hourglass", tone: "amber" },
 ];
 const QUICK = [
   { to: "/documents", icon: "upload", text: T.quickUpload },
@@ -39,6 +43,7 @@ function greeting() {
 export default function HomePage() {
   const stats = useRequest(getStats, []);
   const s = stats.data;
+  const waiting = useRequest(getWaitingCount, []);
 
   return (
     <>
@@ -59,14 +64,18 @@ export default function HomePage() {
 
       <section aria-label={T.statsLabel} aria-busy={stats.loading}>
         <RequestStatus request={stats} loadingText={T.statsLoading} errorText={T.statsError} />
-        {s && (
+        {(s || waiting.data !== null) && (
           <>
             <div className="stats stats--home">
-              {STATS.map(({ key, icon, tone }) => (
+              {s && STATS.filter(({ key }) => s[key] !== undefined).map(({ key, icon, tone }) => (
                 <StatCard key={key} label={T.stats[key]} value={s[key]} hint={T.statHints[key]} icon={icon} tone={tone} />
               ))}
+              {/* hidden while loading, on an older server without the route (null) and on any error */}
+              {waiting.data !== null && (
+                <StatCard label={T.waitingTitle} value={waiting.data} hint={T.waitingHint} icon="handoff" tone="violet" to="/conversations?mode=waiting_human" />
+              )}
             </div>
-            <p className="muted small">{T.statsNote(s.time_zone)}</p>
+            {s && <p className="muted small">{T.statsNote(s.time_zone)}</p>}
           </>
         )}
       </section>

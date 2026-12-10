@@ -8,6 +8,7 @@ export const FALLBACK_TEXTS = {
   welcome: STRINGS.greeting,
   handoffNotice: STRINGS.handoffNotice,
   errorText: STRINGS.errorText,
+  waitingNotice: STRINGS.waitingNotice,
 };
 
 // The texts the admin can edit (bot name, welcome message, error text). The page

@@ -15,6 +15,7 @@ documents never touches it.
 | `welcome_message` | ui | 300 | chat page |
 | `handoff_notice` | ui | 300 | the bot's reply when it cannot help (handoff) |
 | `error_message` | ui | 300 | the bot's reply when something fails (error) |
+| `waiting_human_notice` | ui | 300 | the reply while the bot is silent (conversation mode `waiting_human` or `human`; row added by migration 0013) |
 | `store_name` | store | 60 | the bot's instructions |
 | `store_about` | store | 600 | the bot's instructions |
 | `support_hours` | store | 120 | the bot's instructions |
@@ -31,7 +32,17 @@ documents never touches it.
 
 After pulling this change, run `alembic upgrade head` to create and seed the table.
 
-feature/weekly-report-api
+This branch needs `alembic upgrade head` before the new code starts. It applies, in
+order, migration 0011 (admin messages), 0012 (inquiry message link) and 0013
+(conversation mode and the `waiting_human_notice` setting). Without them `/chat` and
+the messages route fail.
+
+Gemini calls (chat replies, admin answer checks and the weekly report grouping) are
+retried: 503 and 504 up to 3 attempts, waiting 2 s then 4 s; 429 (rate limit) has its
+own counter, 3 attempts waiting 2 s then 4 s, or the delay Google gives in its
+RetryInfo, capped at 20 s. Because the counters are separate, one call can wait up to
+about 46 s before the usual error reply.
+
 ## Weekly report
 
 Once a week the admin sees which topics customers asked about that the bot could not
@@ -51,7 +62,6 @@ zone of `/admin/stats`); by default the report covers the last full week.
 
 From the command line: `python -m app.admin report [--week-start YYYY-MM-DD]
 [--replace]` (exit code 0 saved, 1 the model's grouping was unusable, 2 refused).
-=======
 `handoff_notice` and `error_message` are read each time the bot gives such a reply, so
 an edit applies to the next one; if the table cannot be read, the defaults from
 `app/settings.py` are used. Messages already stored keep the text they were sent with.
@@ -90,21 +100,59 @@ answers directly instead of promising to come back.
 - A saved answer reaches every customer who asks something similar, so keep it free of
   personal data and of facts that expire (a promotion's end date, today's stock).
 
+## Conversation mode (human handoff)
+
+Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
+
+| mode | meaning | the bot |
+| --- | --- | --- |
+| `bot` | every conversation starts here (also every conversation from before 0013) | answers |
+| `waiting_human` | the bot's reply was a handoff; the customer waits for the support team | silent |
+| `human` | a team member is replying | silent |
+
+- A turn whose final reply is a handoff (`reply_kind` `handoff`, including an inquiry
+  whose question the admin ignores) moves a `bot` conversation to `waiting_human`.
+  Errors and inquiries do not change the mode.
+- While the bot is silent, a customer message is stored and nothing else happens: no
+  model call, no inquiry, no reply stored. `/chat` answers with the
+  `waiting_human_notice` text, `reply_kind` `handoff`, `reply_message_id` null and
+  `bot_silent` true.
+- `mode_updated_at` is the time of the last team-relevant activity: the handoff when the
+  conversation went to `waiting_human`, the team's last message while `human`. Customer
+  messages never change it. It is empty for conversations that never left `bot`.
+- Auto-resume: a customer message that arrives more than **2 hours** after
+  `mode_updated_at` in `waiting_human`, or more than **30 minutes** after it in `human`,
+  puts the conversation back in `bot` and is answered normally (exactly 2 hours or 30
+  minutes is still silent). On resume `mode_updated_at` is kept unchanged: it still says
+  when the team was last active. A silent mode without a `mode_updated_at` counts as
+  run out: the next message resumes the bot.
+- The mode is read and changed with the conversation row locked (`SELECT ... FOR
+  UPDATE`), in the same transaction that stores the customer's message. If a team
+  member takes a conversation over while the bot is still answering, the bot's reply is
+  still stored, and a handoff then does not move `human` back to `waiting_human`.
+
 ## Customer chat routes
 
 - `POST /chat` with `{"message": "...", "session_id": ..., "visitor_id": ...}`: one turn
   of the conversation. The response has `reply`, `session_id`, `visitor_id`,
   `reply_kind` (`normal`, `inquiry`, `handoff` or `error`), `handoff` and `inquiry`,
   and `user_message_id` / `reply_message_id`: the ids of the two messages it stored
-  (the page polls the endpoint below with `after=reply_message_id`).
+  (the page polls the endpoint below with `after=reply_message_id`), `mode`: the
+  conversation's mode after this turn (`bot`, `waiting_human` or `human`) and
+  `bot_silent`: true when the bot did not answer (see Conversation mode; then only the
+  customer's message was stored and `reply_message_id` is null).
 - `GET /chat/{session_id}/messages?visitor_id=<uuid>&after=<message id>`: the
   conversation's messages with an id greater than `after` (default 0: all), oldest
   first, each with `id`, `role` (`user` or `assistant`), `text`, `created_at` and
-  `reply_kind`. At most 100 per call: `has_more` says whether more are waiting, and
-  `next_after` is the `after` to send next. This is how the chat page sees an answer an
+  `reply_kind` and `by_admin` (`true` for a message a team member sent, such as a
+  delivered inquiry answer; those stay `assistant` messages). At most 100 per call:
+  `has_more` says whether more are waiting, and `next_after` is the `after` to send next. This is how the chat page sees an answer an
   admin sent later. Only the conversation's own visitor can read it: an unknown
   session, a wrong or missing visitor, a conversation without a visitor or a malformed
   id all give the same `404 {"detail": "conversation not found"}`. Read-only.
+  The response also has `mode`: the mode the customer's next message meets. A
+  `waiting_human` or `human` mode that has run out is reported as `bot` (it is stored
+  as `bot` only when that next message arrives).
 
 ## Customer chat page (`frontend/`)
 
@@ -124,6 +172,12 @@ and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run 
   in the chat. It pauses while the tab is hidden, stops on "New chat", never shows
   a message twice, and remembers where it was (the last message id) across reloads.
   A 404 stops it until the customer's next message.
+- The conversation `mode` (from `POST /chat` and from the poll) shows a banner above the
+  messages: "Waiting for the support team" with the `waiting_human_notice` setting, or
+  "A team member is replying". While the mode is not `bot` the page polls every 3 seconds
+  (error backoff still applies). A turn with `bot_silent` adds no assistant bubble, since
+  the banner carries that notice. Admin messages are labelled "Support team". The input
+  stays enabled, and a server without `mode` behaves as before.
 
 
 ## Admin dashboard (`admin-frontend/`)
@@ -132,7 +186,8 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
 
 - **Home**: read only. Today's numbers from `GET /admin/stats` ("today" is the
   Casablanca day), the questions with the most customers waiting, the latest
-  report's top themes, and links to the other sections.
+  report's top themes, and links to the other sections. The cards for messages,
+  errors and new waiting inquiries today are hidden when an older server does not send them.
 - **Inquiries**: the questions the bot could not answer (the waiting ones, or all,
   or one status), and per question the customers who asked with the messages around
   their question. Changes data: **Send** an answer (after a confirmation the bot
@@ -144,19 +199,37 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
   [Saved answers](#saved-answers)); the saved text then shows under **Approved
   answer**, with **Edit** and **Remove**. When the bot finds the answer does not
   cover the question, it is not saved and the result says so and why.
-- **Conversations**: read only. Visitors (one per browser, 20 per page; the
+- **Conversations**: visitors (one per browser, 20 per page; the
   conversations from before visitors existed are one "No visitor" row), a visitor's
   conversations, and each conversation's messages.
+  The **Show** filter (`?mode=waiting_human|human|bot`, "All visitors" by default) lists
+  conversations by handoff mode from `GET /admin/conversations`, with a mode badge per row
+  (visitor pages show it too). The sidebar badge and the Home card "Waiting for a human"
+  show the `waiting_human` count (refreshed every 30 s while the tab is visible) and are
+  hidden on an older server without that route.
+  A conversation page has a reply box (**Send** posts a message as the support team and
+  puts the conversation in human mode) and, outside bot mode, **Return to bot** (after a
+  confirmation; the bot answers the customer's next message). The page refreshes itself
+  every 5 s while the tab is visible, without touching the text being typed. Settings
+  has the new "Waiting notice" text shown to customers waiting for the team.
+  Messages an admin sent are labelled **Admin**; a reply badge shows only for a handoff or an error.
+  On an inquiry, the message that raised the question is marked "Raised this question" when the server linked it, and "Probably raised this question (matched by time)" otherwise. An older server without these fields looks as before.
 - **Documents**: the knowledge base. Changes data: **upload** a PDF and **delete** a
   document (the processed file stays on disk). Under the documents, **Saved answers**
   lists the admin answers saved from Inquiries, with **Edit** and **Remove**.
 - **Settings**: the chat page texts and the store facts given to the bot. Changes
   data: **Save** (all changes at once, or none if the server refuses one). The
-  maximum lengths in `src/settingsFields.js` copy `app/settings.py`: keep them in step.
+  maximum lengths and rules (one line, email) come from the API (`max_length`, `rule`),
+  so there is no copy to keep in step; `src/settingsFields.js` holds only how each
+  field is edited. A refused save shows each key's reason (`errors[]`) beside its field,
+  worded in `src/strings.js`.
 - **Reports**: the saved weekly reports and each report's numbers, inquiries per day
   and themes. **Generate report** (and **Replace it** when the week already has one)
   calls the AI model once and saves a report, after a confirmation. The model only
-  groups the questions into themes; the server's code counts every number.
+  groups the questions into themes; the server's code counts every number. The week
+  list comes from `GET /admin/reports/weeks` (which weeks already have a report); the
+  replace confirmation names the week, taken from the 409's `week_start`. Against an
+  older server without that route (404) the page works the weeks out in the browser.
 
 1. Start the API on the loopback address: `uvicorn app.main:app --host 127.0.0.1 --port 8000`
 2. `cd admin-frontend && npm ci`, then `npm run dev` and open http://localhost:5174
@@ -196,7 +269,10 @@ The admin routes have **no login yet**:
   moved to `data/processed`.
 - `GET /admin/stats`: numbers for the dashboard home page (waiting inquiries, and
   today's conversations, handoffs and inquiries, "today" being the Africa/Casablanca
-  day), plus the number of documents.
+  day), plus the number of documents. Also `messages_today` (user and assistant
+  messages, including those written by an admin), `errors_today` (assistant messages
+  of kind error) and `new_waiting_today` (inquiries created today that are still
+  waiting).
 - `GET /admin/documents`: the knowledge-base documents with their chunk counts, most
   recently added or updated first.
 - `DELETE /admin/documents/{id}`: deletes a document and its chunks (204, or 404).
@@ -206,7 +282,12 @@ The admin routes have **no login yet**:
 - `GET /admin/inquiries/{id}`: one question with every conversation that asked it,
   and whether the answer was delivered (or why not). Each conversation shows the
   customer message that raised the inquiry (marked `"triggered_inquiry": true`) with up
-  to 3 messages before and 3 after it, oldest first.
+  to 3 messages before and 3 after it, oldest first. Messages carry `reply_kind` and
+  `by_admin` (`true` when a team member wrote it, see below). Each conversation entry
+  has `trigger_method`: `link` when the inquiry stores the message that raised it
+  (`admin_inquiries.message_id`, migration 0012, set by `/chat` after it saves the
+  customer message; cleared if that message is deleted), `time` for older inquiries
+  without the link, where the message is guessed from the inquiry's creation time.
 - `POST /admin/inquiries/{id}/answer` with `{"text": "..."}`: answers everyone waiting,
   exactly like `python -m app.admin answer`. One Gemini call per waiting conversation,
   one after another, inside the request. With `"save_to_knowledge": true` the answer is
@@ -237,24 +318,58 @@ The admin routes have **no login yet**:
   counts. Use the word `null` for the conversations without a visitor. 404 for an
   unknown visitor.
 - `GET /admin/conversations/{id}`: the whole conversation in order (each message with
-  its id, role, text, time and reply kind) and the inquiries raised in it (inquiry id,
-  ledger id, topic, status). 404 if unknown.
-- `GET /admin/settings`: every setting with its value, kind (`ui` or `store`) and
-  `updated_at`.
+  its id, role, text, time, reply kind and `by_admin`) and the inquiries raised in it
+  (inquiry id, ledger id, topic, status). `by_admin` is `true` for a message a team
+  member sent (`messages.by_admin`, migration 0011): today the delivered inquiry answer,
+  still an `assistant` message with reply kind `normal`. 404 if unknown.
+- `GET /admin/conversations?mode=&limit=20&offset=0`: conversations with `id`,
+  `visitor_id`, `mode`, `mode_updated_at` (as stored), `messages`, `last_message_at` and a
+  100-character `preview`, plus `total` (for the filter) and `waiting_human` (the count
+  of waiting conversations, whatever the filter: the sidebar badge). `mode` is optional
+  (`bot`, `waiting_human`, `human`; anything else is 422). `limit` is 1 to 100. Newest
+  activity (last message, else the start) first, for every filter.
+- Admin views show the **effective** mode, the same as the customer side: a
+  `waiting_human` conversation older than 2 hours (or `human` older than 30 minutes)
+  since `mode_updated_at`, or a non-bot mode with no `mode_updated_at`, counts as `bot` in
+  the list's `mode`, its filter, the `waiting_human` count, the visitor's conversations
+  and the conversation detail (which also gain `mode`). The durations are the ones in
+  `app/rag/handoff.py`. Nothing is rewritten by reading.
+- `POST /admin/conversations/{id}/messages` with `{"text": "..."}`: a team member's
+  message. It is trimmed (empty or over 2000 characters is 400; unknown or malformed id
+  is 404), stored as an `assistant` message with reply kind `normal` and `by_admin` true,
+  and the conversation goes to `human` with `mode_updated_at` now, in one transaction
+  with the row locked. No model call. Returns `{"message", "mode": "human",
+  "previous_mode"}`; `previous_mode` is the effective mode before.
+- `POST /admin/conversations/{id}/return-to-bot`: stores mode `bot` (`mode_updated_at` is
+  left as it is, like an auto-resume). Returns `{"conversation_id", "previous_mode",
+  "mode": "bot", "changed"}`; `changed` is true exactly when the effective mode before
+  was not `bot`.
+- `GET /admin/settings`: every setting with its value, kind (`ui` or `store`),
+  `max_length`, `rule` and `updated_at`. `rule` is `null` (plain text), `single_line`
+  (no line breaks, the store facts) or `email` (`support_email`).
 - `PATCH /admin/settings` with `{"key": "new value", ...}`: changes several settings at
   once, all or nothing. Values are trimmed and must not be empty; an unknown key, an
   empty or too long value is refused with 422 and nothing is saved. The keys are fixed
-  in `app/settings.py`: they can be edited, never added or deleted.
+  in `app/settings.py`: they can be edited, never added or deleted. The 422 body is
+  `{"detail": "...", "errors": [{"key": "...", "reason": "..."}]}`: one entry per failing
+  key (empty when the body is not a JSON object). Reasons: `unknown_key`, `wrong_type`,
+  `empty`, `too_long`, `control_characters` (ui texts), `single_line` (store facts:
+  line break or control character), `invalid_email`.
 - `POST /admin/reports/weekly` with an optional `{"week_start": "YYYY-MM-DD",
   "replace": false}`: builds and saves the weekly report (see below). 409 if that week
-  already has a report and `replace` is not true; 502 if the model's grouping is
+  already has a report and `replace` is not true (the body then also has
+  `week_start`); 502 if the model's grouping is
   unusable (nothing is saved); 422 for a week_start that is not a Monday or a week
   that is not over yet.
 - `GET /admin/reports`: the saved reports, newest week first (id, week, created_at,
   number of groups, total inquiries). `GET /admin/reports/{id}`: one whole report.
+- `GET /admin/reports/weeks?count=12` (1 to 104, else 422): the last full weeks, newest
+  first, as `{"week_start", "week_end", "has_report", "report_id"}`.
 
 Anyone who can reach the server can read these numbers and conversations, add or
-delete documents in the bot's knowledge base, and send answers to customers. Until
+delete documents in the bot's knowledge base, and send answers to customers. Anyone who
+can reach the admin routes can also write to customers as the support team and silence
+or resume the bot. Until
 authentication exists, run the API on the loopback address only:
 
 ```

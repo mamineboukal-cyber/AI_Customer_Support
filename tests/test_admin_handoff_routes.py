@@ -1,0 +1,223 @@
+"""Admin routes of the human handoff: list conversations by mode, the team's message,
+return-to-bot, and `mode` in the visitor and detail views. Throwaway test DB
+(conftest.py); the model must never be called."""
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+import app.rag.answer as rag
+from app.main import app
+from app.rag.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME
+
+client = TestClient(app)
+EPS = timedelta(minutes=1)
+
+
+@pytest.fixture(autouse=True)
+def no_model(monkeypatch):
+    def boom(*a, **k):
+        raise AssertionError("the model must not be called")
+
+    monkeypatch.setattr(rag, "_generate", boom)
+    monkeypatch.setattr(rag, "respond", boom)
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def conv(db, mode="bot", updated=None, texts=("hello",), start=None):
+    start = start or now() - timedelta(days=1)
+    cid = db.execute(
+        "INSERT INTO conversations (started_at, mode, mode_updated_at) VALUES (%s, %s, %s) "
+        "RETURNING id", (start, mode, updated)).fetchone()[0]
+    for i, t in enumerate(texts):
+        db.execute("INSERT INTO messages (conversation_id, role, content, created_at) "
+                   "VALUES (%s, 'user', %s, %s)", (cid, t, start + i * EPS))
+    return cid
+
+
+def stored(db, cid):
+    return db.execute("SELECT mode, mode_updated_at FROM conversations WHERE id = %s",
+                      (cid,)).fetchone()
+
+
+# ---------------------------------------------------------------- POST messages
+
+def test_admin_message_is_stored_as_admin_and_sets_human(memory_db):
+    cid = conv(memory_db, "waiting_human", now() - EPS)
+    before = now()
+
+    r = client.post(f"/admin/conversations/{cid}/messages", json={"text": "  On it.  "})
+
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["mode"] == "human" and body["previous_mode"] == "waiting_human"
+    assert body["message"]["text"] == "On it."
+    assert body["message"]["role"] == "assistant"
+    assert body["message"]["reply_kind"] == "normal" and body["message"]["by_admin"] is True
+    row = memory_db.execute(
+        "SELECT role, content, reply_kind, by_admin FROM messages WHERE id = %s",
+        (body["message"]["id"],)).fetchone()
+    assert row == ("assistant", "On it.", "normal", True)
+    mode, at = stored(memory_db, cid)
+    assert mode == "human"
+    assert at >= before
+
+
+def test_admin_message_is_visible_to_the_customer_with_by_admin(memory_db):
+    vid = memory_db.execute("INSERT INTO visitors DEFAULT VALUES RETURNING id").fetchone()[0]
+    cid, session = memory_db.execute(
+        "INSERT INTO conversations (visitor_id) VALUES (%s) RETURNING id, session_id",
+        (vid,)).fetchone()
+    client.post(f"/admin/conversations/{cid}/messages", json={"text": "Hi from the team"})
+
+    r = client.get(f"/chat/{session}/messages", params={"visitor_id": str(vid)})
+
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["mode"] == "human"
+    last = body["messages"][-1]
+    assert last["text"] == "Hi from the team"
+    assert last["by_admin"] is True and last["role"] == "assistant"
+
+
+def test_previous_mode_is_the_effective_mode(memory_db):
+    expired = conv(memory_db, "human", now() - HUMAN_SILENCE_RESUME - EPS)
+    live = conv(memory_db, "human", now() - EPS)
+    plain = conv(memory_db)
+
+    prev = [client.post(f"/admin/conversations/{c}/messages", json={"text": "x"}).json()
+            ["previous_mode"] for c in (expired, live, plain)]
+
+    assert prev == ["bot", "human", "bot"]
+
+
+@pytest.mark.parametrize("text", ["", "   \n ", "x" * 2001, " " + "x" * 2001])
+def test_admin_message_refusals_400(memory_db, text):
+    cid = conv(memory_db)
+    r = client.post(f"/admin/conversations/{cid}/messages", json={"text": text})
+    assert r.status_code == 400 and isinstance(r.json()["detail"], str)
+    assert stored(memory_db, cid)[0] == "bot"
+    assert memory_db.execute("SELECT count(*) FROM messages WHERE by_admin").fetchone()[0] == 0
+
+
+def test_admin_message_at_the_limit_is_accepted(memory_db):
+    cid = conv(memory_db)
+    assert client.post(f"/admin/conversations/{cid}/messages",
+                       json={"text": " " + "x" * 2000 + " "}).status_code == 200
+
+
+@pytest.mark.parametrize("raw", ["999", "abc", "1.5", "-1", "0", "99999999999999999999"])
+def test_admin_routes_unknown_or_malformed_id_404(memory_db, raw):
+    for path, body in (("messages", {"text": "hi"}), ("return-to-bot", None)):
+        r = client.post(f"/admin/conversations/{raw}/{path}", json=body)
+        assert r.status_code == 404, (path, r.text)
+        assert r.json() == client.get(f"/admin/conversations/{raw}").json()
+
+
+# ---------------------------------------------------------------- return-to-bot
+
+@pytest.mark.parametrize("mode,age,previous,changed", [
+    ("waiting_human", EPS, "waiting_human", True),
+    ("human", EPS, "human", True),
+    ("human", HUMAN_SILENCE_RESUME + EPS, "bot", False),
+    ("waiting_human", WAITING_HUMAN_RESUME + EPS, "bot", False),
+    ("bot", None, "bot", False),
+])
+def test_return_to_bot(memory_db, mode, age, previous, changed):
+    updated = now() - age if age else None
+    cid = conv(memory_db, mode, updated)
+    old = stored(memory_db, cid)[1]
+
+    r = client.post(f"/admin/conversations/{cid}/return-to-bot")
+
+    assert r.status_code == 200, r.text
+    assert r.json() == {"conversation_id": cid, "previous_mode": previous, "mode": "bot",
+                        "changed": changed}
+    assert stored(memory_db, cid) == ("bot", old)
+
+
+def test_return_to_bot_twice_reports_unchanged(memory_db):
+    cid = conv(memory_db, "human", now())
+    assert client.post(f"/admin/conversations/{cid}/return-to-bot").json()["changed"] is True
+    assert client.post(f"/admin/conversations/{cid}/return-to-bot").json()["changed"] is False
+
+
+# ---------------------------------------------------------------- list
+
+@pytest.fixture
+def mixed(memory_db):
+    db, t = memory_db, now()
+    ids = {
+        "wait": conv(db, "waiting_human", t - EPS, ["wait q"], start=t - timedelta(hours=3)),
+        "wait_dead": conv(db, "waiting_human", t - WAITING_HUMAN_RESUME - EPS, ["dead"],
+                          start=t - timedelta(hours=5)),
+        "wait_null": conv(db, "waiting_human", None, ["nullwait"], start=t - timedelta(hours=6)),
+        "human": conv(db, "human", t - EPS, ["human q", "two"], start=t - timedelta(hours=1)),
+        "human_dead": conv(db, "human", t - HUMAN_SILENCE_RESUME - EPS, ["hd"],
+                           start=t - timedelta(hours=4)),
+        "bot": conv(db, "bot", None, ["bot q"], start=t - timedelta(hours=2)),
+    }
+    return ids
+
+
+def test_list_all_newest_activity_first_with_effective_modes(mixed):
+    r = client.get("/admin/conversations")
+
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [c["id"] for c in body["conversations"]] == [
+        mixed[k] for k in ("human", "bot", "wait", "human_dead", "wait_dead", "wait_null")]
+    modes = {c["id"]: c["mode"] for c in body["conversations"]}
+    assert modes[mixed["wait"]] == "waiting_human" and modes[mixed["human"]] == "human"
+    for k in ("wait_dead", "wait_null", "human_dead", "bot"):
+        assert modes[mixed[k]] == "bot"
+    assert body["total"] == 6 and body["waiting_human"] == 1
+    first = body["conversations"][0]
+    assert set(first) == {"id", "visitor_id", "mode", "mode_updated_at", "messages",
+                          "last_message_at", "preview"}
+    assert first["messages"] == 2 and first["preview"] == "human q"
+    assert first["visitor_id"] is None and first["mode_updated_at"] is not None
+
+
+def test_list_entry_keeps_the_stored_mode_updated_at_when_expired(mixed, memory_db):
+    body = client.get("/admin/conversations?mode=bot").json()
+    entry = next(c for c in body["conversations"] if c["id"] == mixed["wait_dead"])
+    assert entry["mode"] == "bot" and entry["mode_updated_at"] is not None
+
+
+@pytest.mark.parametrize("mode,keys,total", [
+    ("waiting_human", ["wait"], 1),
+    ("human", ["human"], 1),
+    ("bot", ["bot", "human_dead", "wait_dead", "wait_null"], 4),
+])
+def test_list_filter_uses_the_effective_mode(mixed, mode, keys, total):
+    body = client.get(f"/admin/conversations?mode={mode}").json()
+    assert [c["id"] for c in body["conversations"]] == [mixed[k] for k in keys]
+    assert body["total"] == total
+    assert body["waiting_human"] == 1  # independent of the filter
+
+
+def test_list_paging_and_validation(mixed):
+    page = client.get("/admin/conversations?limit=2&offset=1").json()
+    assert len(page["conversations"]) == 2 and page["total"] == 6
+    for q in ("mode=nope", "limit=0", "limit=101", "offset=-1"):
+        r = client.get(f"/admin/conversations?{q}")
+        assert r.status_code == 422 and isinstance(r.json()["detail"], str), q
+
+
+def test_mode_in_visitor_conversations_and_detail(memory_db):
+    vid = memory_db.execute("INSERT INTO visitors DEFAULT VALUES RETURNING id").fetchone()[0]
+    t = now()
+    live = conv(memory_db, "human", t - EPS)
+    dead = conv(memory_db, "waiting_human", t - WAITING_HUMAN_RESUME - EPS)
+    memory_db.execute("UPDATE conversations SET visitor_id = %s WHERE id IN (%s, %s)",
+                      (vid, live, dead))
+
+    got = client.get(f"/admin/visitors/{vid}/conversations").json()["conversations"]
+
+    assert {c["id"]: c["mode"] for c in got} == {live: "human", dead: "bot"}
+    assert client.get(f"/admin/conversations/{live}").json()["mode"] == "human"
+    assert client.get(f"/admin/conversations/{dead}").json()["mode"] == "bot"

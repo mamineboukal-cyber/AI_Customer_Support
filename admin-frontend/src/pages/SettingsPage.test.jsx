@@ -6,14 +6,14 @@ import { json, renderRoute, server } from "../test-utils";
 const AT = "2026-12-01T09:00:00+00:00";
 // The shape of GET /admin/settings, in the order of app/settings.py.
 const SETTINGS = [
-  { key: "bot_name", value: "Zelli", kind: "ui", updated_at: AT },
-  { key: "welcome_message", value: "Hi! I'm Zelli, how can I help you today?", kind: "ui", updated_at: AT },
-  { key: "handoff_notice", value: "Sorry, I could not answer that.", kind: "ui", updated_at: AT },
-  { key: "error_message", value: "Sorry, something went wrong.", kind: "ui", updated_at: AT },
-  { key: "store_name", value: "MoroccoTech", kind: "store", updated_at: AT },
-  { key: "store_about", value: "An online electronics store.", kind: "store", updated_at: AT },
-  { key: "support_hours", value: "Monday to Friday, 09:00-18:00", kind: "store", updated_at: AT },
-  { key: "support_email", value: "support@moroccotech.example", kind: "store", updated_at: AT },
+  { key: "bot_name", value: "Zelli", kind: "ui", max_length: 40, rule: "single_line", updated_at: AT },
+  { key: "welcome_message", value: "Hi! I'm Zelli, how can I help you today?", kind: "ui", max_length: 300, rule: null, updated_at: AT },
+  { key: "handoff_notice", value: "Sorry, I could not answer that.", kind: "ui", max_length: 300, rule: null, updated_at: AT },
+  { key: "error_message", value: "Sorry, something went wrong.", kind: "ui", max_length: 300, rule: null, updated_at: AT },
+  { key: "store_name", value: "MoroccoTech", kind: "store", max_length: 60, rule: "single_line", updated_at: AT },
+  { key: "store_about", value: "An online electronics store.", kind: "store", max_length: 600, rule: "single_line", updated_at: AT },
+  { key: "support_hours", value: "Monday to Friday, 09:00-18:00", kind: "store", max_length: 120, rule: "single_line", updated_at: AT },
+  { key: "support_email", value: "support@moroccotech.example", kind: "store", max_length: 120, rule: "email", updated_at: AT },
 ];
 
 const GET = "GET /admin/settings";
@@ -47,9 +47,22 @@ describe("settings", () => {
       "setting-error_message",
     ]);
     expect(within(store).getByLabelText("Support email")).toHaveValue("support@moroccotech.example");
-    expect(within(store).getByText(/Must be an email address such as support@example.com/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Bot name")).toHaveAccessibleDescription("Chat page: the name in the header.");
-    expect(screen.getByLabelText("Store name")).toHaveAccessibleDescription("Bot instructions: the store's name.");
+    expect(within(store).getByText(/An email address\./)).toBeInTheDocument();
+    expect(screen.getByLabelText("Bot name")).toHaveAccessibleDescription("Chat page: the name in the header. One line only.");
+    expect(screen.getByLabelText("Welcome message")).toHaveAccessibleDescription("Chat page: the first message a customer sees.");
+  });
+
+  it("takes limits from the API, also for a key the page does not know, and none from an older server", async () => {
+    const settings = [
+      { key: "bot_name", value: "Zelli", kind: "ui", max_length: 12, rule: null, updated_at: AT },
+      { key: "new_thing", value: "abc", kind: "ui", max_length: 7, rule: null, updated_at: AT },
+      { key: "store_name", value: "Shop", kind: "store", updated_at: AT }, // no max_length
+    ];
+    server({ [GET]: [json(200, { settings })] });
+    await openSettings();
+    expect(counterOf("Bot name")).toHaveTextContent("5 / 12");
+    expect(counterOf("new_thing")).toHaveTextContent("3 / 7");
+    expect(screen.getByLabelText("Store name").closest(".field").querySelector(".counter")).toBeNull();
   });
 
   it("shows only the keys the API returns", async () => {
@@ -230,6 +243,35 @@ describe("settings", () => {
     );
     expect(email).toHaveValue("not-an-email");
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
+  });
+
+  it("shows each refused key's reason beside its field, and clears it on edit", async () => {
+    server({
+      [GET]: [json(200, { settings: SETTINGS })],
+      [PATCH]: [
+        json(422, {
+          detail: "support_email: invalid; bot_name: empty",
+          errors: [
+            { key: "support_email", reason: "invalid_email" },
+            { key: "bot_name", reason: "something_new" },
+          ],
+        }),
+      ],
+    });
+    await openSettings();
+    await userEvent.type(screen.getByLabelText("Bot name"), "!");
+    await userEvent.type(screen.getByLabelText("Support email"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("support_email: invalid; bot_name: empty");
+    const email = screen.getByLabelText("Support email");
+    expect(email.closest(".field")).toHaveTextContent("This is not a valid email address");
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Bot name").closest(".field")).toHaveTextContent("This value was refused.");
+    expect(screen.getByLabelText("Store name").closest(".field")).not.toHaveTextContent("refused");
+
+    await userEvent.type(email, "y");
+    expect(email.closest(".field")).not.toHaveTextContent("This is not a valid email address");
+    expect(screen.getByLabelText("Bot name").closest(".field")).toHaveTextContent("This value was refused.");
   });
 
   it("shows the load error and retries", async () => {

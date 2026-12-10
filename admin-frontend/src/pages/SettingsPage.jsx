@@ -42,16 +42,24 @@ function useAutoGrow(ref, value) {
   }, [ref, value]);
 }
 
-function Field({ setting, value, onChange, disabled, changed }) {
+function reasonText(reason) {
+  return T.reasons[reason] ?? T.reasonUnknown;
+}
+
+function Field({ setting, value, onChange, disabled, changed, error }) {
   const { key } = setting;
   const field = SETTING_FIELDS[key];
   const id = `setting-${key}`;
   const helpId = `${id}-help`;
+  const errorId = `${id}-error`;
   const ref = useRef(null);
   useAutoGrow(ref, value);
   const count = serverLength(value);
-  const over = field && count > field.maxLength;
-  const near = field && !over && count >= Math.ceil(field.maxLength * NEAR);
+  // the limit is the API's; an older server that sends none gets no counter
+  const max = Number.isSafeInteger(setting.max_length) ? setting.max_length : null;
+  const over = max !== null && count > max;
+  const near = max !== null && !over && count >= Math.ceil(max * NEAR);
+  const rule = T.rules[setting.rule];
   const Input = field?.multiline ? "textarea" : "input";
   const counterClass = over ? "counter counter--over" : near ? "counter counter--near" : "counter";
   return (
@@ -75,7 +83,7 @@ function Field({ setting, value, onChange, disabled, changed }) {
         </div>
         <p className="field__help" id={helpId}>
           {T.help[key]}
-          {key === "support_email" && <> {T.emailRule}</>}
+          {rule && <> {rule}.</>}
         </p>
       </div>
       <div className="field__control">
@@ -87,12 +95,18 @@ function Field({ setting, value, onChange, disabled, changed }) {
           value={value}
           onChange={(e) => onChange(key, e.target.value)}
           disabled={disabled}
-          aria-describedby={helpId}
+          aria-describedby={error ? `${helpId} ${errorId}` : helpId}
+          aria-invalid={error ? true : undefined}
         />
-        {field && (
+        {error && (
+          <p className="field__error" id={errorId}>
+            {reasonText(error)}
+          </p>
+        )}
+        {max !== null && (
           <div className="field__foot">
             <span className={counterClass} aria-live="polite">
-              {T.counter(count, field.maxLength)}
+              {T.counter(count, max)}
               {over && <> ({T.overLimit})</>}
               {near && <> ({T.nearLimit})</>}
             </span>
@@ -109,6 +123,7 @@ export default function SettingsPage() {
   const [values, setValues] = useState({}); // what is in the form
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({}); // key -> reason code of the last refused save
   const busy = useRef(false);
 
   // A fresh read (first load or Retry) replaces the form.
@@ -141,6 +156,7 @@ export default function SettingsPage() {
 
   function onChange(key, value) {
     setValues((v) => ({ ...v, [key]: value }));
+    setFieldErrors(({ [key]: _gone, ...rest }) => rest); // edited: its refusal no longer applies
     setNotice(null);
   }
 
@@ -148,6 +164,7 @@ export default function SettingsPage() {
   function discard() {
     if (busy.current || !settings) return;
     setValues(asValues(settings));
+    setFieldErrors({});
     setNotice(null);
   }
 
@@ -157,6 +174,7 @@ export default function SettingsPage() {
     busy.current = true;
     setSaving(true);
     setNotice(null);
+    setFieldErrors({});
     const keys = changed;
     try {
       // only the changed keys: the API takes {key: new value, ...}
@@ -165,6 +183,10 @@ export default function SettingsPage() {
       setValues(asValues(saved)); // the server's trimmed values
       setNotice({ kind: "success", text: T.saved(keys.map(label)) });
     } catch (e) {
+      // the first reason per key; the general notice below keeps the server's whole text
+      const byKey = {};
+      for (const { key, reason } of e.errors ?? []) byKey[key] ??= reason;
+      setFieldErrors(byKey);
       setNotice({ kind: "error", text: e.status === null ? T.saveNetwork(e.message) : T.refused(e.message) });
     } finally {
       busy.current = false;
@@ -203,7 +225,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="settings-card__fields">
                       {g.items.map((s) => (
-                        <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} changed={changed.includes(s.key)} />
+                        <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} changed={changed.includes(s.key)} error={fieldErrors[s.key]} />
                       ))}
                     </div>
                   </section>

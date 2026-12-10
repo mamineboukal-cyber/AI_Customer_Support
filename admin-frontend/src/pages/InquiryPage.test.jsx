@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { json, renderRoute, server } from "../test-utils";
-import { QUESTION, UNDELIVERED_INQUIRY, WAITING_INQUIRY } from "./inquiryFixtures";
+import { LINKED_QUESTION, QUESTION, UNDELIVERED_INQUIRY, WAITING_INQUIRY } from "./inquiryFixtures";
 
 const DETAIL = "GET /admin/inquiries/7";
 
@@ -115,6 +115,22 @@ describe("inquiry detail", () => {
     expect(items.map((li) => li.querySelector("strong").textContent)).toEqual(["Customer", "Bot", "Customer", "Bot"]);
     expect(within(items[2]).getByText("Probably raised this question (matched by time)")).toBeInTheDocument();
     expect(within(items[1]).queryByText(/matched by time/)).not.toBeInTheDocument();
+  });
+
+  it("with trigger_method link marks the exact message, labels admin and non-normal reply kinds", async () => {
+    server({ [DETAIL]: [json(200, LINKED_QUESTION)] });
+    renderRoute("/inquiries/7");
+    const article = await screen.findByRole("article", { name: "Inquiry 13" });
+    const items = within(article).getAllByRole("listitem");
+    expect(within(items[2]).getByText("Raised this question")).toBeInTheDocument();
+    expect(within(article).queryByText(/matched by time/)).not.toBeInTheDocument();
+    expect(within(article).getByRole("button", { name: "How the marked message is known" })).toBeInTheDocument();
+    expect(within(items[1]).queryByText("Answer")).not.toBeInTheDocument();
+    expect(within(items[3]).getByText("Handoff")).toBeInTheDocument();
+    expect(items[4].querySelector("strong")).toHaveTextContent("Admin");
+    expect(within(items[4]).queryByText("Answer")).not.toBeInTheDocument();
+    expect(within(items[5]).getByText("Error")).toBeInTheDocument();
+    expect(within(article).queryByText(/stored as a bot message/)).not.toBeInTheDocument();
   });
 
   it("shows the server's 404 text and retries", async () => {

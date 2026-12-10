@@ -17,7 +17,10 @@ from app.main import app
 from app.settings import SETTINGS, STORE_KEYS, UI_KEYS
 
 client = TestClient(app)
-MIGRATION = Path(__file__).parents[1] / "migrations" / "versions" / "0008_settings.py"
+VERSIONS = Path(__file__).parents[1] / "migrations" / "versions"
+MIGRATION = VERSIONS / "0008_settings.py"
+# later revisions that add a settings row (each with its own DEFAULTS list)
+LATER_MIGRATIONS = [VERSIONS / "0013_conversation_mode.py"]
 NEW_HOURS = "Every day from 07:15 to 23:45, Sunday included"
 
 
@@ -53,19 +56,26 @@ def test_0008_seeds_the_defaults_and_goes_down_and_up(db, migrate):
     migrate(command.upgrade, "0008_settings")
     seeded = {k: (kind, v) for k, v, kind, _ in
               db.execute("SELECT key, value, kind, updated_at FROM settings").fetchall()}
-    assert seeded == {k: (s.kind, s.default) for k, s in SETTINGS.items()}
+    assert seeded == {k: (kind, v) for k, kind, v in _defaults(MIGRATION)}
+
+
+def _defaults(path):
+    spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.DEFAULTS
 
 
 def test_migration_defaults_are_the_code_defaults():
-    spec = importlib.util.spec_from_file_location("m0008", MIGRATION)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert {k: (kind, v) for k, kind, v in module.DEFAULTS} == {
+    seeded = [row for path in [MIGRATION, *LATER_MIGRATIONS] for row in _defaults(path)]
+    assert len({k for k, _, _ in seeded}) == len(seeded)  # no key seeded twice
+    assert {k: (kind, v) for k, kind, v in seeded} == {
         k: (s.kind, s.default) for k, s in SETTINGS.items()}
 
 
 def test_the_key_set_and_the_kinds():
-    assert UI_KEYS == ("bot_name", "welcome_message", "handoff_notice", "error_message")
+    assert UI_KEYS == ("bot_name", "welcome_message", "handoff_notice", "error_message",
+                       "waiting_human_notice")
     assert STORE_KEYS == ("store_name", "store_about", "support_hours", "support_email")
 
 
@@ -307,3 +317,57 @@ def test_without_a_readable_settings_table_the_bot_uses_the_defaults(capture, mo
 
     assert reply == "Hello, how can I help?"
     assert SETTINGS["support_hours"].default in capture[0].system_instruction
+
+
+# ------------------------------------------------------ metadata and per-key errors
+
+def test_admin_settings_carry_max_length_and_rule_from_settings(sdb):
+    got = {s["key"]: s for s in client.get("/admin/settings").json()["settings"]}
+
+    for key, setting in SETTINGS.items():
+        assert got[key]["max_length"] == setting.max_length
+        assert got[key]["rule"] == setting.rule
+    assert got["support_email"]["rule"] == "email"
+    assert got["store_name"]["rule"] == "single_line"
+    assert got["bot_name"]["rule"] is None
+
+
+def test_public_settings_do_not_gain_metadata(sdb):
+    assert set(client.get("/settings").json()) == set(UI_KEYS)
+
+
+def test_a_refused_patch_lists_one_error_per_failing_key(sdb):
+    body = {
+        "nope": "x", "bot_name": "", "store_name": "y" * 61, "welcome_message": "hi\x00",
+        "support_hours": "a\nb", "support_email": "not an email", "error_message": 5,
+        "handoff_notice": "fine",
+    }
+    response = client.patch("/admin/settings", json=body)
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [
+        {"key": "nope", "reason": "unknown_key"},
+        {"key": "bot_name", "reason": "empty"},
+        {"key": "store_name", "reason": "too_long"},
+        {"key": "welcome_message", "reason": "control_characters"},
+        {"key": "support_hours", "reason": "single_line"},
+        {"key": "support_email", "reason": "invalid_email"},
+        {"key": "error_message", "reason": "wrong_type"},
+    ]
+    assert "nope: unknown setting" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("body", [{}, ["x"], "bot_name"])
+def test_a_body_that_is_not_an_object_has_no_per_key_errors(sdb, body):
+    response = client.patch("/admin/settings", json=body)
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == []
+    assert "send a JSON object" in response.json()["detail"]
+
+
+def test_store_key_is_single_line_even_without_a_rule(monkeypatch):
+    key = STORE_KEYS[0]
+    monkeypatch.setitem(SETTINGS, key, settings.Setting(kind="store", max_length=100, default="x", rule=None))
+    found = settings._check(key, "line one\nline two")
+    assert found is not None and found[0] == "single_line"

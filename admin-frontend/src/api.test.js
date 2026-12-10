@@ -175,7 +175,12 @@ describe("settings", () => {
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ bot_name: "Zelli" });
 
     mockFetch(422, { detail: "bot_name: must not be empty" });
-    await expect(updateSettings({ bot_name: "" })).rejects.toMatchObject({ message: "bot_name: must not be empty", status: 422 });
+    await expect(updateSettings({ bot_name: "" })).rejects.toMatchObject({ message: "bot_name: must not be empty", status: 422, errors: [] });
+  });
+
+  it("keeps the per-key errors of a 422, dropping malformed entries", async () => {
+    mockFetch(422, { detail: "x", errors: [{ key: "bot_name", reason: "empty" }, { key: 1 }, "no"] });
+    await expect(updateSettings({ bot_name: "" })).rejects.toMatchObject({ errors: [{ key: "bot_name", reason: "empty" }] });
   });
 });
 

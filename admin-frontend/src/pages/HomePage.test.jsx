@@ -53,8 +53,22 @@ describe("home", () => {
       ["Follow-up promises today", "2"],
       ["Waiting inquiries", "3"],
       ["Documents", "12"],
+      ["Messages today", "40"],
+      ["Errors today", "0"],
+      ["New waiting today", "2"],
     ]);
     expect(screen.getByText(/"Today" is the calendar day in Casablanca \(Africa\/Casablanca\)/)).toBeInTheDocument();
+  });
+
+  it("hides the cards whose field an older server leaves out", async () => {
+    const { messages_today, errors_today, new_waiting_today, ...old } = STATS;
+    allOk({ [STATS_URL]: [json(200, { ...old, errors_today: 0 })] });
+    renderRoute("/");
+    await screen.findByText(/Today is/);
+    const labels = cards().map(([l]) => l);
+    expect(labels).toContain("Errors today");
+    expect(labels).not.toContain("Messages today");
+    expect(labels).not.toContain("New waiting today");
   });
 
   it("has only links as quick actions, and no button that changes data", async () => {
@@ -82,7 +96,7 @@ describe("home", () => {
     expect(await card("Latest report").findByText("Game consoles")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText(/Today is Wednesday/)).toBeInTheDocument();
-    expect(cards()).toHaveLength(5);
+    expect(cards()).toHaveLength(8);
   });
 
   it("needs attention: the waiting questions in the API's order, linked, top 5", async () => {
@@ -136,7 +150,7 @@ describe("home", () => {
     );
     expect(await latest.findByRole("alert")).toHaveTextContent("Could not load the latest report: report 4 not found");
     expect(await screen.findByText(/Today is Wednesday/)).toBeInTheDocument();
-    expect(cards()).toHaveLength(5);
+    expect(cards()).toHaveLength(8);
 
     await userEvent.click(attention.getByRole("button", { name: "Retry" }));
     expect(await attention.findByRole("link", { name: "do you sell ps5" })).toBeInTheDocument();

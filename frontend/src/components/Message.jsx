@@ -14,7 +14,7 @@ const timeFormat = new Intl.DateTimeFormat(STRINGS.locale, {
 // The first bubble (greeting) shows the welcome setting.
 export default function Message({ message, botName = STRINGS.botName, welcome = STRINGS.greeting }) {
   const fromUser = message.role === "user";
-  const sender = fromUser ? STRINGS.you : botName;
+  const sender = fromUser ? STRINGS.you : message.byAdmin ? STRINGS.supportTeam : botName;
   const kind = !fromUser && (message.kind === "handoff" || message.kind === "error") ? message.kind : null;
 
   return (

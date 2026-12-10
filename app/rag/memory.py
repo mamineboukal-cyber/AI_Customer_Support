@@ -3,6 +3,8 @@ import os
 import psycopg
 from dotenv import load_dotenv
 
+from app.rag.handoff import effective_mode
+
 load_dotenv()
 
 HISTORY_LIMIT = 6
@@ -71,11 +73,17 @@ def save_message(conversation_id, role, content, reply_kind=None):
     """Store one message; returns its id. reply_kind is required for assistant
     messages and must be None for the others (enforced by the database)."""
     with _connect() as conn:
-        return conn.execute(
-            "INSERT INTO messages (conversation_id, role, content, reply_kind) "
-            "VALUES (%s, %s, %s, %s) RETURNING id",
-            (conversation_id, role, content, reply_kind),
-        ).fetchone()[0]
+        return insert_message(conn, conversation_id, role, content, reply_kind)
+
+
+def insert_message(conn, conversation_id, role, content, reply_kind=None, created_at=None):
+    """save_message() in the caller's transaction. created_at=None means the database's
+    now() (the column default)."""
+    return conn.execute(
+        "INSERT INTO messages (conversation_id, role, content, reply_kind, created_at) "
+        "VALUES (%s, %s, %s, %s, COALESCE(%s::timestamptz, now())) RETURNING id",
+        (conversation_id, role, content, reply_kind, created_at),
+    ).fetchone()[0]
 
 
 def get_history(conversation_id, limit=HISTORY_LIMIT):
@@ -100,20 +108,31 @@ def messages_after(session_id, visitor_id, after=0, limit=100):
     (a conversation without a visitor is never shown). Messages with id > after,
     oldest first, user and assistant only, at most `limit`. Read-only: the connection
     is read-only, so this can never create a visitor or a conversation."""
+    found = messages_and_mode(session_id, visitor_id, after, limit)
+    return found and found[:2]
+
+
+def messages_and_mode(session_id, visitor_id, after=0, limit=100, now=None):
+    """messages_after() plus the conversation's mode: (messages, has_more, mode), or
+    None. The mode is the one the customer's next message would meet (app/rag/handoff.py):
+    a waiting_human or human mode that has run out by `now` (None: the database's now())
+    is reported as 'bot', although it is only stored as 'bot' at that next message."""
     after = min(after, MESSAGE_ID_MAX)
     with _connect() as conn:
         conn.read_only = True
         owned = conn.execute(
-            "SELECT id FROM conversations WHERE session_id = %s AND visitor_id = %s",
-            (session_id, visitor_id),
+            "SELECT id, mode, mode_updated_at, COALESCE(%s::timestamptz, now()) "
+            "FROM conversations WHERE session_id = %s AND visitor_id = %s",
+            (now, session_id, visitor_id),
         ).fetchone()
         if owned is None:
             return None
         rows = conn.execute(
-            "SELECT id, role, content, created_at, reply_kind FROM messages "
+            "SELECT id, role, content, created_at, reply_kind, by_admin FROM messages "
             "WHERE conversation_id = %s AND id > %s AND role IN ('user', 'assistant') "
             "ORDER BY id LIMIT %s",
             (owned[0], after, limit + 1),
         ).fetchall()
-    keys = ("id", "role", "text", "created_at", "reply_kind")
-    return [dict(zip(keys, row)) for row in rows[:limit]], len(rows) > limit
+    keys = ("id", "role", "text", "created_at", "reply_kind", "by_admin")
+    mode = effective_mode(*owned[1:])
+    return [dict(zip(keys, row)) for row in rows[:limit]], len(rows) > limit, mode

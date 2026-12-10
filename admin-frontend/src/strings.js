@@ -124,6 +124,7 @@ const STRINGS = {
   messages: {
     roles: { user: "Customer", assistant: "Bot", system: "System" },
     replyKinds: { normal: "Answer", inquiry: "Promised follow-up", handoff: "Handoff", error: "Error" },
+    adminLabel: "Admin",
     adminNote:
       "An answer sent by an admin is stored as a bot message, so it is shown as Bot here.",
     empty: "No messages.",
@@ -183,6 +184,10 @@ const STRINGS = {
     aroundInfo: "How the marked message is found",
     aroundNote:
       "The server finds the message by time: the first customer message saved at or after the inquiry. The marked message is probably the one that raised this question, with up to 3 messages before and after it.",
+    aroundInfoLinked: "How the marked message is known",
+    aroundNoteLinked:
+      "The server saved which customer message raised this question when it was asked, so the marked message is exactly that one, with up to 3 messages before and after it.",
+    triggeredLinked: "Raised this question",
     triggered: "Probably raised this question (matched by time)",
 
     answerTitle: "Answer the waiting customers",
@@ -250,7 +255,16 @@ const STRINGS = {
   },
 
   conversations: {
-    intro: "Every conversation with the bot, grouped by visitor (one browser). Read only.",
+    intro: "Every conversation with the bot, grouped by visitor (one browser).",
+    filterLabel: "Show",
+    filterAll: "All visitors",
+    modes: { waiting_human: "Waiting for a human", human: "A team member is replying", bot: "Bot" },
+    modeBadges: { waiting_human: "Waiting for a human", human: "Team member replying", bot: "Bot" },
+    modeLoading: "Loading the conversations…",
+    modeError: (reason) => `Could not load the conversations: ${reason}`,
+    noModeConversations: "No conversation in this mode.",
+    colLastMessageAt: "Last message",
+    waitingBadge: (n) => `${n} waiting for a human`,
     visitorsLabel: "Visitors",
     colVisitor: "Visitor",
     colConversations: "Conversations",
@@ -300,6 +314,26 @@ const STRINGS = {
     messagesTitle: (n) => `Messages (${n})`,
     inquiriesTitle: "Inquiries raised in this conversation",
     noInquiries: "None.",
+
+    mode: "Mode",
+    replyTitle: "Reply to the customer",
+    replyLabel: "Your message",
+    replyHint: "The customer sees it as a message from the support team. The bot stays silent until you return the conversation to it, or after 30 minutes without a team message.",
+    replyCounter: (n, max) => `${n} / ${max}`,
+    replyOver: "over the limit",
+    send: "Send",
+    sending: "Sending…",
+    sendError: (reason) => reason,
+    sent: "Message sent. The customer now sees a team member replying.",
+    returnToBot: "Return to bot",
+    returnTitle: "Return this conversation to the bot?",
+    returnBody: "The bot will answer the customer's next message.",
+    returning: "Returning…",
+    returnDone: (changed, previous) =>
+      changed
+        ? `Returned to the bot (it was: ${STRINGS.conversations.modes[previous] ?? previous}). It will answer the customer's next message.`
+        : "Nothing changed: the conversation was already with the bot.",
+    returnError: (reason) => `Not returned: ${reason}`,
   },
 
   settings: {
@@ -317,6 +351,7 @@ const STRINGS = {
       welcome_message: "Welcome message",
       handoff_notice: "Handoff notice",
       error_message: "Error message",
+      waiting_human_notice: "Waiting notice",
       store_name: "Store name",
       store_about: "About the store",
       support_hours: "Support hours",
@@ -328,12 +363,27 @@ const STRINGS = {
       handoff_notice: "Chat page: the bot's reply when it cannot answer and hands the question over.",
       error_message:
         "Chat page: the bot's reply when something goes wrong on the server, also shown when the page cannot reach the server.",
+      waiting_human_notice: "Chat page: shown while a customer waits for the support team.",
       store_name: "Bot instructions: the store's name.",
       store_about: "Bot instructions: what the store is and what it sells.",
       support_hours: "Bot instructions: when the support team can be reached.",
       support_email: "Bot instructions: the address the bot gives to customers.",
     },
-    emailRule: "Must be an email address such as support@example.com.",
+    rules: {
+      single_line: "One line only",
+      email: "An email address",
+    },
+    // why the server refused one setting, by its reason code
+    reasons: {
+      unknown_key: "This setting does not exist.",
+      wrong_type: "This value must be text.",
+      empty: "This must not be empty.",
+      too_long: "This is longer than the limit.",
+      control_characters: "This contains characters that are not allowed.",
+      single_line: "This must be one line, without line breaks.",
+      invalid_email: "This is not a valid email address, for example support@example.com.",
+    },
+    reasonUnknown: "This value was refused.",
     counter: (n, max) => `${n} / ${max}`,
     overLimit: "over the limit",
     nearLimit: "near the limit",
@@ -428,7 +478,7 @@ const STRINGS = {
     openReport: "Open the report",
     exists: (reason) => `${reason}.`,
     replace: "Replace it",
-    replaceTitle: "Replace the saved report?",
+    replaceNamed: (range) => `Replace the report of ${range}?`,
     replaceText:
       "The report already saved for this week will be overwritten by a new one. This calls the AI model again and can take a while.",
     confirmReplace: "Replace",
@@ -453,6 +503,9 @@ const STRINGS = {
       inquiries_today: "Follow-up promises today",
       waiting_inquiries: "Waiting inquiries",
       documents: "Documents",
+      messages_today: "Messages today",
+      errors_today: "Errors today",
+      new_waiting_today: "New waiting today",
     },
     statHints: {
       conversations_today: "with at least one message today",
@@ -460,11 +513,17 @@ const STRINGS = {
       inquiries_today: "bot replies promising to come back",
       waiting_inquiries: "all days: one per customer and question",
       documents: "in the knowledge base",
+      messages_today: "from customers and the bot, and the team",
+      errors_today: "bot replies that failed",
+      new_waiting_today: "asked today, still waiting",
     },
     statsNote: (zone) =>
       `"Today" is the calendar day in Casablanca (${zone}), from midnight to midnight. Waiting inquiries and documents are totals, not only today's.`,
     statsLoading: "Loading today's numbers…",
     statsError: (reason) => `Could not load today's numbers: ${reason}`,
+
+    waitingTitle: "Waiting for a human",
+    waitingHint: "customers waiting for the team",
 
     quickTitle: "Quick actions",
     quickUpload: "Upload a document",

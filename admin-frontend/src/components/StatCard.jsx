@@ -1,11 +1,13 @@
+import { Link } from "react-router";
 import { formatNumber } from "../format";
 import Icon from "./Icon";
 
 // One number with its label: the dashboard's number cards. `icon` and `tone` (blue,
-// violet, amber, rose, teal) add a coloured icon; the number itself stays in text colour.
-export default function StatCard({ label, value, hint, icon, tone }) {
-  return (
-    <div className={`stat${tone ? ` stat--${tone}` : ""}`}>
+// violet, amber, rose, teal) add a coloured icon; `to` makes the whole card a link; the number itself stays in text colour.
+export default function StatCard({ label, value, hint, icon, tone, to }) {
+  const className = `stat${tone ? ` stat--${tone}` : ""}${to ? " stat--link" : ""}`;
+  const body = (
+    <>
       {icon && (
         <span className="stat__icon">
           <Icon name={icon} size={20} />
@@ -14,6 +16,7 @@ export default function StatCard({ label, value, hint, icon, tone }) {
       <span className="stat__value">{formatNumber(value)}</span>
       <span className="stat__label">{label}</span>
       {hint && <span className="stat__hint">{hint}</span>}
-    </div>
+    </>
   );
+  return to ? <Link className={className} to={to}>{body}</Link> : <div className={className}>{body}</div>;
 }

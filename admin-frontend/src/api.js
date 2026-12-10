@@ -12,10 +12,12 @@
 import STRINGS from "./strings";
 
 export class ApiError extends Error {
-  constructor(message, status = null) {
+  constructor(message, status = null, errors = [], weekStart = null) {
     super(message);
+    this.weekStart = weekStart; // a refused report: the week the server names (409), else null
     this.name = "ApiError";
     this.status = status; // the HTTP status when the server answered, else null
+    this.errors = errors; // a refused settings save: [{key, reason}], else empty
   }
 }
 
@@ -38,7 +40,15 @@ async function request(url, options) {
   }
   if (!response.ok) {
     const detail = typeof data?.detail === "string" && data.detail.trim() ? data.detail : null;
-    throw new ApiError(detail ?? STRINGS.errors.http(response.status), response.status);
+    const errors = Array.isArray(data?.errors)
+      ? data.errors.filter((e) => typeof e?.key === "string" && typeof e.reason === "string")
+      : [];
+    throw new ApiError(
+      detail ?? STRINGS.errors.http(response.status),
+      response.status,
+      errors,
+      typeof data?.week_start === "string" ? data.week_start : null,
+    );
   }
   if (text && data === null) throw new ApiError(STRINGS.errors.unexpected, response.status);
   return data;
@@ -202,6 +212,31 @@ export async function getVisitorConversations(visitorId) {
   return data;
 }
 
+// GET /admin/conversations?mode=bot|waiting_human|human&limit=&offset= -> {total,
+//   waiting_human (all of them, whatever the filter), conversations: [{id, visitor_id,
+//   mode (the effective one: an expired mode reads "bot"), mode_updated_at, messages,
+//   last_message_at, preview}]}. 422 for an unknown mode.
+export async function listConversations(mode, limit, offset) {
+  const query = new URLSearchParams({ mode, limit: String(limit), offset: String(offset) });
+  const data = await request(`/admin/conversations?${query}`);
+  if (!Array.isArray(data?.conversations) || !Number.isSafeInteger(data.total)) throw unexpected();
+  return data;
+}
+
+// The number of conversations waiting for a human (the sidebar badge and the Home
+// card). Returns null when the server has no such route (404, an older server).
+export async function getWaitingCount() {
+  let data;
+  try {
+    data = await request("/admin/conversations?mode=waiting_human&limit=1");
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+  if (!Number.isSafeInteger(data?.waiting_human)) throw unexpected();
+  return data.waiting_human;
+}
+
 // GET /admin/conversations/{id} -> {id, session_id, visitor_id, started_at,
 //   messages: [{id, role, text, created_at, reply_kind}],
 //   inquiries: [{inquiry_id, ledger_id, topic, status}]}
@@ -213,10 +248,27 @@ export async function getConversation(id) {
   return data;
 }
 
+// POST /admin/conversations/{id}/messages {text} -> {message, mode: "human", previous_mode}.
+//   400 {detail} for empty or over-long text, 404 for an unknown id.
+export async function sendAdminMessage(id, text) {
+  const data = await sendJson(`/admin/conversations/${encodeURIComponent(id)}/messages`, "POST", { text });
+  if (data?.mode !== "human") throw unexpected();
+  return data;
+}
+
+// POST /admin/conversations/{id}/return-to-bot -> {conversation_id, previous_mode, mode: "bot", changed}
+export async function returnToBot(id) {
+  const data = await sendJson(`/admin/conversations/${encodeURIComponent(id)}/return-to-bot`, "POST");
+  if (data?.mode !== "bot") throw unexpected();
+  return data;
+}
+
 // --- settings (app.settings) ---
-// GET /admin/settings -> {settings: [{key, value, kind: ui|store, updated_at}]}
+// GET /admin/settings -> {settings: [{key, value, kind: ui|store, max_length, rule, updated_at}]}
+//   rule is null, "single_line" or "email"
 // PATCH /admin/settings {key: value, ...} -> the same list after saving. All or nothing:
-//   one problem (422, every problem in one detail text) and nothing is saved.
+//   a problem gives 422 {detail: every problem in one text, errors: [{key, reason}]}
+//   and nothing is saved. The ApiError keeps the errors.
 
 function isSetting(s) {
   return typeof s?.key === "string" && typeof s.value === "string" && typeof s.kind === "string";
@@ -269,6 +321,21 @@ export async function getReport(id) {
   return data;
 }
 
+// GET /admin/reports/weeks?count=N -> {weeks: [{week_start, week_end, has_report, report_id}]},
+// newest first, starting at the last finished week. Returns null when the server has no
+// such route (404, an older server): the caller then works the weeks out itself.
+export async function listReportWeeks(count = 12) {
+  let data;
+  try {
+    data = await request(`/admin/reports/weeks?count=${encodeURIComponent(count)}`);
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+  if (!Array.isArray(data?.weeks)) throw unexpected();
+  return data.weeks.filter((w) => typeof w?.week_start === "string" && typeof w.week_end === "string");
+}
+
 // POST /admin/reports/weekly {week_start?: "YYYY-MM-DD" (a Monday of a finished week;
 // omitted: the last finished week), replace}. Calls the model once and saves the report.
 // 409: that week has a report and replace is false; 422: not a Monday or not over;
@@ -284,7 +351,8 @@ export async function generateReport({ weekStart = null, replace = false } = {})
 // --- dashboard numbers (app.admin_data.stats) ---
 // GET /admin/stats -> {day: "YYYY-MM-DD" (today in time_zone), time_zone,
 //   waiting_inquiries (all waiting, not only today's), conversations_today,
-//   handoffs_today, inquiries_today, documents (all)}
+//   handoffs_today, inquiries_today, documents (all); newer servers add messages_today,
+//   errors_today, new_waiting_today, which an older server leaves out}
 const STAT_KEYS = ["waiting_inquiries", "conversations_today", "handoffs_today", "inquiries_today", "documents"];
 
 export async function getStats() {
