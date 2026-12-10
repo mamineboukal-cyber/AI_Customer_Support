@@ -60,6 +60,14 @@ describe("generate a report", () => {
     expect(options[1]).toHaveValue("2026-11-23");
   });
 
+  it("falls back to the browser's weeks when the weeks route returns an empty list", async () => {
+    server({ [WEEKS]: [json(200, { weeks: [] })], [LIST]: [json(200, { reports: [LIST_ITEM] })] });
+    await openPage();
+    const options = within(screen.getByLabelText("Week")).getAllByRole("option");
+    expect(options).toHaveLength(12);
+    expect(options[0].textContent).toMatch(/^Last finished week \(Nov 30\s–\sDec 6, 2026\)/);
+  });
+
   it("names the week of a 409 from the response in the replace confirmation", async () => {
     server({
       [WEEKS]: [json(200, weeksFixture())],

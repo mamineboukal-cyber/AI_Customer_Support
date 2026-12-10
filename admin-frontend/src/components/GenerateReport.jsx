@@ -37,7 +37,7 @@ export default function GenerateReport({ existing, onDone }) {
       })),
     [existing],
   );
-  const weeks = weeksRequest.data ?? fallback;
+  const weeks = weeksRequest.data?.length ? weeksRequest.data : fallback;
   const [week, setWeek] = useState(""); // "": the API picks the last finished week
   const [confirm, setConfirm] = useState(null); // null | "generate" | "replace"
   const [running, setRunning] = useState(false);
