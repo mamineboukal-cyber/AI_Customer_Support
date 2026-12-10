@@ -294,6 +294,8 @@ const STRINGS = {
     none: "The server returned no settings.",
     save: "Save changes",
     saving: "Saving…",
+    discard: "Discard changes",
+    changedMark: "Changed",
     unchanged: "No changes to save.",
     changedCount: (n) => (n === 1 ? "1 setting changed, not saved yet." : `${n} settings changed, not saved yet.`),
     saved: (labels) => `Saved: ${labels.join(", ")}.`,

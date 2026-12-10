@@ -42,7 +42,7 @@ function useAutoGrow(ref, value) {
   }, [ref, value]);
 }
 
-function Field({ setting, value, onChange, disabled }) {
+function Field({ setting, value, onChange, disabled, changed }) {
   const { key } = setting;
   const field = SETTING_FIELDS[key];
   const id = `setting-${key}`;
@@ -55,16 +55,24 @@ function Field({ setting, value, onChange, disabled }) {
   const Input = field?.multiline ? "textarea" : "input";
   const counterClass = over ? "counter counter--over" : near ? "counter counter--near" : "counter";
   return (
-    <div className="field field--row">
+    <div className={changed ? "field field--row field--changed" : "field field--row"}>
       {/* left: what it is and where it is used; right: the input and its counter */}
       <div className="field__meta">
-        <label
-          htmlFor={id}
-          className="field__label"
-          title={setting.updated_at ? T.lastChanged(formatDate(setting.updated_at)) : undefined}
-        >
-          {label(key)}
-        </label>
+        <div className="field__label-row">
+          <label
+            htmlFor={id}
+            className="field__label"
+            title={setting.updated_at ? T.lastChanged(formatDate(setting.updated_at)) : undefined}
+          >
+            {label(key)}
+          </label>
+          {changed && (
+            <span className="field__changed">
+              <span className="dot dot--accent" aria-hidden="true" />
+              {T.changedMark}
+            </span>
+          )}
+        </div>
         <p className="field__help" id={helpId}>
           {T.help[key]}
           {key === "support_email" && <> {T.emailRule}</>}
@@ -136,6 +144,13 @@ export default function SettingsPage() {
     setNotice(null);
   }
 
+  // Back to the values as last read or saved; nothing is sent.
+  function discard() {
+    if (busy.current || !settings) return;
+    setValues(asValues(settings));
+    setNotice(null);
+  }
+
   async function save(event) {
     event.preventDefault();
     if (busy.current || !dirty) return;
@@ -188,7 +203,7 @@ export default function SettingsPage() {
                     </div>
                     <div className="settings-card__fields">
                       {g.items.map((s) => (
-                        <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} />
+                        <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} changed={changed.includes(s.key)} />
                       ))}
                     </div>
                   </section>
@@ -199,13 +214,24 @@ export default function SettingsPage() {
             })}
           </div>
 
-          <div className="save-bar">
-            <button type="submit" className="btn btn--primary" disabled={!dirty || saving}>
-              {saving ? T.saving : T.save}
-            </button>
-            <span className="muted" role="status">{dirty ? T.changedCount(changed.length) : T.unchanged}</span>
+          {/* stays at the bottom of the window while the form scrolls; the result of a save shows above the bar */}
+          <div className="save-dock">
+            {notice && <Notice kind={notice.kind} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
+            <div className="save-bar">
+              <span className={dirty ? "save-bar__status save-bar__status--changed" : "save-bar__status"} role="status">
+                {dirty && <span className="dot dot--accent" aria-hidden="true" />}
+                {dirty ? T.changedCount(changed.length) : T.unchanged}
+              </span>
+              <div className="save-bar__actions">
+                <button type="button" className="btn" onClick={discard} disabled={!dirty || saving}>
+                  {T.discard}
+                </button>
+                <button type="submit" className="btn btn--primary" disabled={!dirty || saving}>
+                  {saving ? T.saving : T.save}
+                </button>
+              </div>
+            </div>
           </div>
-          {notice && <Notice kind={notice.kind} onDismiss={() => setNotice(null)}>{notice.text}</Notice>}
         </form>
       )}
 
