@@ -12,10 +12,11 @@
 import STRINGS from "./strings";
 
 export class ApiError extends Error {
-  constructor(message, status = null) {
+  constructor(message, status = null, errors = []) {
     super(message);
     this.name = "ApiError";
     this.status = status; // the HTTP status when the server answered, else null
+    this.errors = errors; // a refused settings save: [{key, reason}], else empty
   }
 }
 
@@ -38,7 +39,10 @@ async function request(url, options) {
   }
   if (!response.ok) {
     const detail = typeof data?.detail === "string" && data.detail.trim() ? data.detail : null;
-    throw new ApiError(detail ?? STRINGS.errors.http(response.status), response.status);
+    const errors = Array.isArray(data?.errors)
+      ? data.errors.filter((e) => typeof e?.key === "string" && typeof e.reason === "string")
+      : [];
+    throw new ApiError(detail ?? STRINGS.errors.http(response.status), response.status, errors);
   }
   if (text && data === null) throw new ApiError(STRINGS.errors.unexpected, response.status);
   return data;
@@ -214,9 +218,11 @@ export async function getConversation(id) {
 }
 
 // --- settings (app.settings) ---
-// GET /admin/settings -> {settings: [{key, value, kind: ui|store, updated_at}]}
+// GET /admin/settings -> {settings: [{key, value, kind: ui|store, max_length, rule, updated_at}]}
+//   rule is null, "single_line" or "email"
 // PATCH /admin/settings {key: value, ...} -> the same list after saving. All or nothing:
-//   one problem (422, every problem in one detail text) and nothing is saved.
+//   a problem gives 422 {detail: every problem in one text, errors: [{key, reason}]}
+//   and nothing is saved. The ApiError keeps the errors.
 
 function isSetting(s) {
   return typeof s?.key === "string" && typeof s.value === "string" && typeof s.kind === "string";

@@ -338,7 +338,21 @@ const STRINGS = {
       support_hours: "Bot instructions: when the support team can be reached.",
       support_email: "Bot instructions: the address the bot gives to customers.",
     },
-    emailRule: "Must be an email address such as support@example.com.",
+    rules: {
+      single_line: "One line only",
+      email: "An email address",
+    },
+    // why the server refused one setting, by its reason code
+    reasons: {
+      unknown_key: "This setting does not exist.",
+      wrong_type: "This value must be text.",
+      empty: "This must not be empty.",
+      too_long: "This is longer than the limit.",
+      control_characters: "This contains characters that are not allowed.",
+      single_line: "This must be one line, without line breaks.",
+      invalid_email: "This is not a valid email address, for example support@example.com.",
+    },
+    reasonUnknown: "This value was refused.",
     counter: (n, max) => `${n} / ${max}`,
     overLimit: "over the limit",
     nearLimit: "near the limit",

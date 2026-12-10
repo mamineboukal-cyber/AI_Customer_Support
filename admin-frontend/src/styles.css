@@ -478,6 +478,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 .field--row + .field--row { border-top: 1px solid var(--c-border); }
 .field--row .field__label { margin: 0; font-size: var(--fs-base); color: var(--c-text); }
 .field__help { margin: 2px 0 0; color: var(--c-text-3); font-size: var(--fs-xs); line-height: 1.45; }
+.field__error { margin: var(--space-1) 0 0; color: var(--c-danger-fg); font-size: var(--fs-xs); font-weight: 600; }
 .field--row input, .field--row textarea { max-width: none; }
 .field--row textarea { resize: none; max-height: var(--textarea-max-h); overflow-y: auto; }
 .field__foot { display: flex; justify-content: flex-end; margin-top: var(--space-1); }

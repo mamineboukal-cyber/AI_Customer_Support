@@ -155,7 +155,10 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
   lists the admin answers saved from Inquiries, with **Edit** and **Remove**.
 - **Settings**: the chat page texts and the store facts given to the bot. Changes
   data: **Save** (all changes at once, or none if the server refuses one). The
-  maximum lengths in `src/settingsFields.js` copy `app/settings.py`: keep them in step.
+  maximum lengths and rules (one line, email) come from the API (`max_length`, `rule`),
+  so there is no copy to keep in step; `src/settingsFields.js` holds only how each
+  field is edited. A refused save shows each key's reason (`errors[]`) beside its field,
+  worded in `src/strings.js`.
 - **Reports**: the saved weekly reports and each report's numbers, inquiries per day
   and themes. **Generate report** (and **Replace it** when the week already has one)
   calls the AI model once and saves a report, after a confirmation. The model only
