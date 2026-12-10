@@ -15,6 +15,7 @@ documents never touches it.
 | `welcome_message` | ui | 300 | chat page |
 | `handoff_notice` | ui | 300 | the bot's reply when it cannot help (handoff) |
 | `error_message` | ui | 300 | the bot's reply when something fails (error) |
+| `waiting_human_notice` | ui | 300 | the reply while the bot is silent (conversation mode `waiting_human` or `human`; row added by migration 0013) |
 | `store_name` | store | 60 | the bot's instructions |
 | `store_about` | store | 600 | the bot's instructions |
 | `support_hours` | store | 120 | the bot's instructions |
@@ -90,13 +91,47 @@ answers directly instead of promising to come back.
 - A saved answer reaches every customer who asks something similar, so keep it free of
   personal data and of facts that expire (a promotion's end date, today's stock).
 
+## Conversation mode (human handoff)
+
+Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
+
+| mode | meaning | the bot |
+| --- | --- | --- |
+| `bot` | every conversation starts here (also every conversation from before 0013) | answers |
+| `waiting_human` | the bot's reply was a handoff; the customer waits for the support team | silent |
+| `human` | a team member is replying | silent |
+
+- A turn whose final reply is a handoff (`reply_kind` `handoff`, including an inquiry
+  whose question the admin ignores) moves a `bot` conversation to `waiting_human`.
+  Errors and inquiries do not change the mode.
+- While the bot is silent, a customer message is stored and nothing else happens: no
+  model call, no inquiry, no reply stored. `/chat` answers with the
+  `waiting_human_notice` text, `reply_kind` `handoff`, `reply_message_id` null and
+  `bot_silent` true.
+- `mode_updated_at` is the time of the last team-relevant activity: the handoff when the
+  conversation went to `waiting_human`, the team's last message while `human`. Customer
+  messages never change it. It is empty for conversations that never left `bot`.
+- Auto-resume: a customer message that arrives more than **2 hours** after
+  `mode_updated_at` in `waiting_human`, or more than **30 minutes** after it in `human`,
+  puts the conversation back in `bot` and is answered normally (exactly 2 hours or 30
+  minutes is still silent). On resume `mode_updated_at` is kept unchanged: it still says
+  when the team was last active. A silent mode without a `mode_updated_at` counts as
+  run out: the next message resumes the bot.
+- The mode is read and changed with the conversation row locked (`SELECT ... FOR
+  UPDATE`), in the same transaction that stores the customer's message. If a team
+  member takes a conversation over while the bot is still answering, the bot's reply is
+  still stored, and a handoff then does not move `human` back to `waiting_human`.
+
 ## Customer chat routes
 
 - `POST /chat` with `{"message": "...", "session_id": ..., "visitor_id": ...}`: one turn
   of the conversation. The response has `reply`, `session_id`, `visitor_id`,
   `reply_kind` (`normal`, `inquiry`, `handoff` or `error`), `handoff` and `inquiry`,
   and `user_message_id` / `reply_message_id`: the ids of the two messages it stored
-  (the page polls the endpoint below with `after=reply_message_id`).
+  (the page polls the endpoint below with `after=reply_message_id`), `mode`: the
+  conversation's mode after this turn (`bot`, `waiting_human` or `human`) and
+  `bot_silent`: true when the bot did not answer (see Conversation mode; then only the
+  customer's message was stored and `reply_message_id` is null).
 - `GET /chat/{session_id}/messages?visitor_id=<uuid>&after=<message id>`: the
   conversation's messages with an id greater than `after` (default 0: all), oldest
   first, each with `id`, `role` (`user` or `assistant`), `text`, `created_at` and
@@ -106,6 +141,9 @@ answers directly instead of promising to come back.
   admin sent later. Only the conversation's own visitor can read it: an unknown
   session, a wrong or missing visitor, a conversation without a visitor or a malformed
   id all give the same `404 {"detail": "conversation not found"}`. Read-only.
+  The response also has `mode`: the mode the customer's next message meets. A
+  `waiting_human` or `human` mode that has run out is reported as `bot` (it is stored
+  as `bot` only when that next message arrives).
 
 ## Customer chat page (`frontend/`)
 
