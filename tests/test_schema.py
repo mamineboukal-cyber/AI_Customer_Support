@@ -597,3 +597,33 @@ def test_0011_backfills_only_delivered_admin_replies_and_goes_down_and_up(db, mi
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
         "document_chunks, documents RESTART IDENTITY"
     )
+
+
+# ------------------------------------------------------------ 0012: admin_inquiries.message_id
+
+def test_0012_adds_the_message_link_and_goes_down_and_up(db, migrate):
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY"
+    )
+    cid = _conversation(db)
+    mid = _message(db, cid, "user", "question")
+    inquiry = _inquiry(db, _ledger_row(db, "q"), cid)
+
+    assert _column(db, "admin_inquiries", "message_id") == ("bigint", "YES")
+    assert _version(db) == ("0012_inquiry_message",)
+    assert _index_def(db, "admin_inquiries_message_id_idx")
+    db.execute("UPDATE admin_inquiries SET message_id = %s WHERE id = %s", (mid, inquiry))
+    db.execute("DELETE FROM messages WHERE id = %s", (mid,))  # ON DELETE SET NULL
+    assert db.execute("SELECT message_id FROM admin_inquiries").fetchone() == (None,)
+
+    migrate(command.downgrade, "0011_admin_messages")
+    assert _column(db, "admin_inquiries", "message_id") is None
+    assert db.execute("SELECT count(*) FROM admin_inquiries").fetchone() == (1,)
+
+    migrate(command.upgrade, "0012_inquiry_message")
+    assert _column(db, "admin_inquiries", "message_id") == ("bigint", "YES")
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY"
+    )

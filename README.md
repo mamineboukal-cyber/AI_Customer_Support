@@ -207,8 +207,12 @@ The admin routes have **no login yet**:
 - `GET /admin/inquiries/{id}`: one question with every conversation that asked it,
   and whether the answer was delivered (or why not). Each conversation shows the
   customer message that raised the inquiry (marked `"triggered_inquiry": true`) with up
-  to 3 messages before and 3 after it, oldest first. Messages carry `by_admin`
-  (`true` when a team member wrote it, see below).
+  to 3 messages before and 3 after it, oldest first. Messages carry `reply_kind` and
+  `by_admin` (`true` when a team member wrote it, see below). Each conversation entry
+  has `trigger_method`: `link` when the inquiry stores the message that raised it
+  (`admin_inquiries.message_id`, migration 0012, set by `/chat` after it saves the
+  customer message; cleared if that message is deleted), `time` for older inquiries
+  without the link, where the message is guessed from the inquiry's creation time.
 - `POST /admin/inquiries/{id}/answer` with `{"text": "..."}`: answers everyone waiting,
   exactly like `python -m app.admin answer`. One Gemini call per waiting conversation,
   one after another, inside the request. With `"save_to_knowledge": true` the answer is

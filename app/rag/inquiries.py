@@ -73,3 +73,19 @@ def record_inquiry(conversation_id, topic):
                 (question_id,),
             )
         return True
+
+
+def link_inquiry_message(conversation_id, topic, message_id):
+    """Point the inquiry that `conversation_id` waits on for `topic` at the customer
+    message that raised it (admin_inquiries.message_id). Only an inquiry that has no link
+    yet is set, so a customer asking the same thing again never moves an earlier link.
+    Returns True when a row was updated."""
+    with _connect() as conn:
+        row = conn.execute(
+            "UPDATE admin_inquiries i SET message_id = %s "
+            "FROM unanswered_questions q "
+            "WHERE q.id = i.unanswered_question_id AND q.normalized_question = %s "
+            "AND i.conversation_id = %s AND i.message_id IS NULL RETURNING i.id",
+            (message_id, normalize_question(topic), conversation_id),
+        ).fetchone()
+    return row is not None

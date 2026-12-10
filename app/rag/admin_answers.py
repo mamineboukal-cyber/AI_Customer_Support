@@ -321,34 +321,44 @@ def list_questions(include_all=False):
 INQUIRY_CONTEXT = 3
 
 
-def _inquiry_window(conn, conversation_id, created_at):
+def _inquiry_window(conn, conversation_id, created_at, message_id=None):
     """The customer message that raised the inquiry, with up to INQUIRY_CONTEXT messages
-    before and after it, oldest first. chat_turn records the inquiry BEFORE it saves the
-    turn's messages, so the trigger is the first customer message saved at or after
-    created_at. (If there is none, the latest one before it.) Without any customer
+    before and after it, oldest first. Returns (messages, trigger_method).
+
+    "link": message_id is set and that message still exists in the conversation; the
+    window is built around it. "time": otherwise. chat_turn records the inquiry BEFORE it
+    saves the turn's messages, so the trigger is the first customer message saved at or
+    after created_at. (If there is none, the latest one before it.) Without any customer
     message: the last HISTORY_LIMIT messages, none marked."""
     rows = conn.execute(
         "WITH ordered AS ("
-        "  SELECT id, role, content, created_at, by_admin, row_number() OVER (ORDER BY id) AS n"
+        "  SELECT id, role, content, created_at, reply_kind, by_admin,"
+        "         row_number() OVER (ORDER BY id) AS n"
         "  FROM messages WHERE conversation_id = %(c)s"
+        "), linked AS ("
+        "  SELECT n FROM ordered WHERE id = %(m)s"
         "), trigger AS ("
         "  SELECT coalesce("
+        "    (SELECT n FROM linked),"
         "    (SELECT n FROM ordered WHERE role = 'user' AND created_at >= %(t)s ORDER BY n LIMIT 1),"
         "    (SELECT n FROM ordered WHERE role = 'user' AND created_at < %(t)s ORDER BY n DESC LIMIT 1)"
-        "  ) AS n"
+        "  ) AS n, EXISTS (SELECT 1 FROM linked) AS is_link"
         ") "
-        "SELECT o.id, o.role, o.content, o.created_at, o.by_admin, o.n = t.n "
+        "SELECT o.id, o.role, o.content, o.created_at, o.reply_kind, o.by_admin, o.n = t.n,"
+        "       t.is_link "
         "FROM ordered o, trigger t "
         "WHERE CASE WHEN t.n IS NULL THEN o.n > (SELECT max(n) FROM ordered) - %(last)s "
         "           ELSE o.n BETWEEN t.n - %(ctx)s AND t.n + %(ctx)s END "
         "ORDER BY o.n",
-        {"c": conversation_id, "t": created_at, "last": HISTORY_LIMIT, "ctx": INQUIRY_CONTEXT},
+        {"c": conversation_id, "t": created_at, "m": message_id,
+         "last": HISTORY_LIMIT, "ctx": INQUIRY_CONTEXT},
     ).fetchall()
+    method = "link" if rows and rows[0][7] else "time"
     return [
-        {"id": mid, "role": role, "text": text, "created_at": at, "by_admin": by_admin,
-         "triggered_inquiry": bool(hit)}
-        for mid, role, text, at, by_admin, hit in rows
-    ]
+        {"id": mid, "role": role, "text": text, "created_at": at, "reply_kind": kind,
+         "by_admin": by_admin, "triggered_inquiry": bool(hit)}
+        for mid, role, text, at, kind, by_admin, hit, _ in rows
+    ], method
 
 
 def question_detail(ledger_id):
@@ -368,17 +378,17 @@ def question_detail(ledger_id):
             return None
         rows = conn.execute(
             "SELECT i.id, i.conversation_id, c.visitor_id, i.status, i.created_at, "
-            "       i.admin_answer, i.answered_at, i.delivered_at, i.delivery_error "
+            "       i.admin_answer, i.answered_at, i.delivered_at, i.delivery_error, i.message_id "
             "FROM admin_inquiries i JOIN conversations c ON c.id = i.conversation_id "
             "WHERE i.unanswered_question_id = %s ORDER BY i.created_at, i.id",
             (ledger_id,),
         ).fetchall()
-        windows = {r[0]: _inquiry_window(conn, r[1], r[4]) for r in rows}
+        windows = {r[0]: _inquiry_window(conn, r[1], r[4], r[9]) for r in rows}
     detail = _question(row[:7])
     detail["approved_answer"], detail["reviewed_at"] = row[7], row[8]
     detail["inquiries"] = []
     for (inquiry_id, conversation_id, visitor_id, status, created_at,
-         admin_answer, answered_at, delivered_at, delivery_error) in rows:
+         admin_answer, answered_at, delivered_at, delivery_error, _message_id) in rows:
         if status == "waiting":
             delivered, reason = None, None
         elif status == "delivered":
@@ -398,7 +408,8 @@ def question_detail(ledger_id):
             "delivered": delivered,
             "not_delivered_reason": reason,
             # the message that raised the inquiry and its neighbours, not the latest ones
-            "messages": windows[inquiry_id],
+            "trigger_method": windows[inquiry_id][1],
+            "messages": windows[inquiry_id][0],
         })
     return detail
 
