@@ -37,7 +37,8 @@ function restoreChat() {
   const messages = saved.messages.filter((message) => message.role !== "handoff");
   if (messages.length === 0) return freshChat();
   const last = messages[messages.length - 1];
-  if (last.role !== "user") return { ...saved, messages };
+  // a user message with a serverId reached the server: nothing to retry
+  if (last.role !== "user" || last.serverId) return { ...saved, messages };
   return { ...saved, messages: [...messages, makeMessage("error", "", { retryText: last.text })] };
 }
 
@@ -109,13 +110,19 @@ export default function useChat() {
           kind: result.replyKind,
           ...(result.replyMessageId !== null ? { serverId: result.replyMessageId } : {}),
         });
+        // the customer's message reached the server: keep its id (see restoreChat)
+        let stored = current.messages;
+        if (result.userMessageId !== null) {
+          const at = stored.findLastIndex((m) => m.role === "user" && !m.serverId);
+          if (at >= 0) stored = stored.map((m, i) => (i === at ? { ...m, serverId: result.userMessageId } : m));
+        }
         return {
           sessionId: result.sessionId,
           // a new conversation (the server replaced the session) starts a new cursor
           cursor: highest(sameConversation ? current.cursor : null, result.replyMessageId),
           // the polling loop may have shown this reply already: never twice
           // a silent turn adds no bubble: the banner carries that notice
-          messages: shown || result.botSilent ? current.messages : [...current.messages, reply],
+          messages: shown || result.botSilent ? stored : [...stored, reply],
         };
       });
       setPollRound((n) => n + 1);

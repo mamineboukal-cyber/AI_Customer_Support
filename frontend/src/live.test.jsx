@@ -597,3 +597,45 @@ describe("conversation mode", () => {
     expect(server.polls()).toHaveLength(1);
   });
 });
+
+describe("reload after the customer's message reached the server", () => {
+  const silent = { reply: "NOTICE", session_id: S, visitor_id: V, reply_kind: "handoff", handoff: true, mode: "waiting_human", bot_silent: true, reply_message_id: null, user_message_id: 7 };
+  const type = async (text) => {
+    const box = screen.getByRole("textbox", { name: STRINGS.inputLabel });
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.submit(box.closest("form"));
+    await wait(0);
+  };
+
+  test("after a silent turn the user message keeps its server id and a remount shows no error", async () => {
+    fakeServer({ chats: [silent] });
+    const first = render(<App />);
+    await type("anyone there?");
+    const saved = JSON.parse(localStorage.getItem(CHAT_KEY));
+    expect(saved.messages.at(-1)).toMatchObject({ role: "user", text: "anyone there?", serverId: 7 });
+    first.unmount();
+
+    render(<App />);
+    await wait(0);
+    expect(screen.queryByRole("button", { name: STRINGS.retry })).toBeNull();
+    expect(screen.getByText("anyone there?")).toBeInTheDocument();
+  });
+
+  test("a trailing user message without a server id still gets the Retry error", async () => {
+    savedChat({ extra: [{ id: "u2", role: "user", text: "lost one", time }] });
+    fakeServer();
+    render(<App />);
+    await wait(0);
+    expect(screen.getByRole("button", { name: STRINGS.retry })).toBeInTheDocument();
+  });
+
+  test("a normal bot-mode turn is unchanged: reply shown, user message stored with its id", async () => {
+    fakeServer({ chats: [{ reply: "Yes, 8.", session_id: S, visitor_id: V, reply_kind: "normal", handoff: false, reply_message_id: 8, user_message_id: 7 }] });
+    render(<App />);
+    await type("K1?");
+    expect(screen.getByText("Yes, 8.")).toBeInTheDocument();
+    const saved = JSON.parse(localStorage.getItem(CHAT_KEY));
+    expect(saved.cursor).toBe(8);
+    expect(saved.messages.filter((m) => m.role === "user")[0].serverId).toBe(7);
+  });
+});
