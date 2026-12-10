@@ -21,6 +21,7 @@ export default function App() {
         <ChatCard
           messages={chat.messages}
           waiting={chat.waiting}
+          mode={chat.mode}
           onSend={chat.send}
           onRetry={chat.retry}
           onNewChat={chat.newChat}

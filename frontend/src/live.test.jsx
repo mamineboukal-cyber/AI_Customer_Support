@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import App from "./App";
-import useChat, { MAX_BACKOFF_MS, POLL_MS } from "./useChat";
+import useChat, { MAX_BACKOFF_MS, POLL_FAST_MS, POLL_MS } from "./useChat";
 import STRINGS from "./strings";
 
 const CHAT_KEY = "moroccotech-chat-v1";
@@ -494,5 +494,106 @@ describe("new messages", () => {
     await wait(POLL_MS * 3);
 
     expect(server.polls()).toHaveLength(0);
+  });
+});
+
+// ------------------------------------------------------------- conversation mode
+
+describe("conversation mode", () => {
+  const chatReply = (extra) => ({ reply: "r", session_id: S, visitor_id: V, reply_kind: "normal", handoff: false, ...extra });
+  const say = async (text) => {
+    const box = screen.getByRole("textbox", { name: STRINGS.inputLabel });
+    fireEvent.change(box, { target: { value: text } });
+    fireEvent.submit(box.closest("form"));
+    await wait(0);
+  };
+
+  test("a POST /chat in waiting_human shows the banner with the setting text; the composer stays enabled", async () => {
+    fakeServer({
+      settings: [{ waiting_human_notice: "Custom waiting text." }],
+      chats: [chatReply({ reply: "Passing you on.", reply_kind: "handoff", handoff: true, mode: "waiting_human", bot_silent: false, reply_message_id: 6 })],
+    });
+    render(<App />);
+    await wait(0);
+    await say("human please");
+
+    const banner = document.querySelector(".mode-banner");
+    expect(banner).toHaveTextContent(STRINGS.waitingTitle);
+    expect(banner).toHaveTextContent("Custom waiting text.");
+    expect(screen.getByText("Passing you on.")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: STRINGS.inputLabel })).toBeEnabled();
+  });
+
+  test("a silent turn adds no assistant bubble", async () => {
+    fakeServer({
+      chats: [
+        chatReply({ reply: "Passing you on.", reply_kind: "handoff", handoff: true, mode: "waiting_human", bot_silent: false, reply_message_id: 6 }),
+        chatReply({ reply: "NOTICE-TEXT", reply_kind: "handoff", handoff: true, mode: "waiting_human", bot_silent: true, reply_message_id: null }),
+      ],
+    });
+    render(<App />);
+    await say("human please");
+    await say("hello??");
+
+    expect(screen.getByText("hello??")).toBeInTheDocument();
+    expect(screen.queryByText("NOTICE-TEXT")).toBeNull();
+    expect(screen.getAllByText("Passing you on.")).toHaveLength(1);
+  });
+
+  test("polls every 3 s while not in bot mode, back to POLL_MS after bot, admin label shown", async () => {
+    savedChat();
+    const server = fakeServer({
+      polls: [
+        { messages: [], has_more: false, mode: "waiting_human" },
+        { messages: [{ id: 9, role: "assistant", text: "Hello from the team", by_admin: true, reply_kind: "normal" }], has_more: false, mode: "human" },
+        { messages: [], has_more: false, mode: "bot" },
+        { messages: [], has_more: false },
+      ],
+    });
+    render(<App />);
+
+    await wait(POLL_MS);
+    expect(server.polls()).toHaveLength(1);
+    expect(document.querySelector(".mode-banner")).toHaveTextContent(STRINGS.waitingTitle);
+    await wait(POLL_FAST_MS - 1);
+    expect(server.polls()).toHaveLength(1);
+    await wait(1);
+    expect(server.polls()).toHaveLength(2);
+    expect(document.querySelector(".mode-banner")).toHaveTextContent(STRINGS.humanTitle);
+    expect(screen.getByText("Hello from the team")).toBeInTheDocument();
+    expect(document.body).toHaveTextContent(`${STRINGS.supportTeam} ·`);
+
+    await wait(POLL_FAST_MS); // third poll says bot
+    expect(server.polls()).toHaveLength(3);
+    expect(document.querySelector(".mode-banner")).toBeNull();
+    await wait(POLL_FAST_MS * 2);
+    expect(server.polls()).toHaveLength(3);
+    await wait(POLL_MS - POLL_FAST_MS * 2);
+    expect(server.polls()).toHaveLength(4);
+  });
+
+  test("backoff after an error still wins in fast mode", async () => {
+    savedChat();
+    const server = fakeServer({
+      polls: [{ messages: [], has_more: false, mode: "waiting_human" }, 500],
+    });
+    render(<App />);
+    await wait(POLL_MS);
+    await wait(POLL_FAST_MS); // second poll fails
+    expect(server.polls()).toHaveLength(2);
+    await wait(POLL_MS * 2 - 1);
+    expect(server.polls()).toHaveLength(2);
+    await wait(1);
+    expect(server.polls()).toHaveLength(3);
+  });
+
+  test("an older server without mode behaves as bot", async () => {
+    savedChat();
+    const server = fakeServer({ polls: [admin(9)] });
+    render(<App />);
+    await wait(POLL_MS);
+    expect(document.querySelector(".mode-banner")).toBeNull();
+    await wait(POLL_FAST_MS);
+    expect(server.polls()).toHaveLength(1);
   });
 });

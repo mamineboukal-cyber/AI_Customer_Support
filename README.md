@@ -163,6 +163,12 @@ and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run 
   in the chat. It pauses while the tab is hidden, stops on "New chat", never shows
   a message twice, and remembers where it was (the last message id) across reloads.
   A 404 stops it until the customer's next message.
+- The conversation `mode` (from `POST /chat` and from the poll) shows a banner above the
+  messages: "Waiting for the support team" with the `waiting_human_notice` setting, or
+  "A team member is replying". While the mode is not `bot` the page polls every 3 seconds
+  (error backoff still applies). A turn with `bot_silent` adds no assistant bubble, since
+  the banner carries that notice. Admin messages are labelled "Support team". The input
+  stays enabled, and a server without `mode` behaves as before.
 
 
 ## Admin dashboard (`admin-frontend/`)

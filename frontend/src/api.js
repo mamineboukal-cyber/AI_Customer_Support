@@ -14,9 +14,15 @@ export class ChatError extends Error {
   }
 }
 
+const MODES = ["bot", "waiting_human", "human"];
 const REPLY_KINDS = ["normal", "inquiry", "handoff", "error"];
 
 // A message id from the server: a positive whole number, else null.
+// A missing or unknown mode (an older server) means the bot answers.
+function modeOf(value) {
+  return MODES.includes(value) ? value : "bot";
+}
+
 function messageId(value) {
   return Number.isSafeInteger(value) && value > 0 ? value : null;
 }
@@ -60,16 +66,20 @@ export async function sendMessage(message, sessionId, visitorId = null) {
     // ids of the two stored messages; null from an older server
     userMessageId: messageId(data.user_message_id),
     replyMessageId: messageId(data.reply_message_id),
+    mode: modeOf(data.mode),
+    // true: the bot stayed silent and `reply` is only the waiting notice
+    botSilent: data.bot_silent === true,
   };
 }
 
-// The four texts the admin can edit. Only non-empty strings are kept: anything
+// The texts the admin can edit. Only non-empty strings are kept: anything
 // else falls back to the page's own text. Gives up after `timeoutMs`.
 const SETTING_KEYS = {
   bot_name: "botName",
   welcome_message: "welcome",
   handoff_notice: "handoffNotice",
   error_message: "errorText",
+  waiting_human_notice: "waitingNotice",
 };
 
 export async function fetchSettings(timeoutMs = 4000) {
@@ -105,6 +115,7 @@ export async function fetchNewMessages(sessionId, visitorId, after) {
       role: m.role,
       text: m.text,
       replyKind: REPLY_KINDS.includes(m.reply_kind) ? m.reply_kind : "normal",
+      byAdmin: m.by_admin === true,
     }));
-  return { messages, hasMore: data.has_more === true };
+  return { messages, hasMore: data.has_more === true, mode: modeOf(data.mode) };
 }

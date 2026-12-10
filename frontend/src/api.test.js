@@ -47,7 +47,16 @@ describe("sendMessage", () => {
       visitorId: V,
       userMessageId: null,
       replyMessageId: null,
+      mode: "bot", // an older server sends no mode
+      botSilent: false,
     });
+  });
+
+  test("mode and bot_silent are parsed; an unknown mode means bot", async () => {
+    mockFetch(() => respond(200, { reply: "n", session_id: "B", mode: "waiting_human", bot_silent: true }));
+    expect(await sendMessage("hi", null)).toMatchObject({ mode: "waiting_human", botSilent: true });
+    mockFetch(() => respond(200, { reply: "n", session_id: "B", mode: "zzz" }));
+    expect(await sendMessage("hi", null)).toMatchObject({ mode: "bot", botSilent: false });
   });
 
   test("the visitor_id is sent when known, with or without a session", async () => {

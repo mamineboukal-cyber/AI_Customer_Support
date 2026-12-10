@@ -25,6 +25,12 @@ const STRINGS = {
   // settings); these are only the page's fallbacks when GET /settings fails.
   handoffNotice: "Sorry, I could not answer that. You can ask me something else, or start a new chat.",
 
+  supportTeam: "Support team",
+  waitingTitle: "Waiting for the support team",
+  waitingNotice:
+    "Thanks, your conversation has been passed to our support team. They reply here when they are available, during support hours. You can also start a new chat at any time.",
+  humanTitle: "A team member is replying",
+
   botTagline: "MoroccoTech assistant",
 
   quickTitle: "Quick questions",

@@ -6,6 +6,8 @@ import { clearChat, loadChat, loadVisitorId, saveChat, saveVisitorId } from "./s
 // a conversation exists and the page is visible; after an error the wait doubles up
 // to MAX_BACKOFF_MS, and goes back to POLL_MS after the next success.
 export const POLL_MS = 10_000;
+// While the conversation waits for the team or a team member replies, look sooner.
+export const POLL_FAST_MS = 3_000;
 export const MAX_BACKOFF_MS = 120_000;
 
 // Not crypto.randomUUID(): browsers only offer it on https or localhost,
@@ -65,6 +67,14 @@ export default function useChat() {
   const visitorId = useRef(undefined);
   if (visitorId.current === undefined) visitorId.current = loadVisitorId();
   // The latest chat, for the polling loop (which outlives a single render).
+  // Who answers: "bot" | "waiting_human" | "human", from the latest response (POST
+  // /chat or a poll). The ref is for the polling loop; "New chat" resets both.
+  const [mode, setModeState] = useState("bot");
+  const modeRef = useRef("bot");
+  function setMode(next) {
+    modeRef.current = next;
+    setModeState(next);
+  }
   const chatRef = useRef(chat);
   chatRef.current = chat;
 
@@ -89,6 +99,7 @@ export default function useChat() {
       }
       if (myGeneration !== generation.current) return; // "New chat" was pressed meanwhile
       // Always keep the id from the LAST response: the server replaces ids it does not know.
+      setMode(result.mode);
       setChat((current) => {
         const sameConversation = current.sessionId === result.sessionId;
         const shown = current.messages.some(
@@ -103,7 +114,8 @@ export default function useChat() {
           // a new conversation (the server replaced the session) starts a new cursor
           cursor: highest(sameConversation ? current.cursor : null, result.replyMessageId),
           // the polling loop may have shown this reply already: never twice
-          messages: shown ? current.messages : [...current.messages, reply],
+          // a silent turn adds no bubble: the banner carries that notice
+          messages: shown || result.botSilent ? current.messages : [...current.messages, reply],
         };
       });
       setPollRound((n) => n + 1);
@@ -140,6 +152,8 @@ export default function useChat() {
     const isCurrent = () =>
       !stopped && myGeneration === generation.current && chatRef.current.sessionId === sessionId;
 
+    const pollWait = () => (modeRef.current === "bot" ? POLL_MS : POLL_FAST_MS);
+
     function schedule(ms) {
       clearTimeout(timer);
       timer = setTimeout(tick, ms);
@@ -150,7 +164,7 @@ export default function useChat() {
       if (hidden()) return; // resumed by the visibilitychange listener
       // No visitor id, or a reply on its way (its result brings the new ids): try later.
       if (!visitorId.current || busy.current) {
-        schedule(POLL_MS);
+        schedule(pollWait());
         return;
       }
       inFlight = true;
@@ -159,6 +173,7 @@ export default function useChat() {
         const result = await fetchNewMessages(sessionId, visitorId.current, after);
         if (!isCurrent()) return;
         failures = 0;
+        setMode(result.mode);
         seen = highest(seen, after || null, ...result.messages.map((m) => m.id));
         const wasCatchingUp = catchingUp;
         if (!result.hasMore) catchingUp = false;
@@ -175,11 +190,11 @@ export default function useChat() {
             cursor,
             messages: [
               ...current.messages,
-              ...fresh.map((m) => makeMessage("bot", m.text, { kind: m.replyKind, serverId: m.id })),
+              ...fresh.map((m) => makeMessage("bot", m.text, { kind: m.replyKind, serverId: m.id, ...(m.byAdmin ? { byAdmin: true } : {}) })),
             ],
           };
         });
-        schedule(result.hasMore ? 0 : POLL_MS);
+        schedule(result.hasMore ? 0 : pollWait());
       } catch (error) {
         if (!isCurrent()) return;
         // 404: the server does not show this conversation to this visitor; asking
@@ -201,7 +216,7 @@ export default function useChat() {
     }
 
     document.addEventListener("visibilitychange", onVisibilityChange);
-    if (!hidden()) schedule(POLL_MS);
+    if (!hidden()) schedule(pollWait());
     return () => {
       stopped = true;
       clearTimeout(timer);
@@ -231,8 +246,9 @@ export default function useChat() {
     busy.current = false;
     setWaiting(false);
     clearChat();
+    setMode("bot");
     setChat(freshChat());
   }
 
-  return { messages: chat.messages, waiting, send, retry, newChat };
+  return { messages: chat.messages, mode, waiting, send, retry, newChat };
 }

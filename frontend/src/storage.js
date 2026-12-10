@@ -16,12 +16,13 @@ function isMessageId(value) {
 // kind (the server's reply_kind), serverId (its message id), greeting (the
 // first bubble, whose text follows the welcome setting).
 function cleanMessage(message) {
-  const { kind, serverId, greeting, ...rest } = message;
+  const { kind, serverId, greeting, byAdmin, ...rest } = message;
   return {
     ...rest,
     ...(KINDS.includes(kind) ? { kind } : {}),
     ...(isMessageId(serverId) ? { serverId } : {}),
     ...(greeting === true ? { greeting } : {}),
+    ...(byAdmin === true ? { byAdmin } : {}),
   };
 }
 
