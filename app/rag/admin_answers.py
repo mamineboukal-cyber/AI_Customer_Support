@@ -97,13 +97,12 @@ class AnswerResults(list):
 
 
 NOT_COVERED = "the admin answer does not cover the question"
-SKIP_NOT_COVERED = (
-    "not saved: the admin answer does not cover the question "
-    "(no customer's reply could use it)"
-)
+# save_skipped_reason: why the answer was not saved (shown after "Not saved to the
+# knowledge base: " in the dashboard)
+SKIP_NOT_COVERED = "the admin answer does not cover the question (no customer's reply could use it)"
 SKIP_UNKNOWN = (
-    "not saved: no reply could be written, so it is not known whether the answer "
-    "covers the question; retry to save it"
+    "no reply could be written, so it is not known whether the answer covers the "
+    "question; retry the undelivered answers to save it"
 )
 
 
