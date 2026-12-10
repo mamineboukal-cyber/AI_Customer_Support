@@ -110,7 +110,7 @@ def test_after_the_last_message_is_empty_and_keeps_the_cursor(chat_data):
 
     body = get(t.session, t.visitor, after=t.ids[3]).json()
 
-    assert body == {"messages": [], "has_more": False, "next_after": t.ids[3]}
+    assert body == {"messages": [], "has_more": False, "next_after": t.ids[3], "mode": "bot"}
     assert get(t.session, t.visitor, after="9" * 30).json()["messages"] == []
 
 

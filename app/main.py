@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.admin_api import router as admin_router
 from app.rag.answer import chat_turn
-from app.rag.memory import messages_after
+from app.rag.memory import messages_and_mode
 from app.settings import ui_settings
 
 app = FastAPI()
@@ -48,6 +48,10 @@ def chat_endpoint(body: ChatRequest):
         # new fields (older clients ignore them): the ids of the two stored messages
         "user_message_id": turn.user_message_id,
         "reply_message_id": turn.reply_message_id,
+        # new fields: the conversation's mode after this turn, and whether the bot stayed
+        # silent (waiting_human or human: `reply` is then the waiting_human_notice text)
+        "mode": turn.mode,
+        "bot_silent": turn.bot_silent,
     }
 
 
@@ -78,17 +82,19 @@ def new_messages(session_id: str, visitor_id: str | None = None, after: str = "0
     if session is None or visitor is None:
         return JSONResponse(NOT_FOUND, status_code=404)
     try:
-        found = messages_after(session, visitor, int(after), MESSAGES_PER_CALL)
+        found = messages_and_mode(session, visitor, int(after), MESSAGES_PER_CALL)
     except Exception as e:
         return JSONResponse(
             {"detail": f"could not read the messages: {type(e).__name__}"}, status_code=500
         )
     if found is None:
         return JSONResponse(NOT_FOUND, status_code=404)
-    messages, has_more = found
+    messages, has_more, mode = found
     return {
         "messages": messages,
         "has_more": has_more,
         # pass this as `after` on the next call
         "next_after": messages[-1]["id"] if messages else int(after),
+        # new field: the mode the customer's next message meets (bot, waiting_human, human)
+        "mode": mode,
     }
