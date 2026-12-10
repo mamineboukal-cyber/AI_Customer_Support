@@ -8,7 +8,8 @@ const LIST = "GET /admin/reports";
 const POST = "POST /admin/reports/weekly";
 const WEEKS = "GET /admin/reports/weeks?count=12";
 
-// Wednesday Dec 9, 2026, 11:00 in Casablanca: the last finished week is Nov 30 - Dec 6.
+// Wednesday Dec 9, 2026, 10:00 UTC (10:00 or 11:00 in Casablanca, depending on the
+// runtime's tz database; Wednesday either way): the last finished week is Nov 30 - Dec 6.
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-09T10:00:00Z"));
@@ -66,6 +67,25 @@ describe("generate a report", () => {
     const options = within(screen.getByLabelText("Week")).getAllByRole("option");
     expect(options).toHaveLength(12);
     expect(options[0].textContent).toMatch(/^Last finished week \(Nov 30\s–\sDec 6, 2026\)/);
+  });
+
+  // Casablanca midnight, in May-June 2026 where every tz database agrees on UTC+1.
+  it("works out the browser's weeks on the Casablanca calendar on a Sunday at 23:30", async () => {
+    vi.setSystemTime(new Date("2026-05-31T22:30:00Z")); // Sunday May 31, 23:30 in Casablanca
+    server({ [WEEKS]: [json(404, { detail: "Not Found" })], [LIST]: [json(200, { reports: [] })] });
+    await openPage();
+    const options = within(screen.getByLabelText("Week")).getAllByRole("option");
+    expect(options[0].textContent).toMatch(/^Last finished week \(May 18\s–\s24, 2026\)$/);
+    expect(options[1]).toHaveValue("2026-05-11");
+  });
+
+  it("works out the browser's weeks on the Casablanca calendar on a Monday at 00:30", async () => {
+    vi.setSystemTime(new Date("2026-05-31T23:30:00Z")); // Monday June 1, 00:30 in Casablanca, still Sunday in UTC
+    server({ [WEEKS]: [json(404, { detail: "Not Found" })], [LIST]: [json(200, { reports: [] })] });
+    await openPage();
+    const options = within(screen.getByLabelText("Week")).getAllByRole("option");
+    expect(options[0].textContent).toMatch(/^Last finished week \(May 25\s–\s31, 2026\)$/);
+    expect(options[1]).toHaveValue("2026-05-18");
   });
 
   it("names the week of a 409 from the response in the replace confirmation", async () => {

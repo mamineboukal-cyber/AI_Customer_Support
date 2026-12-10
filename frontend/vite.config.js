@@ -5,8 +5,9 @@ import react from "@vitejs/plugin-react";
 // to FastAPI on port 8000, so the browser sees one origin and no CORS is needed.
 const API = "http://127.0.0.1:8000";
 
-// Tests show message times: run them in UTC so they pass on any machine.
-if (process.env.VITEST) process.env.TZ = "UTC";
+// Tests run in UTC unless TZ is set, so a run under another zone (TZ=Asia/Tokyo npm test)
+// checks that nothing depends on the machine's time zone.
+if (process.env.VITEST) process.env.TZ ||= "UTC";
 
 export default defineConfig({
   plugins: [react()],

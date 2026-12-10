@@ -5,6 +5,9 @@ import MessageList from "./MessageList";
 import STRINGS from "../strings";
 
 const time = "2026-11-27T10:05:00.000Z";
+// Message times show in the reader's own time zone, so the expected text is formatted
+// the same way ("10:05" in UTC) and the tests pass on a machine in any zone.
+const shown = new Intl.DateTimeFormat(STRINGS.locale, { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(time));
 
 describe("MessageList", () => {
   test("shows customer and bot messages with sender and time", () => {
@@ -21,8 +24,8 @@ describe("MessageList", () => {
 
     expect(screen.getByText("Hi")).toBeInTheDocument();
     expect(screen.getByText("Hello")).toBeInTheDocument();
-    expect(screen.getByText(`${STRINGS.you} · 10:05`, { exact: false })).toBeInTheDocument();
-    expect(screen.getByText(`${STRINGS.botName} · 10:05`, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(`${STRINGS.you} · ${shown}`, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(`${STRINGS.botName} · ${shown}`, { exact: false })).toBeInTheDocument();
   });
 
   test("bot text is shown as plain text, never as HTML", () => {
@@ -93,7 +96,7 @@ describe("MessageList", () => {
     );
 
     expect(screen.getByText("Salam! Ana Nour.")).toBeInTheDocument();
-    expect(screen.getByText("Nour · 10:05", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(`Nour · ${shown}`, { exact: false })).toBeInTheDocument();
   });
 
   test("an error item shows a friendly text and Retry calls onRetry with its id", async () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { json, renderRoute, server } from "../test-utils";
+import { formatDate } from "../format";
 import { QUESTION } from "./inquiryFixtures";
 
 const DETAIL = "GET /admin/inquiries/7";
@@ -244,7 +245,7 @@ describe("saved answers on the Documents page", () => {
     expect(rows).toHaveLength(3);
     expect(within(rows[1]).getByRole("link", { name: "do you sell ps5" })).toHaveAttribute("href", "/inquiries/7");
     expect(within(rows[1]).getByText(SAVED_TEXT)).toBeInTheDocument();
-    expect(within(rows[1]).getByText("Dec 9, 2026, 10:00 AM")).toBeInTheDocument();
+    expect(within(rows[1]).getByText(formatDate("2026-12-09T10:00:00Z"))).toBeInTheDocument();
     expect(within(rows[2]).getByText("gift wrapping")).toBeInTheDocument();
     expect(screen.getByText("2 saved answers")).toBeInTheDocument();
     expect(screen.getByText(/The bot finds them like the documents/)).toBeInTheDocument();

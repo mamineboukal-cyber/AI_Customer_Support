@@ -26,7 +26,8 @@ function card(name) {
   return within(screen.getByRole("heading", { name }).closest("section"));
 }
 
-// 19:00 in Casablanca on Wednesday Dec 9, 2026.
+// Wednesday Dec 9, 2026, 18:00 UTC: 18:00 or 19:00 in Casablanca depending on the
+// runtime's tz database, "Good evening" either way.
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-12-09T18:00:00Z"));
