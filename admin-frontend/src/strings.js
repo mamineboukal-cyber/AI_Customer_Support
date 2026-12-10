@@ -447,7 +447,7 @@ const STRINGS = {
     openReport: "Open the report",
     exists: (reason) => `${reason}.`,
     replace: "Replace it",
-    replaceTitle: "Replace the saved report?",
+    replaceNamed: (range) => `Replace the report of ${range}?`,
     replaceText:
       "The report already saved for this week will be overwritten by a new one. This calls the AI model again and can take a while.",
     confirmReplace: "Replace",
@@ -472,6 +472,9 @@ const STRINGS = {
       inquiries_today: "Follow-up promises today",
       waiting_inquiries: "Waiting inquiries",
       documents: "Documents",
+      messages_today: "Messages today",
+      errors_today: "Errors today",
+      new_waiting_today: "New waiting today",
     },
     statHints: {
       conversations_today: "with at least one message today",
@@ -479,6 +482,9 @@ const STRINGS = {
       inquiries_today: "bot replies promising to come back",
       waiting_inquiries: "all days: one per customer and question",
       documents: "in the knowledge base",
+      messages_today: "from customers and the bot, and the team",
+      errors_today: "bot replies that failed",
+      new_waiting_today: "asked today, still waiting",
     },
     statsNote: (zone) =>
       `"Today" is the calendar day in Casablanca (${zone}), from midnight to midnight. Waiting inquiries and documents are totals, not only today's.`,

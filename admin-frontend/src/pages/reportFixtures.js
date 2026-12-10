@@ -33,3 +33,15 @@ export const REPORT = {
     { theme: "Other", questions: 1, inquiries: 1, customers_waiting: 0, items: [{ id: 11, topic: "can i visit the shop", inquiries: 1 }] },
   ],
 };
+
+// GET /admin/reports/weeks?count=12 on Wed Dec 9, 2026: newest first, 12 weeks.
+export function weeksFixture(saved = { "2026-11-30": 4 }) {
+  const weeks = [];
+  for (let k = 0; k < 12; k++) {
+    const start = new Date(Date.UTC(2026, 10, 30) - k * 7 * 86400000);
+    const end = new Date(start.getTime() + 6 * 86400000);
+    const iso = (d) => d.toISOString().slice(0, 10);
+    weeks.push({ week_start: iso(start), week_end: iso(end), has_report: iso(start) in saved, report_id: saved[iso(start)] ?? null });
+  }
+  return { weeks };
+}

@@ -133,7 +133,8 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
 
 - **Home**: read only. Today's numbers from `GET /admin/stats` ("today" is the
   Casablanca day), the questions with the most customers waiting, the latest
-  report's top themes, and links to the other sections.
+  report's top themes, and links to the other sections. The cards for messages,
+  errors and new waiting inquiries today are hidden when an older server does not send them.
 - **Inquiries**: the questions the bot could not answer (the waiting ones, or all,
   or one status), and per question the customers who asked with the messages around
   their question. Changes data: **Send** an answer (after a confirmation the bot
@@ -162,7 +163,10 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
 - **Reports**: the saved weekly reports and each report's numbers, inquiries per day
   and themes. **Generate report** (and **Replace it** when the week already has one)
   calls the AI model once and saves a report, after a confirmation. The model only
-  groups the questions into themes; the server's code counts every number.
+  groups the questions into themes; the server's code counts every number. The week
+  list comes from `GET /admin/reports/weeks` (which weeks already have a report); the
+  replace confirmation names the week, taken from the 409's `week_start`. Against an
+  older server without that route (404) the page works the weeks out in the browser.
 
 1. Start the API on the loopback address: `uvicorn app.main:app --host 127.0.0.1 --port 8000`
 2. `cd admin-frontend && npm ci`, then `npm run dev` and open http://localhost:5174

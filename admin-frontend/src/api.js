@@ -12,8 +12,9 @@
 import STRINGS from "./strings";
 
 export class ApiError extends Error {
-  constructor(message, status = null, errors = []) {
+  constructor(message, status = null, errors = [], weekStart = null) {
     super(message);
+    this.weekStart = weekStart; // a refused report: the week the server names (409), else null
     this.name = "ApiError";
     this.status = status; // the HTTP status when the server answered, else null
     this.errors = errors; // a refused settings save: [{key, reason}], else empty
@@ -42,7 +43,12 @@ async function request(url, options) {
     const errors = Array.isArray(data?.errors)
       ? data.errors.filter((e) => typeof e?.key === "string" && typeof e.reason === "string")
       : [];
-    throw new ApiError(detail ?? STRINGS.errors.http(response.status), response.status, errors);
+    throw new ApiError(
+      detail ?? STRINGS.errors.http(response.status),
+      response.status,
+      errors,
+      typeof data?.week_start === "string" ? data.week_start : null,
+    );
   }
   if (text && data === null) throw new ApiError(STRINGS.errors.unexpected, response.status);
   return data;
@@ -275,6 +281,21 @@ export async function getReport(id) {
   return data;
 }
 
+// GET /admin/reports/weeks?count=N -> {weeks: [{week_start, week_end, has_report, report_id}]},
+// newest first, starting at the last finished week. Returns null when the server has no
+// such route (404, an older server): the caller then works the weeks out itself.
+export async function listReportWeeks(count = 12) {
+  let data;
+  try {
+    data = await request(`/admin/reports/weeks?count=${encodeURIComponent(count)}`);
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+  if (!Array.isArray(data?.weeks)) throw unexpected();
+  return data.weeks.filter((w) => typeof w?.week_start === "string" && typeof w.week_end === "string");
+}
+
 // POST /admin/reports/weekly {week_start?: "YYYY-MM-DD" (a Monday of a finished week;
 // omitted: the last finished week), replace}. Calls the model once and saves the report.
 // 409: that week has a report and replace is false; 422: not a Monday or not over;
@@ -290,7 +311,8 @@ export async function generateReport({ weekStart = null, replace = false } = {})
 // --- dashboard numbers (app.admin_data.stats) ---
 // GET /admin/stats -> {day: "YYYY-MM-DD" (today in time_zone), time_zone,
 //   waiting_inquiries (all waiting, not only today's), conversations_today,
-//   handoffs_today, inquiries_today, documents (all)}
+//   handoffs_today, inquiries_today, documents (all); newer servers add messages_today,
+//   errors_today, new_waiting_today, which an older server leaves out}
 const STAT_KEYS = ["waiting_inquiries", "conversations_today", "handoffs_today", "inquiries_today", "documents"];
 
 export async function getStats() {

@@ -20,6 +20,10 @@ const STATS = [
   { key: "inquiries_today", icon: "clock", tone: "amber" },
   { key: "waiting_inquiries", icon: "hourglass", tone: "rose" },
   { key: "documents", icon: "documents", tone: "teal" },
+  // newer servers only: hidden when the field is missing, shown when it is 0
+  { key: "messages_today", icon: "conversations", tone: "blue" },
+  { key: "errors_today", icon: "handoff", tone: "rose" },
+  { key: "new_waiting_today", icon: "hourglass", tone: "amber" },
 ];
 const QUICK = [
   { to: "/documents", icon: "upload", text: T.quickUpload },
@@ -62,7 +66,7 @@ export default function HomePage() {
         {s && (
           <>
             <div className="stats stats--home">
-              {STATS.map(({ key, icon, tone }) => (
+              {STATS.filter(({ key }) => s[key] !== undefined).map(({ key, icon, tone }) => (
                 <StatCard key={key} label={T.stats[key]} value={s[key]} hint={T.statHints[key]} icon={icon} tone={tone} />
               ))}
             </div>
