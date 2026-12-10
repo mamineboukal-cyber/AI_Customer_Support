@@ -104,6 +104,9 @@ export default function AnswerForm({ question, onDone }) {
             {T.answerResult(result.delivered, result.total)}
           </Notice>
           {result.saved_to_knowledge === true && <Notice kind="success">{T.answerSaved}</Notice>}
+          {result.saved_to_knowledge !== true && result.save_skipped_reason && (
+            <Notice kind="info">{T.answerNotSaved(result.save_skipped_reason)}</Notice>
+          )}
           <ul className="results">
             {result.results.map((r) => (
               <li key={r.inquiry_id}>
