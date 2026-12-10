@@ -422,7 +422,8 @@ def weekly_report(body: WeeklyReportRequest | None = None):
     try:
         return reports.build_weekly_report(body.week_start, body.replace)
     except reports.ReportError as e:
-        return _error(_REPORT_ERROR_STATUS[e.reason], str(e))
+        extra = {"week_start": e.week_start.isoformat()} if e.reason == "exists" and e.week_start else {}
+        return _error(_REPORT_ERROR_STATUS[e.reason], str(e), **extra)
     except Exception as e:
         return _error(500, f"could not build the report: {type(e).__name__}: {e}")
 
@@ -434,6 +435,15 @@ def list_reports():
         return {"reports": reports.list_reports()}
     except Exception as e:
         return _error(500, f"could not list the reports: {type(e).__name__}: {e}")
+
+
+@reports_router.get("/reports/weeks")
+def report_weeks(count: int = Query(12, ge=1, le=104)):
+    """The last `count` full weeks, newest first, each with its saved report if any."""
+    try:
+        return {"weeks": reports.list_weeks(count)}
+    except Exception as e:
+        return _error(500, f"could not list the weeks: {type(e).__name__}: {e}")
 
 
 @reports_router.get("/reports/{report_id}")

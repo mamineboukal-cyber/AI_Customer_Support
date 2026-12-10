@@ -477,3 +477,52 @@ def test_the_cli_reports_a_model_failure(week, model, capsys):
     assert admin.main(["report", "--week-start", str(WEEK)]) == 1
     assert "could not group the topics" in capsys.readouterr().err
     assert client.get("/admin/reports").json() == {"reports": []}
+
+
+# ------------------------------------------------------------------- weeks list, 409 week
+
+def test_weeks_list_is_newest_first_from_the_last_full_week(rdb):
+    with reports._connect() as conn:
+        newest = reports.last_full_week(conn)
+
+    body = client.get("/admin/reports/weeks?count=3").json()
+
+    starts = [w["week_start"] for w in body["weeks"]]
+    assert starts == [str(newest - timedelta(days=7 * i)) for i in range(3)]
+    first = body["weeks"][0]
+    assert first["week_end"] == str(newest + timedelta(days=6))
+    assert first["has_report"] is False and first["report_id"] is None
+    assert len(client.get("/admin/reports/weeks").json()["weeks"]) == 12
+
+
+def test_weeks_list_marks_the_weeks_with_a_report(rdb):
+    with reports._connect() as conn:
+        newest = reports.last_full_week(conn)
+    older = newest - timedelta(days=14)
+    ids = [rdb.execute("INSERT INTO reports (week_start, week_end, data) VALUES (%s, %s, '{}') "
+                       "RETURNING id", (older, older + timedelta(days=6))).fetchone()[0]]
+
+    weeks = client.get("/admin/reports/weeks?count=3").json()["weeks"]
+
+    assert [(w["has_report"], w["report_id"]) for w in weeks] == [
+        (False, None), (False, None), (True, ids[0])]
+
+
+@pytest.mark.parametrize("count", [0, 105, -1, "x"])
+def test_weeks_count_out_of_range_is_422(rdb, count):
+    assert client.get(f"/admin/reports/weeks?count={count}").status_code == 422
+
+
+def test_weeks_count_104_is_allowed(rdb):
+    assert len(client.get("/admin/reports/weeks?count=104").json()["weeks"]) == 104
+
+
+def test_the_409_names_the_week(week, model):
+    model(GOOD(week))
+    post(week_start=str(WEEK))
+
+    again = post(week_start=str(WEEK))
+
+    assert again.status_code == 409
+    assert again.json()["week_start"] == str(WEEK)
+    assert "already exists" in again.json()["detail"]

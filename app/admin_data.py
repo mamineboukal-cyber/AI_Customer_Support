@@ -36,11 +36,16 @@ def stats(now: datetime | None = None) -> dict:
                 (SELECT count(DISTINCT conversation_id) FROM today),
                 (SELECT count(*) FROM today WHERE role = 'assistant' AND reply_kind = 'handoff'),
                 (SELECT count(*) FROM today WHERE role = 'assistant' AND reply_kind = 'inquiry'),
-                (SELECT count(*) FROM documents)
+                (SELECT count(*) FROM documents),
+                (SELECT count(*) FROM today WHERE role IN ('user', 'assistant')),
+                (SELECT count(*) FROM today WHERE role = 'assistant' AND reply_kind = 'error'),
+                (SELECT count(*) FROM admin_inquiries i, bounds b
+                 WHERE i.status = 'waiting' AND i.created_at >= b.start AND i.created_at < b.stop)
             """,
             {"now": now, "tz": DASHBOARD_TIME_ZONE},
         ).fetchone()
-    day, waiting, conversations, handoffs, inquiries, documents = row
+    (day, waiting, conversations, handoffs, inquiries, documents,
+     messages, errors, new_waiting) = row
     return {
         "day": day.isoformat(),
         "time_zone": DASHBOARD_TIME_ZONE,
@@ -49,6 +54,9 @@ def stats(now: datetime | None = None) -> dict:
         "handoffs_today": handoffs,
         "inquiries_today": inquiries,
         "documents": documents,
+        "messages_today": messages,
+        "errors_today": errors,
+        "new_waiting_today": new_waiting,
     }
 
 

@@ -365,3 +365,38 @@ def test_upload_after_delete_is_a_new_document_and_processed_file_is_kept(
     assert relisted["id"] != listed["id"]
     assert relisted["chunks"] == again["chunks"] > 0
     assert [p.name for p in processed.iterdir()] == ["Guide.pdf"]
+
+
+# ---------------------------------------------------------------- today's counts
+
+def test_messages_errors_and_new_waiting_today(memory_db):
+    db = memory_db
+    now = at("2026-07-15 12:00")
+    today, yesterday = at("2026-07-15 10:00"), at("2026-07-14 10:00")
+    a = conversation(db)
+    message(db, a, today, role="user")
+    message(db, a, today, kind="normal")
+    message(db, a, today, kind="error")
+    message(db, a, yesterday, role="user")  # not today
+    message(db, a, yesterday, kind="error")  # not today
+    db.execute(  # an admin message is an assistant message and counts
+        "INSERT INTO messages (conversation_id, role, content, reply_kind, by_admin, created_at) "
+        "VALUES (%s, 'assistant', 'x', 'normal', true, %s)", (a, today))
+    inquiry(db, "waiting", "new today")
+    inquiry(db, "waiting", "old")
+    inquiry(db, "answered", "answered today")
+    db.execute("UPDATE admin_inquiries SET created_at = %s WHERE unanswered_question_id = "
+               "(SELECT id FROM unanswered_questions WHERE question = 'old')", (yesterday,))
+    db.execute("UPDATE admin_inquiries SET created_at = %s WHERE unanswered_question_id != "
+               "(SELECT id FROM unanswered_questions WHERE question = 'old')", (today,))
+
+    result = stats(now)
+
+    assert result["messages_today"] == 4
+    assert result["errors_today"] == 1
+    assert result["new_waiting_today"] == 1
+
+
+def test_the_new_counts_are_zero_on_an_empty_database(memory_db):
+    body = client.get("/admin/stats").json()
+    assert (body["messages_today"], body["errors_today"], body["new_waiting_today"]) == (0, 0, 0)

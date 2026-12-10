@@ -197,7 +197,10 @@ The admin routes have **no login yet**:
   moved to `data/processed`.
 - `GET /admin/stats`: numbers for the dashboard home page (waiting inquiries, and
   today's conversations, handoffs and inquiries, "today" being the Africa/Casablanca
-  day), plus the number of documents.
+  day), plus the number of documents. Also `messages_today` (user and assistant
+  messages, including those written by an admin), `errors_today` (assistant messages
+  of kind error) and `new_waiting_today` (inquiries created today that are still
+  waiting).
 - `GET /admin/documents`: the knowledge-base documents with their chunk counts, most
   recently added or updated first.
 - `DELETE /admin/documents/{id}`: deletes a document and its chunks (204, or 404).
@@ -260,11 +263,14 @@ The admin routes have **no login yet**:
   line break or control character), `invalid_email`.
 - `POST /admin/reports/weekly` with an optional `{"week_start": "YYYY-MM-DD",
   "replace": false}`: builds and saves the weekly report (see below). 409 if that week
-  already has a report and `replace` is not true; 502 if the model's grouping is
+  already has a report and `replace` is not true (the body then also has
+  `week_start`); 502 if the model's grouping is
   unusable (nothing is saved); 422 for a week_start that is not a Monday or a week
   that is not over yet.
 - `GET /admin/reports`: the saved reports, newest week first (id, week, created_at,
   number of groups, total inquiries). `GET /admin/reports/{id}`: one whole report.
+- `GET /admin/reports/weeks?count=12` (1 to 104, else 422): the last full weeks, newest
+  first, as `{"week_start", "week_end", "has_report", "report_id"}`.
 
 Anyone who can reach the server can read these numbers and conversations, add or
 delete documents in the bot's knowledge base, and send answers to customers. Until
