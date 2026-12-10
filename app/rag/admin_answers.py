@@ -13,9 +13,16 @@ conversation, and the result says why (also stored in delivery_error). Only 'wai
 inquiries are picked up: requeue_undelivered() puts the undelivered ones back to
 'waiting' so they can be answered again.
 
-The ledger row goes to 'reviewed' (not 'resolved': that needs an approved answer, and
-approved_answer stays empty until the weekly review). A row that is already 'resolved'
-or 'ignored' is left as it is.
+The ledger row goes to 'reviewed' (not 'resolved': that needs an approved answer). A
+row that is already 'resolved' or 'ignored' is left as it is.
+
+With save_to_knowledge the admin answer is also saved as knowledge for later customers
+(app/rag/saved_answers.py): approved_answer, status 'resolved' and one searchable
+chunk. That happens in the same transaction that checks the question and marks it,
+BEFORE any reply is written, so it depends on the answer being valid (not empty, and
+within the saved-answer length limit), not on the deliveries: a failed or not-covered
+reply does not undo it, and a failed save (e.g. the embedding) writes nothing and
+sends nothing.
 
 Sending the reply (WhatsApp) is not done here: answer_inquiry() returns the replies.
 """
@@ -26,6 +33,7 @@ from datetime import datetime
 
 from google.genai import types
 
+from app.rag import saved_answers
 from app.rag.memory import HISTORY_LIMIT, _connect, get_history
 
 REPLY_INSTRUCTION = """You write one message from MoroccoTech's customer support (an electronics store in Morocco) to a customer.
@@ -172,12 +180,20 @@ def _answer_one(inquiry_id, conversation_id, topic, admin_answer):
         return Delivery(inquiry_id, conversation_id, "failed", error=str(e))
 
 
-def answer_inquiry(ledger_id, admin_answer):
+def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
     """Answer ledger question `ledger_id` for every conversation waiting on it.
     Returns one Delivery per conversation. Raises AdminAnswerError, before writing
-    anything, for an empty answer, an unknown id, or no waiting inquiries."""
+    anything, for an empty answer, an unknown id, or no waiting inquiries, and with
+    save_to_knowledge for an answer too long to save. With save_to_knowledge the
+    answer is saved as knowledge first (see the module docstring)."""
     if not (admin_answer or "").strip():
         raise AdminAnswerError("the admin answer is empty", "empty")
+    to_save = None
+    if save_to_knowledge:
+        try:
+            to_save = saved_answers.clean(admin_answer)
+        except saved_answers.SavedAnswerError as e:
+            raise AdminAnswerError(str(e), "invalid") from e
     with _connect() as conn:
         row = conn.execute(
             "SELECT question FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,)
@@ -199,6 +215,9 @@ def answer_inquiry(ledger_id, admin_answer):
             "WHERE id = %s AND status IN ('pending', 'reviewed')",
             (ledger_id,),
         )
+        if to_save is not None:
+            # same transaction: if saving fails, the status change above is undone too
+            saved_answers.write(conn, ledger_id, topic, to_save)
     return [_answer_one(i, c, topic, admin_answer) for i, c in waiting]
 
 
