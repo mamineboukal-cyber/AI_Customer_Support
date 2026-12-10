@@ -364,3 +364,10 @@ def test_a_body_that_is_not_an_object_has_no_per_key_errors(sdb, body):
     assert response.status_code == 422
     assert response.json()["errors"] == []
     assert "send a JSON object" in response.json()["detail"]
+
+
+def test_store_key_is_single_line_even_without_a_rule(monkeypatch):
+    key = STORE_KEYS[0]
+    monkeypatch.setitem(SETTINGS, key, settings.Setting(kind="store", max_length=100, default="x", rule=None))
+    found = settings._check(key, "line one\nline two")
+    assert found is not None and found[0] == "single_line"

@@ -80,7 +80,7 @@ def _check(key, value):
     # Store facts go into the bot's instructions: one line each, so a value cannot
     # lay out text that looks like a new section of the instructions. UI texts may
     # contain line breaks, nothing else invisible.
-    single_line = setting.rule in ("single_line", "email")
+    single_line = setting.kind == "store" or setting.rule in ("single_line", "email")
     allowed = "" if single_line else "\n"
     if any(unicodedata.category(ch) == "Cc" and ch not in allowed for ch in value):
         if single_line:
