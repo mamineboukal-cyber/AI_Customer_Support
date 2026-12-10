@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import STRINGS from "../strings";
 import { getSettings, updateSettings } from "../api";
@@ -9,6 +9,7 @@ import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
 import Notice from "../components/Notice";
 import ConfirmDialog from "../components/ConfirmDialog";
+import ChatPreview from "../components/ChatPreview";
 
 const T = STRINGS.settings;
 const GROUP_ORDER = ["ui", "store"];
@@ -175,21 +176,25 @@ export default function SettingsPage() {
             {groups.map((g) => {
               const last = lastChange(g.items);
               return (
-                <section key={g.kind} className="card settings-card" aria-labelledby={`group-${g.kind}`}>
-                  {/* the group, where its texts are used and its latest change; then one row per field */}
-                  <div className="settings-card__head">
-                    <div>
-                      <h2 className="card__title" id={`group-${g.kind}`}>{T.groups[g.kind] ?? g.kind}</h2>
-                      {T.groupHelp[g.kind] && <p className="settings-card__help">{T.groupHelp[g.kind]}</p>}
+                <Fragment key={g.kind}>
+                  <section className="card settings-card" aria-labelledby={`group-${g.kind}`}>
+                    {/* the group, where its texts are used and its latest change; then one row per field */}
+                    <div className="settings-card__head">
+                      <div>
+                        <h2 className="card__title" id={`group-${g.kind}`}>{T.groups[g.kind] ?? g.kind}</h2>
+                        {T.groupHelp[g.kind] && <p className="settings-card__help">{T.groupHelp[g.kind]}</p>}
+                      </div>
+                      {last && <p className="settings-card__date">{T.lastChanged(formatDate(last))}</p>}
                     </div>
-                    {last && <p className="settings-card__date">{T.lastChanged(formatDate(last))}</p>}
-                  </div>
-                  <div className="settings-card__fields">
-                    {g.items.map((s) => (
-                      <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} />
-                    ))}
-                  </div>
-                </section>
+                    <div className="settings-card__fields">
+                      {g.items.map((s) => (
+                        <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} />
+                      ))}
+                    </div>
+                  </section>
+                  {/* next to the chat page texts on wide screens, under them on narrow ones */}
+                  {g.kind === "ui" && <ChatPreview values={values} />}
+                </Fragment>
               );
             })}
           </div>

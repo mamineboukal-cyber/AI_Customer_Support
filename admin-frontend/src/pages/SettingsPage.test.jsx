@@ -91,6 +91,29 @@ describe("settings", () => {
     expect(within(store).getAllByText(/^Last changed/)).toHaveLength(1);
   });
 
+  it("previews the chat page texts as they are typed, before saving", async () => {
+    const s = server({ [GET]: [json(200, { settings: SETTINGS })] });
+    await openSettings();
+    const preview = within(screen.getByRole("region", { name: "Preview (not saved yet)" }));
+    expect(preview.getByText("Zelli")).toBeInTheDocument();
+    expect(preview.getByText("Hi! I'm Zelli, how can I help you today?")).toBeInTheDocument();
+    expect(preview.getByText("Handoff reply")).toBeInTheDocument();
+    expect(preview.getByText("Sorry, I could not answer that.")).toBeInTheDocument();
+    expect(preview.getByText("Error reply")).toBeInTheDocument();
+    expect(preview.getByText("Sorry, something went wrong.")).toBeInTheDocument();
+    expect(preview.queryAllByRole("textbox")).toHaveLength(0);
+
+    await userEvent.type(screen.getByLabelText("Bot name"), " Bot");
+    const welcome = screen.getByLabelText("Welcome message");
+    await userEvent.clear(welcome);
+    await userEvent.type(welcome, "Welcome to the shop!");
+    fireEvent.change(screen.getByLabelText("Handoff notice"), { target: { value: "A person will reply soon." } });
+    expect(preview.getByText("Zelli Bot")).toBeInTheDocument();
+    expect(preview.getByText("Welcome to the shop!")).toBeInTheDocument();
+    expect(preview.getByText("A person will reply soon.")).toBeInTheDocument();
+    expect(s.count(PATCH)).toBe(0); // nothing is sent by previewing
+  });
+
   it("enables Save only when something changed", async () => {
     server({ [GET]: [json(200, { settings: SETTINGS })] });
     await openSettings();
