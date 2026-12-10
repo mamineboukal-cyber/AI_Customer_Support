@@ -7,8 +7,9 @@ const KIND_TONES = { normal: "neutral", inquiry: "warning", handoff: "danger", e
 
 // Messages in the order given, each with who wrote it, its time, and the reply kind
 // when the API sends one. `triggeredLabel`: the text for a message whose
-// triggered_inquiry is true (inquiry detail only).
-export default function MessageList({ messages, triggeredLabel }) {
+// triggered_inquiry is true (inquiry detail only). showAdminNote: false when the page
+// gives that note elsewhere (the inquiry detail puts it in an info tip).
+export default function MessageList({ messages, triggeredLabel, showAdminNote = true }) {
   if (messages.length === 0) return <p className="muted">{M.empty}</p>;
   return (
     <>
@@ -35,7 +36,7 @@ export default function MessageList({ messages, triggeredLabel }) {
           );
         })}
       </ol>
-      <p className="muted small">{M.adminNote}</p>
+      {showAdminNote && <p className="muted small">{M.adminNote}</p>}
     </>
   );
 }
