@@ -283,6 +283,7 @@ const STRINGS = {
     emailRule: "Must be an email address such as support@example.com.",
     counter: (n, max) => `${n} / ${max}`,
     overLimit: "over the limit",
+    nearLimit: "near the limit",
     lastChanged: (date) => `Last changed ${date}`,
     loading: "Loading the settings…",
     loadError: (reason) => `Could not load the settings: ${reason}`,

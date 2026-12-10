@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 import STRINGS from "../strings";
 import { getSettings, updateSettings } from "../api";
@@ -21,38 +21,74 @@ function label(key) {
   return T.labels[key] ?? key;
 }
 
+// The counter warns from 90% of the maximum, and says so in words, not only in colour.
+const NEAR = 0.9;
+
+// The most recent change among the settings of one card, or null.
+function lastChange(items) {
+  const times = items.map((s) => s.updated_at).filter(Boolean);
+  if (times.length === 0) return null;
+  return times.reduce((a, b) => (new Date(b) > new Date(a) ? b : a));
+}
+
+// A long text box starts at its rows and grows with what is typed.
+function useAutoGrow(ref, value) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || el.tagName !== "TEXTAREA") return;
+    el.style.height = "auto";
+    if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [ref, value]);
+}
+
 function Field({ setting, value, onChange, disabled }) {
   const { key } = setting;
   const field = SETTING_FIELDS[key];
   const id = `setting-${key}`;
   const helpId = `${id}-help`;
+  const ref = useRef(null);
+  useAutoGrow(ref, value);
   const count = serverLength(value);
   const over = field && count > field.maxLength;
+  const near = field && !over && count >= Math.ceil(field.maxLength * NEAR);
   const Input = field?.multiline ? "textarea" : "input";
+  const counterClass = over ? "counter counter--over" : near ? "counter counter--near" : "counter";
   return (
-    <div className={field?.multiline ? "field field--wide" : "field"}>
-      <label htmlFor={id} className="field__label">{label(key)}</label>
-      <p className="muted small" id={helpId}>
-        {T.help[key]}
-        {key === "support_email" && <> {T.emailRule}</>}
-      </p>
-      <Input
-        id={id}
-        type={Input === "input" ? "text" : undefined}
-        rows={field?.multiline ? 3 : undefined}
-        value={value}
-        onChange={(e) => onChange(key, e.target.value)}
-        disabled={disabled}
-        aria-describedby={helpId}
-      />
-      <div className="field__foot small">
+    <div className="field field--row">
+      {/* left: what it is and where it is used; right: the input and its counter */}
+      <div className="field__meta">
+        <label
+          htmlFor={id}
+          className="field__label"
+          title={setting.updated_at ? T.lastChanged(formatDate(setting.updated_at)) : undefined}
+        >
+          {label(key)}
+        </label>
+        <p className="field__help" id={helpId}>
+          {T.help[key]}
+          {key === "support_email" && <> {T.emailRule}</>}
+        </p>
+      </div>
+      <div className="field__control">
+        <Input
+          ref={ref}
+          id={id}
+          type={Input === "input" ? "text" : undefined}
+          rows={field?.multiline ? (field.rows ?? 2) : undefined}
+          value={value}
+          onChange={(e) => onChange(key, e.target.value)}
+          disabled={disabled}
+          aria-describedby={helpId}
+        />
         {field && (
-          <span className={over ? "counter counter--over" : "counter"} aria-live="polite">
-            {T.counter(count, field.maxLength)}
-            {over && <> ({T.overLimit})</>}
-          </span>
+          <div className="field__foot">
+            <span className={counterClass} aria-live="polite">
+              {T.counter(count, field.maxLength)}
+              {over && <> ({T.overLimit})</>}
+              {near && <> ({T.nearLimit})</>}
+            </span>
+          </div>
         )}
-        {setting.updated_at && <span className="muted">{T.lastChanged(formatDate(setting.updated_at))}</span>}
       </div>
     </div>
   );
@@ -135,21 +171,27 @@ export default function SettingsPage() {
 
       {settings && settings.length > 0 && (
         <form onSubmit={save} noValidate>
-          <div className="settings-groups">
-          {groups.map((g) => (
-            <section key={g.kind} className="card settings-group" aria-labelledby={`group-${g.kind}`}>
-              {/* the group and where its texts are used, then its fields */}
-              <div className="settings-group__intro">
-                <h2 className="card__title" id={`group-${g.kind}`}>{T.groups[g.kind] ?? g.kind}</h2>
-                {T.groupHelp[g.kind] && <p className="muted small">{T.groupHelp[g.kind]}</p>}
-              </div>
-              <div className="settings-group__fields">
-                {g.items.map((s) => (
-                  <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} />
-                ))}
-              </div>
-            </section>
-          ))}
+          <div className="settings-layout">
+            {groups.map((g) => {
+              const last = lastChange(g.items);
+              return (
+                <section key={g.kind} className="card settings-card" aria-labelledby={`group-${g.kind}`}>
+                  {/* the group, where its texts are used and its latest change; then one row per field */}
+                  <div className="settings-card__head">
+                    <div>
+                      <h2 className="card__title" id={`group-${g.kind}`}>{T.groups[g.kind] ?? g.kind}</h2>
+                      {T.groupHelp[g.kind] && <p className="settings-card__help">{T.groupHelp[g.kind]}</p>}
+                    </div>
+                    {last && <p className="settings-card__date">{T.lastChanged(formatDate(last))}</p>}
+                  </div>
+                  <div className="settings-card__fields">
+                    {g.items.map((s) => (
+                      <Field key={s.key} setting={s} value={values[s.key] ?? ""} onChange={onChange} disabled={saving} />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
 
           <div className="save-bar">

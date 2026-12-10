@@ -72,6 +72,25 @@ describe("settings", () => {
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
+  it("warns in words near the limit, and shows the latest change once per card", async () => {
+    const settings = SETTINGS.map((s) =>
+      s.key === "welcome_message" ? { ...s, updated_at: "2026-12-05T09:00:00+00:00" } : s,
+    );
+    server({ [GET]: [json(200, { settings })] });
+    await openSettings();
+    const name = screen.getByLabelText("Bot name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "x".repeat(36));
+    expect(counterOf("Bot name")).toHaveTextContent("36 / 40 (near the limit)");
+    expect(counterOf("Bot name")).toHaveClass("counter--near");
+
+    const ui = screen.getByRole("heading", { name: "Chat page texts" }).closest("section");
+    const store = screen.getByRole("heading", { name: "Store facts" }).closest("section");
+    expect(within(ui).getAllByText(/^Last changed/)).toHaveLength(1);
+    expect(within(ui).getByText(/^Last changed/)).toHaveTextContent("Dec 5, 2026");
+    expect(within(store).getAllByText(/^Last changed/)).toHaveLength(1);
+  });
+
   it("enables Save only when something changed", async () => {
     server({ [GET]: [json(200, { settings: SETTINGS })] });
     await openSettings();
