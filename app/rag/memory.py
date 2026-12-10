@@ -110,10 +110,10 @@ def messages_after(session_id, visitor_id, after=0, limit=100):
         if owned is None:
             return None
         rows = conn.execute(
-            "SELECT id, role, content, created_at, reply_kind FROM messages "
+            "SELECT id, role, content, created_at, reply_kind, by_admin FROM messages "
             "WHERE conversation_id = %s AND id > %s AND role IN ('user', 'assistant') "
             "ORDER BY id LIMIT %s",
             (owned[0], after, limit + 1),
         ).fetchall()
-    keys = ("id", "role", "text", "created_at", "reply_kind")
+    keys = ("id", "role", "text", "created_at", "reply_kind", "by_admin")
     return [dict(zip(keys, row)) for row in rows[:limit]], len(rows) > limit

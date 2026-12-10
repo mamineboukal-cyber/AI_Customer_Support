@@ -128,7 +128,7 @@ def conversation_detail(conversation_id: int):
         if head is None:
             return None
         messages = conn.execute(
-            "SELECT id, role, content, created_at, reply_kind FROM messages "
+            "SELECT id, role, content, created_at, reply_kind, by_admin FROM messages "
             "WHERE conversation_id = %s ORDER BY id",
             (conversation_id,),
         ).fetchall()
@@ -145,8 +145,9 @@ def conversation_detail(conversation_id: int):
         "visitor_id": str(visitor_id) if visitor_id is not None else None,
         "started_at": started_at,
         "messages": [
-            {"id": mid, "role": role, "text": text, "created_at": at, "reply_kind": kind}
-            for mid, role, text, at, kind in messages
+            {"id": mid, "role": role, "text": text, "created_at": at, "reply_kind": kind,
+             "by_admin": by_admin}
+            for mid, role, text, at, kind, by_admin in messages
         ],
         "inquiries": [
             {"inquiry_id": iid, "ledger_id": lid, "topic": topic, "status": status}

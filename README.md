@@ -100,7 +100,8 @@ answers directly instead of promising to come back.
 - `GET /chat/{session_id}/messages?visitor_id=<uuid>&after=<message id>`: the
   conversation's messages with an id greater than `after` (default 0: all), oldest
   first, each with `id`, `role` (`user` or `assistant`), `text`, `created_at` and
-  `reply_kind`. At most 100 per call: `has_more` says whether more are waiting, and
+  `reply_kind` and `by_admin` (`true` for a message a team member sent, such as a
+  delivered inquiry answer; those stay `assistant` messages). At most 100 per call: `has_more` says whether more are waiting, and
   `next_after` is the `after` to send next. This is how the chat page sees an answer an
   admin sent later. Only the conversation's own visitor can read it: an unknown
   session, a wrong or missing visitor, a conversation without a visitor or a malformed
@@ -206,7 +207,8 @@ The admin routes have **no login yet**:
 - `GET /admin/inquiries/{id}`: one question with every conversation that asked it,
   and whether the answer was delivered (or why not). Each conversation shows the
   customer message that raised the inquiry (marked `"triggered_inquiry": true`) with up
-  to 3 messages before and 3 after it, oldest first.
+  to 3 messages before and 3 after it, oldest first. Messages carry `by_admin`
+  (`true` when a team member wrote it, see below).
 - `POST /admin/inquiries/{id}/answer` with `{"text": "..."}`: answers everyone waiting,
   exactly like `python -m app.admin answer`. One Gemini call per waiting conversation,
   one after another, inside the request. With `"save_to_knowledge": true` the answer is
@@ -237,8 +239,10 @@ The admin routes have **no login yet**:
   counts. Use the word `null` for the conversations without a visitor. 404 for an
   unknown visitor.
 - `GET /admin/conversations/{id}`: the whole conversation in order (each message with
-  its id, role, text, time and reply kind) and the inquiries raised in it (inquiry id,
-  ledger id, topic, status). 404 if unknown.
+  its id, role, text, time, reply kind and `by_admin`) and the inquiries raised in it
+  (inquiry id, ledger id, topic, status). `by_admin` is `true` for a message a team
+  member sent (`messages.by_admin`, migration 0011): today the delivered inquiry answer,
+  still an `assistant` message with reply kind `normal`. 404 if unknown.
 - `GET /admin/settings`: every setting with its value, kind (`ui` or `store`) and
   `updated_at`.
 - `PATCH /admin/settings` with `{"key": "new value", ...}`: changes several settings at

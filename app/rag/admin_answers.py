@@ -179,8 +179,8 @@ def _store(inquiry_id, conversation_id, admin_answer, reply, error=None):
             return False
         conn.execute(
             # The admin's answer, delivered: an answer like any other (migration 0006).
-            "INSERT INTO messages (conversation_id, role, content, reply_kind) "
-            "VALUES (%s, 'assistant', %s, 'normal')",
+            "INSERT INTO messages (conversation_id, role, content, reply_kind, by_admin) "
+            "VALUES (%s, 'assistant', %s, 'normal', true)",
             (conversation_id, reply),
         )
         return True
@@ -329,7 +329,7 @@ def _inquiry_window(conn, conversation_id, created_at):
     message: the last HISTORY_LIMIT messages, none marked."""
     rows = conn.execute(
         "WITH ordered AS ("
-        "  SELECT id, role, content, created_at, row_number() OVER (ORDER BY id) AS n"
+        "  SELECT id, role, content, created_at, by_admin, row_number() OVER (ORDER BY id) AS n"
         "  FROM messages WHERE conversation_id = %(c)s"
         "), trigger AS ("
         "  SELECT coalesce("
@@ -337,7 +337,7 @@ def _inquiry_window(conn, conversation_id, created_at):
         "    (SELECT n FROM ordered WHERE role = 'user' AND created_at < %(t)s ORDER BY n DESC LIMIT 1)"
         "  ) AS n"
         ") "
-        "SELECT o.id, o.role, o.content, o.created_at, o.n = t.n "
+        "SELECT o.id, o.role, o.content, o.created_at, o.by_admin, o.n = t.n "
         "FROM ordered o, trigger t "
         "WHERE CASE WHEN t.n IS NULL THEN o.n > (SELECT max(n) FROM ordered) - %(last)s "
         "           ELSE o.n BETWEEN t.n - %(ctx)s AND t.n + %(ctx)s END "
@@ -345,8 +345,9 @@ def _inquiry_window(conn, conversation_id, created_at):
         {"c": conversation_id, "t": created_at, "last": HISTORY_LIMIT, "ctx": INQUIRY_CONTEXT},
     ).fetchall()
     return [
-        {"id": mid, "role": role, "text": text, "created_at": at, "triggered_inquiry": bool(hit)}
-        for mid, role, text, at, hit in rows
+        {"id": mid, "role": role, "text": text, "created_at": at, "by_admin": by_admin,
+         "triggered_inquiry": bool(hit)}
+        for mid, role, text, at, by_admin, hit in rows
     ]
 
 

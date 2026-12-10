@@ -542,3 +542,58 @@ def test_0010_down_drops_saved_answers_keeps_documents_and_goes_up(db, migrate):
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
         "document_chunks, documents RESTART IDENTITY"
     )
+
+
+# ------------------------------------------------------------ 0011: messages.by_admin
+
+def test_by_admin_defaults_to_false_and_only_assistant_messages_can_be_marked(conn):
+    cid = _conversation(conn)
+    mid = _message(conn, cid, "assistant", "hi", "normal")
+    assert conn.execute("SELECT by_admin FROM messages WHERE id = %s", (mid,)).fetchone() == (False,)
+    conn.execute("UPDATE messages SET by_admin = true WHERE id = %s", (mid,))  # accepted
+    user = _message(conn, cid, "user", "hello")
+    with pytest.raises(psycopg.errors.CheckViolation, match="messages_by_admin_check"):
+        conn.execute("UPDATE messages SET by_admin = true WHERE id = %s", (user,))
+
+
+def test_0011_backfills_only_delivered_admin_replies_and_goes_down_and_up(db, migrate):
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY"
+    )
+    migrate(command.downgrade, "0010_saved_answers")
+    assert _column(db, "messages", "by_admin") is None
+    cid = _conversation(db)
+    other = _conversation(db)
+    ledger = _ledger_row(db, "q")
+    _message(db, cid, "user", "question")
+    _message(db, cid, "assistant", "bot reply", "normal")  # a normal bot reply: not backfilled
+    admin_id = _message(db, cid, "assistant", "admin reply", "normal")
+    _message(db, other, "assistant", "same time, other conversation", "normal")
+    _message(db, cid, "assistant", "we will check", "inquiry")
+    _inquiry(db, ledger, cid, status="delivered", admin_answer="a",
+             answered_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+             delivered_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    db.execute("UPDATE messages SET created_at = %s WHERE id = %s",
+               (datetime(2026, 1, 1, tzinfo=timezone.utc), admin_id))
+    db.execute("UPDATE messages SET created_at = %s WHERE content = 'same time, other conversation'",
+               (datetime(2026, 1, 1, tzinfo=timezone.utc),))
+
+    migrate(command.upgrade, "0011_admin_messages")
+
+    assert _version(db) == ("0011_admin_messages",)
+    assert _column(db, "messages", "by_admin") == ("boolean", "NO")
+    assert db.execute("SELECT content FROM messages WHERE by_admin ORDER BY id").fetchall() == [
+        ("admin reply",)
+    ]
+
+    migrate(command.downgrade, "0010_saved_answers")
+    assert _column(db, "messages", "by_admin") is None
+    assert db.execute("SELECT count(*) FROM messages").fetchone() == (5,)
+
+    migrate(command.upgrade, "0011_admin_messages")
+    assert db.execute("SELECT content FROM messages WHERE by_admin").fetchall() == [("admin reply",)]
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY"
+    )
