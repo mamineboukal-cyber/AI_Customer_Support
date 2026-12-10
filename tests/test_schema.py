@@ -363,7 +363,7 @@ def _has_0006(conn):
 
 def test_0006_backfills_existing_rows_and_goes_down_and_up(db, migrate):
     db.execute(
-        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions "
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks "
         "RESTART IDENTITY"
     )
     migrate(command.downgrade, "0005_admin_inquiries")
@@ -435,7 +435,7 @@ def test_delivery_error_only_on_answered_inquiries(conn, cols, ok):
 
 def test_0007_down_and_up_keeps_inquiries(db, migrate):
     db.execute(
-        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions "
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks "
         "RESTART IDENTITY"
     )
     _inquiry(db, _ledger_row(db, "q"), _conversation(db), status="answered",
@@ -448,4 +448,97 @@ def test_0007_down_and_up_keeps_inquiries(db, migrate):
     migrate(command.upgrade, "0007_inquiry_delivery_error")
     assert _column(db, "admin_inquiries", "delivery_error") == ("text", "YES")
     assert db.execute("SELECT delivery_error FROM admin_inquiries").fetchall() == [(None,)]
-    db.execute("TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions")
+    db.execute("TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks")
+
+
+# --- 0010: document_chunks.unanswered_question_id (saved answers) -------------------
+
+def _chunk(conn, document_id=None, question_id=None, content="x"):
+    return conn.execute(
+        "INSERT INTO document_chunks (document_id, unanswered_question_id, content) "
+        "VALUES (%s, %s, %s) RETURNING id",
+        (document_id, question_id, content),
+    ).fetchone()[0]
+
+
+def _document_id(conn, name="doc"):
+    _insert_document(conn, name, "0" * 64)
+    return conn.execute("SELECT id FROM documents WHERE source_name = %s", (name,)).fetchone()[0]
+
+
+def test_saved_answer_columns(conn):
+    assert _column(conn, "document_chunks", "document_id") == ("integer", "YES")
+    assert _column(conn, "document_chunks", "unanswered_question_id") == ("bigint", "YES")
+    # a document part and a saved answer can both be stored
+    _chunk(conn, document_id=_document_id(conn))
+    _chunk(conn, question_id=_ledger_row(conn, "q"))
+
+
+@pytest.mark.parametrize("both", [True, False])
+def test_chunk_is_a_document_part_or_a_saved_answer_never_both_or_neither(conn, both):
+    document_id = _document_id(conn)
+    question_id = _ledger_row(conn, "q")
+    with pytest.raises(psycopg.errors.CheckViolation) as e:
+        if both:
+            _chunk(conn, document_id=document_id, question_id=question_id)
+        else:
+            _chunk(conn)
+    assert e.value.diag.constraint_name == "document_chunks_one_source_check"
+
+
+def test_one_saved_answer_chunk_per_question(conn):
+    question_id = _ledger_row(conn, "q")
+    _chunk(conn, question_id=question_id)
+    with pytest.raises(psycopg.errors.UniqueViolation) as e:
+        _chunk(conn, question_id=question_id)
+    assert e.value.diag.constraint_name == "document_chunks_unanswered_question_id_key"
+
+
+def test_saved_answer_chunk_needs_an_existing_question(conn):
+    with pytest.raises(psycopg.errors.ForeignKeyViolation) as e:
+        _chunk(conn, question_id=10**12)
+    assert e.value.diag.constraint_name == "document_chunks_unanswered_question_id_fkey"
+
+
+def test_deleting_the_question_deletes_its_saved_answer_chunk(conn):
+    question_id = _ledger_row(conn, "q")
+    _chunk(conn, question_id=question_id)
+    conn.execute("DELETE FROM unanswered_questions WHERE id = %s", (question_id,))
+    assert conn.execute(
+        "SELECT count(*) FROM document_chunks WHERE unanswered_question_id = %s", (question_id,)
+    ).fetchone() == (0,)
+
+
+def test_0010_down_drops_saved_answers_keeps_documents_and_goes_up(db, migrate):
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY"
+    )
+    document_id = _document_id(db)
+    _chunk(db, document_id=document_id, content="a document part")
+    question_id = _ledger_row(db, "q")
+    db.execute(
+        "UPDATE unanswered_questions SET status = 'resolved', approved_answer = 'a' WHERE id = %s",
+        (question_id,),
+    )
+    _chunk(db, question_id=question_id, content="a saved answer")
+
+    migrate(command.downgrade, "0009_reports")
+    assert _version(db) == ("0009_reports",)
+    assert _column(db, "document_chunks", "unanswered_question_id") is None
+    assert _column(db, "document_chunks", "document_id") == ("integer", "NO")
+    assert db.execute("SELECT content FROM document_chunks").fetchall() == [("a document part",)]
+    # the text itself stays in the ledger (approved_answer predates 0010)
+    assert db.execute("SELECT status, approved_answer FROM unanswered_questions").fetchall() == [
+        ("resolved", "a")
+    ]
+
+    migrate(command.upgrade, "0010_saved_answers")
+    assert _version(db) == ("0010_saved_answers",)
+    assert _column(db, "document_chunks", "unanswered_question_id") == ("bigint", "YES")
+    assert _column(db, "document_chunks", "document_id") == ("integer", "YES")
+    _chunk(db, question_id=question_id)
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY"
+    )
