@@ -1,6 +1,7 @@
 import { Navigate } from "react-router";
 import App from "./App";
 import DocumentsPage from "./pages/DocumentsPage";
+import SavedAnswersSection from "./components/SavedAnswersSection";
 import InquiriesPage from "./pages/InquiriesPage";
 import InquiryPage from "./pages/InquiryPage";
 import VisitorsPage from "./pages/VisitorsPage";
@@ -24,7 +25,16 @@ export const routes = [
       { path: "conversations", element: <VisitorsPage /> },
       { path: "conversations/visitors/:visitorId", element: <VisitorPage /> },
       { path: "conversations/:id", element: <ConversationPage /> },
-      { path: "documents", element: <DocumentsPage /> },
+      // the documents, then the admin answers saved to the knowledge base (own requests)
+      {
+        path: "documents",
+        element: (
+          <>
+            <DocumentsPage />
+            <SavedAnswersSection />
+          </>
+        ),
+      },
       { path: "settings", element: <SettingsPage /> },
       { path: "reports", element: <ReportsPage /> },
       { path: "reports/:id", element: <ReportPage /> },

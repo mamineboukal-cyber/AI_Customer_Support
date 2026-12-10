@@ -6,6 +6,7 @@ import { QUESTION } from "./inquiryFixtures";
 
 const DETAIL = "GET /admin/inquiries/7";
 const ANSWER = "POST /admin/inquiries/7/answer";
+const LIST = "GET /admin/saved-answers";
 const PUT = "PUT /admin/saved-answers/7";
 const DELETE = "DELETE /admin/saved-answers/7";
 const SAVE_LABEL = "Also save this answer to the knowledge base";
@@ -19,6 +20,7 @@ const RESULT = {
 const SAVED_TEXT = "Yes, the PS5 Slim is in stock in black.";
 const RESOLVED = { ...QUESTION, status: "resolved", waiting: 0, approved_answer: SAVED_TEXT };
 const PS5 = { ledger_id: 7, question: "do you sell ps5", answer: SAVED_TEXT, updated_at: "2026-12-09T10:00:00+00:00" };
+const WRAP = { ledger_id: 9, question: "gift wrapping", answer: "Yes, free of charge.", updated_at: "2026-12-08T10:00:00+00:00" };
 
 async function typeAnswer(text = "Yes, in black.") {
   renderRoute("/inquiries/7");
@@ -200,5 +202,77 @@ describe("approved answer on the question page", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "Not removed: could not remove the saved answer: OperationalError: db down",
     );
+  });
+});
+
+describe("saved answers on the Documents page", () => {
+  const documents = { "GET /admin/documents": [json(200, { documents: [] })] };
+
+  it("lists question, answer and last updated under the documents", async () => {
+    server({ ...documents, [LIST]: [json(200, { answers: [PS5, WRAP] })] });
+    renderRoute("/documents");
+    const table = await screen.findByRole("table", { name: "Saved answers" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1]).getByRole("link", { name: "do you sell ps5" })).toHaveAttribute("href", "/inquiries/7");
+    expect(within(rows[1]).getByText(SAVED_TEXT)).toBeInTheDocument();
+    expect(within(rows[1]).getByText("Dec 9, 2026, 10:00 AM")).toBeInTheDocument();
+    expect(within(rows[2]).getByText("gift wrapping")).toBeInTheDocument();
+    expect(screen.getByText("2 saved answers")).toBeInTheDocument();
+    expect(screen.getByText(/The bot finds them like the documents/)).toBeInTheDocument();
+  });
+
+  it("explains what it is when there is none", async () => {
+    server({ ...documents, [LIST]: [json(200, { answers: [] })] });
+    renderRoute("/documents");
+    expect(await screen.findByRole("heading", { name: "No saved answers yet" })).toBeInTheDocument();
+    expect(screen.getByText(/tick “Also save this answer to the knowledge base”/)).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Saved answers" })).not.toBeInTheDocument();
+  });
+
+  it("edits and removes from the table, then reloads the list", async () => {
+    const s = server({
+      ...documents,
+      [LIST]: [
+        json(200, { answers: [PS5, WRAP] }),
+        json(200, { answers: [{ ...PS5, answer: "Sold out." }, WRAP] }),
+        json(200, { answers: [WRAP] }),
+      ],
+      [PUT]: [json(200, { ...PS5, answer: "Sold out." })],
+      [DELETE]: [json(204)],
+    });
+    renderRoute("/documents");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit the saved answer to “do you sell ps5”" }));
+    let dialog = screen.getByRole("alertdialog", { name: "Edit the saved answer?" });
+    const field = within(dialog).getByLabelText("Saved answer");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Sold out.");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save the new text" }));
+    expect(await screen.findByText("Sold out.")).toBeInTheDocument();
+    expect(s.body(PUT)).toEqual({ text: "Sold out." });
+
+    await userEvent.click(screen.getByRole("button", { name: "Remove the saved answer to “do you sell ps5”" }));
+    dialog = screen.getByRole("alertdialog", { name: "Remove this saved answer?" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("The saved answer was removed.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("do you sell ps5")).not.toBeInTheDocument());
+    expect(screen.getByText("1 saved answer")).toBeInTheDocument();
+    expect(s.count(LIST)).toBe(3);
+  });
+
+  it("shows the load error as the server sent it, with Retry", async () => {
+    server({
+      ...documents,
+      [LIST]: [
+        json(500, { detail: "could not list the saved answers: OperationalError: db down" }),
+        json(200, { answers: [WRAP] }),
+      ],
+    });
+    renderRoute("/documents");
+    expect(await screen.findByText(
+      "Could not load the saved answers: could not list the saved answers: OperationalError: db down",
+    )).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("gift wrapping")).toBeInTheDocument();
   });
 });

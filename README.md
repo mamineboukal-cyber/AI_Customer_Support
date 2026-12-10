@@ -132,11 +132,16 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
   writes a reply for every waiting customer and posts it in their chat, so real
   customers see it), **Ignore** / **Set back to pending**, and **Retry undelivered
   answers** (puts them back to waiting; nothing is sent until you answer again).
+  Ticking **Also save this answer to the knowledge base** (unticked by default) also
+  keeps the answer for every later customer who asks something similar (see
+  [Saved answers](#saved-answers)); the saved text then shows under **Approved
+  answer**, with **Edit** and **Remove**.
 - **Conversations**: read only. Visitors (one per browser, 20 per page; the
   conversations from before visitors existed are one "No visitor" row), a visitor's
   conversations, and each conversation's messages.
 - **Documents**: the knowledge base. Changes data: **upload** a PDF and **delete** a
-  document (the processed file stays on disk).
+  document (the processed file stays on disk). Under the documents, **Saved answers**
+  lists the admin answers saved from Inquiries, with **Edit** and **Remove**.
 - **Settings**: the chat page texts and the store facts given to the bot. Changes
   data: **Save** (all changes at once, or none if the server refuses one). The
   maximum lengths in `src/settingsFields.js` copy `app/settings.py`: keep them in step.
