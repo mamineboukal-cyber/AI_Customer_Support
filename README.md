@@ -247,12 +247,17 @@ The admin routes have **no login yet**:
   (inquiry id, ledger id, topic, status). `by_admin` is `true` for a message a team
   member sent (`messages.by_admin`, migration 0011): today the delivered inquiry answer,
   still an `assistant` message with reply kind `normal`. 404 if unknown.
-- `GET /admin/settings`: every setting with its value, kind (`ui` or `store`) and
-  `updated_at`.
+- `GET /admin/settings`: every setting with its value, kind (`ui` or `store`),
+  `max_length`, `rule` and `updated_at`. `rule` is `null` (plain text), `single_line`
+  (no line breaks, the store facts) or `email` (`support_email`).
 - `PATCH /admin/settings` with `{"key": "new value", ...}`: changes several settings at
   once, all or nothing. Values are trimmed and must not be empty; an unknown key, an
   empty or too long value is refused with 422 and nothing is saved. The keys are fixed
-  in `app/settings.py`: they can be edited, never added or deleted.
+  in `app/settings.py`: they can be edited, never added or deleted. The 422 body is
+  `{"detail": "...", "errors": [{"key": "...", "reason": "..."}]}`: one entry per failing
+  key (empty when the body is not a JSON object). Reasons: `unknown_key`, `wrong_type`,
+  `empty`, `too_long`, `control_characters` (ui texts), `single_line` (store facts:
+  line break or control character), `invalid_email`.
 - `POST /admin/reports/weekly` with an optional `{"week_start": "YYYY-MM-DD",
   "replace": false}`: builds and saves the weekly report (see below). 409 if that week
   already has a report and `replace` is not true; 502 if the model's grouping is

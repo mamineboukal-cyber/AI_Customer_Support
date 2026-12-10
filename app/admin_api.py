@@ -25,8 +25,8 @@ MAX_REQUEST_BYTES = MAX_UPLOAD_BYTES + MULTIPART_SLACK
 NO_FILE = "no file: send the PDF in a form field named 'file'"
 
 
-def _error(status: int, detail: str) -> JSONResponse:
-    return JSONResponse({"detail": detail}, status_code=status)
+def _error(status: int, detail: str, **extra) -> JSONResponse:
+    return JSONResponse({"detail": detail, **extra}, status_code=status)
 
 
 class SizeLimitedRoute(APIRoute):
@@ -392,7 +392,7 @@ def update_settings(body: object = Body(..., examples=[{"support_hours": "Every 
     try:
         return {"settings": settings.update_settings(body)}
     except settings.SettingsError as e:
-        return _error(422, str(e))
+        return _error(422, str(e), errors=e.errors)
     except Exception as e:
         return _error(500, f"could not save the settings: {type(e).__name__}: {e}")
 

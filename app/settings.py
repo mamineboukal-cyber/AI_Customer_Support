@@ -17,6 +17,9 @@ class Setting:
     kind: str  # "ui" or "store"
     max_length: int
     default: str
+    # extra check on top of the length: "single_line" (no line breaks, store facts) or
+    # "email" (support_email); None for plain text
+    rule: str | None = None
 
 
 SETTINGS = {
@@ -33,15 +36,16 @@ SETTINGS = {
         "or start a new chat.",
     ),
     # store: given to the bot in its instructions
-    "store_name": Setting("store", 60, "MoroccoTech"),
+    "store_name": Setting("store", 60, "MoroccoTech", "single_line"),
     "store_about": Setting(
         "store", 600,
         "MoroccoTech is an online electronics store in Morocco. We sell computer and "
         "audio accessories and deliver across Morocco. Questions in this chat are "
         "answered by an AI assistant.",
+        "single_line",
     ),
-    "support_hours": Setting("store", 120, "Monday to Friday, 09:00-18:00 (Morocco time)"),
-    "support_email": Setting("store", 120, "support@moroccotech.example"),
+    "support_hours": Setting("store", 120, "Monday to Friday, 09:00-18:00 (Morocco time)", "single_line"),
+    "support_email": Setting("store", 120, "support@moroccotech.example", "email"),
 }
 
 UI_KEYS = tuple(k for k, s in SETTINGS.items() if s.kind == "ui")
@@ -49,26 +53,42 @@ STORE_KEYS = tuple(k for k, s in SETTINGS.items() if s.kind == "store")
 
 
 class SettingsError(ValueError):
-    """A PATCH that cannot be applied; nothing was written."""
+    """A PATCH that cannot be applied; nothing was written. `errors` is one
+    {"key", "reason"} per failing key (empty when the body was not an object).
+    Reasons: unknown_key, wrong_type, empty, too_long, control_characters,
+    single_line, invalid_email."""
+
+    def __init__(self, message, errors=()):
+        super().__init__(message)
+        self.errors = list(errors)
 
 
-def _problem(key, value):
-    """Why `value` cannot be stored under `key`, or None. `value` is already trimmed."""
+def _check(key, value):
+    """(reason, message) for why `value` cannot be stored under `key`, or None.
+    `value` is already trimmed."""
     setting = SETTINGS[key]
     if not value:
-        return f"{key}: must not be empty"
+        return "empty", f"{key}: must not be empty"
     if len(value) > setting.max_length:
-        return f"{key}: at most {setting.max_length} characters (got {len(value)})"
+        return "too_long", f"{key}: at most {setting.max_length} characters (got {len(value)})"
     # Store facts go into the bot's instructions: one line each, so a value cannot
     # lay out text that looks like a new section of the instructions. UI texts may
     # contain line breaks, nothing else invisible.
-    allowed = "" if setting.kind == "store" else "\n"
+    single_line = setting.rule in ("single_line", "email")
+    allowed = "" if single_line else "\n"
     if any(unicodedata.category(ch) == "Cc" and ch not in allowed for ch in value):
-        what = "line breaks or control characters" if setting.kind == "store" else "control characters"
-        return f"{key}: must not contain {what}"
-    if key == "support_email" and not _looks_like_email(value):
-        return f"{key}: must be an email address such as support@example.com"
+        if single_line:
+            return "single_line", f"{key}: must not contain line breaks or control characters"
+        return "control_characters", f"{key}: must not contain control characters"
+    if setting.rule == "email" and not _looks_like_email(value):
+        return "invalid_email", f"{key}: must be an email address such as support@example.com"
     return None
+
+
+def _problem(key, value):
+    """The message for why `value` cannot be stored under `key`, or None."""
+    found = _check(key, value)
+    return found[1] if found else None
 
 
 def _looks_like_email(value):
@@ -82,31 +102,37 @@ def validate(changes) -> dict:
     every problem at once."""
     if not isinstance(changes, dict) or not changes:
         raise SettingsError("send a JSON object of setting names to new values")
-    problems, clean = [], {}
+    problems, errors, clean = [], [], {}
     for key, value in changes.items():
         if key not in SETTINGS:
             problems.append(f"{key}: unknown setting (known: {', '.join(SETTINGS)})")
+            errors.append({"key": key, "reason": "unknown_key"})
         elif not isinstance(value, str):
             problems.append(f"{key}: must be a string")
+            errors.append({"key": key, "reason": "wrong_type"})
         else:
             value = value.replace("\r\n", "\n").strip()
-            problem = _problem(key, value)
-            if problem:
-                problems.append(problem)
+            found = _check(key, value)
+            if found:
+                errors.append({"key": key, "reason": found[0]})
+                problems.append(found[1])
             else:
                 clean[key] = value
     if problems:
-        raise SettingsError("; ".join(problems))
+        raise SettingsError("; ".join(problems), errors)
     return clean
 
 
 def list_settings() -> list[dict]:
-    """Every setting with its value, kind and updated_at, in the order of SETTINGS."""
+    """Every setting with its value, kind, max_length, rule and updated_at, in the order
+    of SETTINGS."""
     with _connect() as conn:
         rows = conn.execute("SELECT key, value, kind, updated_at FROM settings").fetchall()
     by_key = {key: (value, kind, at) for key, value, kind, at in rows}
     return [
-        {"key": key, "value": by_key[key][0], "kind": by_key[key][1], "updated_at": by_key[key][2]}
+        {"key": key, "value": by_key[key][0], "kind": by_key[key][1],
+         "max_length": SETTINGS[key].max_length, "rule": SETTINGS[key].rule,
+         "updated_at": by_key[key][2]}
         for key in SETTINGS if key in by_key
     ]
 
