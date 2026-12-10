@@ -91,7 +91,8 @@ def test_saved_answer_answers_a_later_customer(memory_db):
         "INSERT INTO admin_inquiries (unanswered_question_id, conversation_id) VALUES (%s, %s)",
         (ledger, conversation),
     )
-    answer_inquiry(ledger, ADMIN_ANSWER, save_to_knowledge=True)
+    results = answer_inquiry(ledger, ADMIN_ANSWER, save_to_knowledge=True)
+    assert results.saved_to_knowledge, results.save_skipped_reason  # the answer covers it
     time.sleep(10)  # free-tier rate limit
 
     turn = chat_turn("Do regular customers get any discount or rewards?")

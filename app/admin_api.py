@@ -213,7 +213,11 @@ def answer(ledger_id: str, body: AnswerRequest):
         return _error(500, f"could not answer the inquiry: {type(e).__name__}: {e}")
     return {
         "ledger_id": number,
-        "saved_to_knowledge": body.save_to_knowledge,  # an error above means nothing was saved
+        # true only when the answer was actually saved (an error above saves nothing)
+        "saved_to_knowledge": results.saved_to_knowledge,
+        # why saving was asked but skipped (the answer does not cover the question,
+        # or no reply could be written); null when saved or not asked
+        "save_skipped_reason": results.save_skipped_reason,
         "delivered": sum(r.status == "delivered" for r in results),
         "total": len(results),
         "results": [

@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import STRINGS from "../strings";
 import { getInquiry } from "../api";
-import { formatDate, formatNumber } from "../format";
+import { formatDate } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
 import QuestionStatus from "../components/QuestionStatus";
-import Facts from "../components/Facts";
 import InquiryCard from "../components/InquiryCard";
 import AnswerForm from "../components/AnswerForm";
 import StatusActions from "../components/StatusActions";
@@ -36,32 +35,34 @@ export default function InquiryPage() {
 
       {q && (
         <>
-          <section className="card" aria-label={T.question}>
+          <section className="card summary" aria-label={T.question}>
             <blockquote className="topic">{q.topic}</blockquote>
-            <Facts
-              items={[
-                [T.factStatus, <><QuestionStatus status={q.status} /> <span className="muted small">{T.statusHelp[q.status]}</span></>],
-                [T.colWaiting, formatNumber(q.waiting)],
-                [T.colFrequency, formatNumber(q.frequency)],
-                [T.colFirst, formatDate(q.first_asked)],
-                [T.colLast, formatDate(q.last_asked)],
-                [T.factReviewed, q.reviewed_at ? formatDate(q.reviewed_at) : undefined],
-                [
-                  T.factApproved,
-                  q.approved_answer ? (
-                    <div className="approved">
-                      <span className="pre">{q.approved_answer}</span>
-                      <SavedAnswerActions
-                        answer={{ ledger_id: q.id, question: q.topic, answer: q.approved_answer }}
-                        onChanged={savedChanged}
-                      />
-                    </div>
-                  ) : (
-                    T.noApproved
-                  ),
-                ],
-              ]}
-            />
+            <div className="summary__line">
+              <QuestionStatus status={q.status} />
+              <span className="muted small">{T.statusHelp[q.status]}</span>
+            </div>
+            <ul className="summary__facts">
+              <li><strong>{T.waitingCount(q.waiting)}</strong></li>
+              {q.frequency !== q.inquiries.length && <li>{T.askedIn(q.frequency, q.inquiries.length)}</li>}
+              {q.reviewed_at && <li>{T.reviewedOn(formatDate(q.reviewed_at))}</li>}
+            </ul>
+            {q.approved_answer ? (
+              <div className="answer-block answer-block--accent">
+                <div className="answer-block__head">
+                  <span className="answer-block__label">{T.factApproved}</span>
+                  <span className="muted small">{T.approvedHelp}</span>
+                </div>
+                <blockquote className="answer-block__quote pre">{q.approved_answer}</blockquote>
+                <SavedAnswerActions
+                  answer={{ ledger_id: q.id, question: q.topic, answer: q.approved_answer }}
+                  onChanged={savedChanged}
+                />
+              </div>
+            ) : (
+              <p className="muted small summary__none">
+                {T.factApproved}: <span>{T.noApproved}</span>
+              </p>
+            )}
             {savedNotice && <Notice kind="success" onDismiss={() => setSavedNotice(null)}>{savedNotice}</Notice>}
           </section>
 

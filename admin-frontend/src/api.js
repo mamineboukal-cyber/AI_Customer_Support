@@ -125,7 +125,8 @@ export async function getInquiry(id) {
 }
 
 // POST /admin/inquiries/{id}/answer {text, save_to_knowledge?} -> {ledger_id,
-//   saved_to_knowledge, delivered, total, results: [{inquiry_id, conversation_id,
+//   saved_to_knowledge, save_skipped_reason (why saving was asked but skipped, or
+//   null; absent from older servers), delivered, total, results: [{inquiry_id, conversation_id,
 //   status: delivered|not_covered|failed|skipped, delivered, reply, reason}]}
 // save_to_knowledge is sent only when true: without it the server does exactly what
 // it did before saved answers existed.

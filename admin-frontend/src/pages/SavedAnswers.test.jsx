@@ -73,6 +73,34 @@ describe("answer form: save to the knowledge base", () => {
     expect(await screen.findByText(SAVED_TEXT)).toBeInTheDocument();
   });
 
+  it("when saving was skipped, the result says so and why, and never claims it was saved", async () => {
+    const reason = "the admin answer does not cover the question (no customer's reply could use it)";
+    server({
+      [DETAIL]: [json(200, QUESTION)],
+      [ANSWER]: [json(200, {
+        ...RESULT, delivered: 0, saved_to_knowledge: false, save_skipped_reason: reason,
+        results: [{ ...RESULT.results[0], status: "not_covered", delivered: false, reply: null,
+                    reason: "the admin answer does not cover the question" }],
+      })],
+    });
+    await typeAnswer();
+    await userEvent.click(screen.getByRole("checkbox", { name: SAVE_LABEL }));
+    await userEvent.click(within(await openSendDialog()).getByRole("button", { name: "Send to 1 customer" }));
+
+    const notice = await screen.findByText(`Not saved to the knowledge base: ${reason}.`);
+    expect(notice.closest(".notice")).toHaveClass("notice--info");
+    expect(screen.queryByText(/^Saved to the knowledge base/)).not.toBeInTheDocument();
+    expect(screen.getByText("Not covered")).toBeInTheDocument();
+  });
+
+  it("an older server without save_skipped_reason shows no skipped notice", async () => {
+    server({ [DETAIL]: [json(200, QUESTION)], [ANSWER]: [json(200, { ...RESULT, saved_to_knowledge: false })] });
+    await typeAnswer();
+    await userEvent.click(within(await openSendDialog()).getByRole("button", { name: "Send to 1 customer" }));
+    expect(await screen.findByText("Delivered to 1 of 1 waiting customer.")).toBeInTheDocument();
+    expect(screen.queryByText(/Not saved to the knowledge base/)).not.toBeInTheDocument();
+  });
+
   it("is disabled while sending", async () => {
     let finish;
     server({

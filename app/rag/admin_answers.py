@@ -1,11 +1,13 @@
 """Admin answer path: an admin answers one ledger question (unanswered_questions) and
 every conversation waiting on it (admin_inquiries, status 'waiting') gets a reply.
 
-Per conversation the model writes the reply first, outside any transaction; then one
-transaction stores the raw admin answer (answered_at) and, when the reply is usable,
-saves it as an assistant message and marks the inquiry delivered (delivered_at).
-The status guard `WHERE status = 'waiting'` means an inquiry is never answered or
-sent twice, even by two runs at once.
+The model first writes the reply for every waiting conversation, outside any
+transaction and without writing anything. Then one transaction marks the ledger row
+and (with save_to_knowledge, see below) saves the answer as knowledge. Then, per
+conversation, one transaction stores the raw admin answer (answered_at) and, when the
+reply is usable, saves it as an assistant message and marks the inquiry delivered
+(delivered_at). The status guard `WHERE status = 'waiting'` means an inquiry is never
+answered or sent twice, even by two runs at once.
 
 When the reply cannot be sent (model error, unusable reply, or the admin answer does
 not cover the question) the inquiry stays 'answered', nothing is saved in the
@@ -18,11 +20,13 @@ row that is already 'resolved' or 'ignored' is left as it is.
 
 With save_to_knowledge the admin answer is also saved as knowledge for later customers
 (app/rag/saved_answers.py): approved_answer, status 'resolved' and one searchable
-chunk. That happens in the same transaction that checks the question and marks it,
-BEFORE any reply is written, so it depends on the answer being valid (not empty, and
-within the saved-answer length limit), not on the deliveries: a failed or not-covered
-reply does not undo it, and a failed save (e.g. the embedding) writes nothing and
-sends nothing.
+chunk. It is saved only when the model judged that it covers the question for at
+least one waiting customer (a reply was written for them); otherwise saving is
+skipped and the result says why (save_skipped_reason): every reply was "not covered",
+or no reply could be written (model error, unusable reply), so coverage is unknown.
+The decision uses the replies the model writes anyway: no extra model call. The save
+runs in the same transaction as the ledger status change, BEFORE any reply is stored,
+so a failed save (e.g. the embedding) writes nothing and sends nothing.
 
 Sending the reply (WhatsApp) is not done here: answer_inquiry() returns the replies.
 """
@@ -80,6 +84,26 @@ class WaitingInquiry:
     frequency: int
     conversation_id: int
     created_at: datetime
+
+
+class AnswerResults(list):
+    """The Deliveries of one answer_inquiry() call (a list, as before), plus whether
+    the answer was saved as knowledge and, when saving was asked but skipped, why."""
+
+    def __init__(self, deliveries, saved_to_knowledge=False, save_skipped_reason=None):
+        super().__init__(deliveries)
+        self.saved_to_knowledge = saved_to_knowledge
+        self.save_skipped_reason = save_skipped_reason
+
+
+NOT_COVERED = "the admin answer does not cover the question"
+# save_skipped_reason: why the answer was not saved (shown after "Not saved to the
+# knowledge base: " in the dashboard)
+SKIP_NOT_COVERED = "the admin answer does not cover the question (no customer's reply could use it)"
+SKIP_UNKNOWN = (
+    "no reply could be written, so it is not known whether the answer covers the "
+    "question; retry the undelivered answers to save it"
+)
 
 
 @dataclass(frozen=True)
@@ -162,16 +186,22 @@ def _store(inquiry_id, conversation_id, admin_answer, reply, error=None):
         return True
 
 
-def _answer_one(inquiry_id, conversation_id, topic, admin_answer):
+def _compose(conversation_id, topic, admin_answer):
+    """(reply, status, error) for one conversation; writes nothing. status is
+    delivered (a usable reply), not_covered or failed."""
     try:
         history = get_history(conversation_id, HISTORY_LIMIT)
-        try:
-            reply = compose_reply(history, topic, admin_answer)
-            status, error = "delivered", None
-            if reply is None:
-                status, error = "not_covered", "the admin answer does not cover the question"
-        except Exception as e:
-            reply, status, error = None, "failed", str(e)
+        reply = compose_reply(history, topic, admin_answer)
+    except Exception as e:
+        return None, "failed", str(e)
+    if reply is None:
+        return None, "not_covered", NOT_COVERED
+    return reply, "delivered", None
+
+
+def _deliver(inquiry_id, conversation_id, admin_answer, composed):
+    reply, status, error = composed
+    try:
         if not _store(inquiry_id, conversation_id, admin_answer, reply, error):
             return Delivery(inquiry_id, conversation_id, "skipped",
                             error="no longer waiting (handled by another run)")
@@ -180,12 +210,24 @@ def _answer_one(inquiry_id, conversation_id, topic, admin_answer):
         return Delivery(inquiry_id, conversation_id, "failed", error=str(e))
 
 
+def _save_decision(composed):
+    """(save, skipped_reason) from the composed replies: save when at least one reply
+    was written (the model judged the answer covers that customer's question)."""
+    statuses = {status for _, status, _ in composed}
+    if "delivered" in statuses:
+        return True, None
+    if "not_covered" in statuses:
+        return False, SKIP_NOT_COVERED
+    return False, SKIP_UNKNOWN
+
+
 def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
     """Answer ledger question `ledger_id` for every conversation waiting on it.
-    Returns one Delivery per conversation. Raises AdminAnswerError, before writing
-    anything, for an empty answer, an unknown id, or no waiting inquiries, and with
-    save_to_knowledge for an answer too long to save. With save_to_knowledge the
-    answer is saved as knowledge first (see the module docstring)."""
+    Returns AnswerResults: one Delivery per conversation, plus saved_to_knowledge and
+    save_skipped_reason. Raises AdminAnswerError, before writing anything or calling
+    the model, for an empty answer, an unknown id, or no waiting inquiries, and with
+    save_to_knowledge for an answer too long to save. See the module docstring for
+    the order of the steps and when the answer is saved."""
     if not (admin_answer or "").strip():
         raise AdminAnswerError("the admin answer is empty", "empty")
     to_save = None
@@ -196,7 +238,7 @@ def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
             raise AdminAnswerError(str(e), "invalid") from e
     with _connect() as conn:
         row = conn.execute(
-            "SELECT question FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,)
+            "SELECT question FROM unanswered_questions WHERE id = %s", (ledger_id,)
         ).fetchone()
         if row is None:
             raise AdminAnswerError(f"ledger question {ledger_id} does not exist", "not_found")
@@ -206,19 +248,33 @@ def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
             "WHERE unanswered_question_id = %s AND status = 'waiting' ORDER BY id",
             (ledger_id,),
         ).fetchall()
-        if not waiting:
-            raise AdminAnswerError(
-                f"no waiting inquiries for ledger question {ledger_id}", "nothing_waiting"
-            )
+    if not waiting:
+        raise AdminAnswerError(
+            f"no waiting inquiries for ledger question {ledger_id}", "nothing_waiting"
+        )
+
+    # 1. every reply, nothing written yet
+    composed = [_compose(c, topic, admin_answer) for _, c in waiting]
+
+    # 2. one transaction: the ledger status and, if decided, the saved answer
+    save, skipped_reason = _save_decision(composed) if to_save is not None else (False, None)
+    with _connect() as conn:
+        conn.execute("SELECT 1 FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,))
         conn.execute(
             "UPDATE unanswered_questions SET status = 'reviewed', reviewed_at = now() "
             "WHERE id = %s AND status IN ('pending', 'reviewed')",
             (ledger_id,),
         )
-        if to_save is not None:
-            # same transaction: if saving fails, the status change above is undone too
+        if save:
+            # same transaction: if saving fails, the status change above is undone too,
+            # and no reply below is stored
             saved_answers.write(conn, ledger_id, topic, to_save)
-    return [_answer_one(i, c, topic, admin_answer) for i, c in waiting]
+
+    # 3. store (send) each reply
+    deliveries = [
+        _deliver(i, c, admin_answer, result) for (i, c), result in zip(waiting, composed)
+    ]
+    return AnswerResults(deliveries, save, skipped_reason)
 
 
 # --- dashboard: reading the ledger, ignoring a question, re-queueing failures ------
