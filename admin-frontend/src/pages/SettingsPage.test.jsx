@@ -72,6 +72,48 @@ describe("settings", () => {
     expect(screen.getByRole("button", { name: "Save changes" })).toBeEnabled();
   });
 
+  it("warns in words near the limit, and shows the latest change once per card", async () => {
+    const settings = SETTINGS.map((s) =>
+      s.key === "welcome_message" ? { ...s, updated_at: "2026-12-05T09:00:00+00:00" } : s,
+    );
+    server({ [GET]: [json(200, { settings })] });
+    await openSettings();
+    const name = screen.getByLabelText("Bot name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "x".repeat(36));
+    expect(counterOf("Bot name")).toHaveTextContent("36 / 40 (near the limit)");
+    expect(counterOf("Bot name")).toHaveClass("counter--near");
+
+    const ui = screen.getByRole("heading", { name: "Chat page texts" }).closest("section");
+    const store = screen.getByRole("heading", { name: "Store facts" }).closest("section");
+    expect(within(ui).getAllByText(/^Last changed/)).toHaveLength(1);
+    expect(within(ui).getByText(/^Last changed/)).toHaveTextContent("Dec 5, 2026");
+    expect(within(store).getAllByText(/^Last changed/)).toHaveLength(1);
+  });
+
+  it("previews the chat page texts as they are typed, before saving", async () => {
+    const s = server({ [GET]: [json(200, { settings: SETTINGS })] });
+    await openSettings();
+    const preview = within(screen.getByRole("region", { name: "Preview (not saved yet)" }));
+    expect(preview.getByText("Zelli")).toBeInTheDocument();
+    expect(preview.getByText("Hi! I'm Zelli, how can I help you today?")).toBeInTheDocument();
+    expect(preview.getByText("Handoff reply")).toBeInTheDocument();
+    expect(preview.getByText("Sorry, I could not answer that.")).toBeInTheDocument();
+    expect(preview.getByText("Error reply")).toBeInTheDocument();
+    expect(preview.getByText("Sorry, something went wrong.")).toBeInTheDocument();
+    expect(preview.queryAllByRole("textbox")).toHaveLength(0);
+
+    await userEvent.type(screen.getByLabelText("Bot name"), " Bot");
+    const welcome = screen.getByLabelText("Welcome message");
+    await userEvent.clear(welcome);
+    await userEvent.type(welcome, "Welcome to the shop!");
+    fireEvent.change(screen.getByLabelText("Handoff notice"), { target: { value: "A person will reply soon." } });
+    expect(preview.getByText("Zelli Bot")).toBeInTheDocument();
+    expect(preview.getByText("Welcome to the shop!")).toBeInTheDocument();
+    expect(preview.getByText("A person will reply soon.")).toBeInTheDocument();
+    expect(s.count(PATCH)).toBe(0); // nothing is sent by previewing
+  });
+
   it("enables Save only when something changed", async () => {
     server({ [GET]: [json(200, { settings: SETTINGS })] });
     await openSettings();
@@ -83,6 +125,72 @@ describe("settings", () => {
     expect(screen.getByText("1 setting changed, not saved yet.")).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText("Bot name"), "{Backspace}");
     expect(save).toBeDisabled();
+  });
+
+  it("marks each changed field and counts them in the save bar", async () => {
+    server({ [GET]: [json(200, { settings: SETTINGS })] });
+    await openSettings();
+    const row = (label) => screen.getByLabelText(label).closest(".field");
+    expect(screen.queryByText("Changed")).not.toBeInTheDocument();
+
+    await userEvent.type(screen.getByLabelText("Bot name"), "!");
+    await userEvent.type(screen.getByLabelText("Support hours"), "!");
+    expect(screen.getByText("2 settings changed, not saved yet.")).toBeInTheDocument();
+    expect(within(row("Bot name")).getByText("Changed")).toBeInTheDocument();
+    expect(within(row("Support hours")).getByText("Changed")).toBeInTheDocument();
+    expect(row("Bot name")).toHaveClass("field--changed");
+    expect(within(row("Store name")).queryByText("Changed")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Changed")).toHaveLength(2);
+
+    // typing the saved value back is not a change
+    await userEvent.type(screen.getByLabelText("Support hours"), "{Backspace}");
+    expect(screen.getByText("1 setting changed, not saved yet.")).toBeInTheDocument();
+    expect(row("Support hours")).not.toHaveClass("field--changed");
+  });
+
+  it("discards the changes without a request", async () => {
+    const s = server({ [GET]: [json(200, { settings: SETTINGS })] });
+    await openSettings();
+    const discard = screen.getByRole("button", { name: "Discard changes" });
+    expect(discard).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText("Bot name"), " 2");
+    const email = screen.getByLabelText("Support email");
+    await userEvent.clear(email);
+    await userEvent.type(email, "help@example.com");
+    expect(discard).toBeEnabled();
+    expect(within(screen.getByRole("region", { name: "Preview (not saved yet)" })).getByText("Zelli 2")).toBeInTheDocument();
+
+    await userEvent.click(discard);
+    expect(screen.getByLabelText("Bot name")).toHaveValue("Zelli");
+    expect(email).toHaveValue("support@moroccotech.example");
+    expect(screen.getByText("No changes to save.")).toBeInTheDocument();
+    expect(screen.queryByText("Changed")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    expect(discard).toBeDisabled();
+    expect(within(screen.getByRole("region", { name: "Preview (not saved yet)" })).getByText("Zelli")).toBeInTheDocument();
+    expect(s.count(PATCH)).toBe(0);
+    expect(s.count(GET)).toBe(1);
+
+    // nothing left to lose: leaving does not warn
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it("disables Discard while saving", async () => {
+    let finish;
+    server({
+      [GET]: [json(200, { settings: SETTINGS })],
+      [PATCH]: [() => new Promise((resolve) => (finish = resolve))],
+    });
+    await openSettings();
+    await userEvent.type(screen.getByLabelText("Bot name"), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(screen.getByRole("button", { name: "Discard changes" })).toBeDisabled();
+    finish(json(200, { settings: withValue("bot_name", "Zelli!") }));
+    expect(await screen.findByText("Saved: Bot name.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Discard changes" })).toBeDisabled();
   });
 
   it("saves only the changed keys and shows success", async () => {
