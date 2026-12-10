@@ -8,6 +8,7 @@ export const SETTING_FIELDS = {
   welcome_message: { multiline: true, rows: 2 },
   handoff_notice: { multiline: true, rows: 2 },
   error_message: { multiline: true, rows: 2 },
+  waiting_human_notice: { multiline: true, rows: 2 },
   store_name: { multiline: false },
   store_about: { multiline: true, rows: 3 },
   support_hours: { multiline: false },

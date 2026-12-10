@@ -248,6 +248,21 @@ export async function getConversation(id) {
   return data;
 }
 
+// POST /admin/conversations/{id}/messages {text} -> {message, mode: "human", previous_mode}.
+//   400 {detail} for empty or over-long text, 404 for an unknown id.
+export async function sendAdminMessage(id, text) {
+  const data = await sendJson(`/admin/conversations/${encodeURIComponent(id)}/messages`, "POST", { text });
+  if (data?.mode !== "human") throw unexpected();
+  return data;
+}
+
+// POST /admin/conversations/{id}/return-to-bot -> {conversation_id, previous_mode, mode: "bot", changed}
+export async function returnToBot(id) {
+  const data = await sendJson(`/admin/conversations/${encodeURIComponent(id)}/return-to-bot`, "POST");
+  if (data?.mode !== "bot") throw unexpected();
+  return data;
+}
+
 // --- settings (app.settings) ---
 // GET /admin/settings -> {settings: [{key, value, kind: ui|store, max_length, rule, updated_at}]}
 //   rule is null, "single_line" or "email"

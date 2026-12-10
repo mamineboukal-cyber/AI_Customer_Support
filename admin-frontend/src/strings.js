@@ -315,6 +315,26 @@ const STRINGS = {
     messagesTitle: (n) => `Messages (${n})`,
     inquiriesTitle: "Inquiries raised in this conversation",
     noInquiries: "None.",
+
+    mode: "Mode",
+    replyTitle: "Reply to the customer",
+    replyLabel: "Your message",
+    replyHint: "The customer sees it in their chat as a message from the support team. The bot stays silent until you return the conversation to it.",
+    replyCounter: (n, max) => `${n} / ${max}`,
+    replyOver: "over the limit",
+    send: "Send",
+    sending: "Sending…",
+    sendError: (reason) => reason,
+    sent: "Message sent. The customer now sees a team member replying.",
+    returnToBot: "Return to bot",
+    returnTitle: "Return this conversation to the bot?",
+    returnBody: "The bot will answer the customer's next message.",
+    returning: "Returning…",
+    returnDone: (changed, previous) =>
+      changed
+        ? `Returned to the bot (it was: ${STRINGS.conversations.modes[previous] ?? previous}). It will answer the customer's next message.`
+        : "Nothing changed: the conversation was already with the bot.",
+    returnError: (reason) => `Not returned: ${reason}`,
   },
 
   settings: {
@@ -332,6 +352,7 @@ const STRINGS = {
       welcome_message: "Welcome message",
       handoff_notice: "Handoff notice",
       error_message: "Error message",
+      waiting_human_notice: "Waiting notice",
       store_name: "Store name",
       store_about: "About the store",
       support_hours: "Support hours",
@@ -343,6 +364,7 @@ const STRINGS = {
       handoff_notice: "Chat page: the bot's reply when it cannot answer and hands the question over.",
       error_message:
         "Chat page: the bot's reply when something goes wrong on the server, also shown when the page cannot reach the server.",
+      waiting_human_notice: "Chat page: shown while a customer waits for the support team.",
       store_name: "Bot instructions: the store's name.",
       store_about: "Bot instructions: what the store is and what it sells.",
       support_hours: "Bot instructions: when the support team can be reached.",

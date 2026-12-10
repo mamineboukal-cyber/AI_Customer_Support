@@ -198,6 +198,11 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
   (visitor pages show it too). The sidebar badge and the Home card "Waiting for a human"
   show the `waiting_human` count (refreshed every 30 s while the tab is visible) and are
   hidden on an older server without that route.
+  A conversation page has a reply box (**Send** posts a message as the support team and
+  puts the conversation in human mode) and, outside bot mode, **Return to bot** (after a
+  confirmation; the bot answers the customer's next message). The page refreshes itself
+  every 5 s while the tab is visible, without touching the text being typed. Settings
+  has the new "Waiting notice" text shown to customers waiting for the team.
   Messages an admin sent are labelled **Admin**; a reply badge shows only for a handoff or an error.
   On an inquiry, the message that raised the question is marked "Raised this question" when the server linked it, and "Probably raised this question (matched by time)" otherwise. An older server without these fields looks as before.
 - **Documents**: the knowledge base. Changes data: **upload** a PDF and **delete** a

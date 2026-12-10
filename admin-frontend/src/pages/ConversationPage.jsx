@@ -8,16 +8,24 @@ import RequestStatus from "../components/RequestStatus";
 import Facts from "../components/Facts";
 import MessageList from "../components/MessageList";
 import Badge from "../components/Badge";
+import ModeBadge from "../components/ModeBadge";
+import ReplyBox from "../components/ReplyBox";
+import ReturnToBot from "../components/ReturnToBot";
+import useLiveRefresh from "../useLiveRefresh";
 
 const T = STRINGS.conversations;
 const I = STRINGS.inquiries;
 const TONES = { waiting: "warning", answered: "danger", delivered: "success" };
 
-// /conversations/:id: every message in order, and the inquiries raised in it. Read only.
+// /conversations/:id: every message in order, and the inquiries raised in it, with a reply
+// box and "Return to bot" for the handoff. Refreshes itself every few seconds.
 export default function ConversationPage() {
   const { id } = useParams();
   const request = useRequest(() => getConversation(id), [id]);
-  const c = request.data;
+  // The first load shows the loading state; later refreshes are silent.
+  const live = useLiveRefresh(() => getConversation(id), request.data, id);
+  const c = live.data;
+  const refresh = live.refresh;
   const visitorPath = c ? `/conversations/visitors/${c.visitor_id ?? NO_VISITOR}` : "/conversations";
 
   return (
@@ -40,8 +48,10 @@ export default function ConversationPage() {
                 )],
                 [T.session, <span className="mono">{c.session_id}</span>],
                 [T.startedAt, formatDate(c.started_at)],
+                ...(c.mode ? [[T.mode, <ModeBadge mode={c.mode} />]] : []),
               ]}
             />
+            {c.mode && <ReturnToBot conversationId={c.id} showButton={c.mode !== "bot"} onDone={refresh} />}
           </section>
 
           <section className="card" aria-labelledby="inquiries-title">
@@ -64,6 +74,8 @@ export default function ConversationPage() {
             <h2 className="card__title" id="messages-title">{T.messagesTitle(c.messages.length)}</h2>
             <MessageList messages={c.messages} />
           </section>
+
+          <ReplyBox conversationId={c.id} onSent={refresh} />
         </>
       )}
     </>

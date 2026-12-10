@@ -75,7 +75,7 @@ describe("conversation view", () => {
     expect(screen.getByText(/stored as a bot message/)).toBeInTheDocument();
   });
 
-  it("links the inquiries and the visitor, and has no action that changes data", async () => {
+  it("links the inquiries and the visitor, and has no Return to bot button without a mode", async () => {
     server({ "GET /admin/conversations/40": [json(200, DETAIL)] });
     renderRoute("/conversations/40");
     expect(await screen.findByRole("link", { name: "do you sell ps5" })).toHaveAttribute("href", "/inquiries/7");
@@ -83,7 +83,8 @@ describe("conversation view", () => {
     expect(screen.getByRole("link", { name: VID })).toHaveAttribute("href", `/conversations/visitors/${VID}`);
     expect(screen.getByRole("link", { name: "← This visitor's conversations" })).toBeInTheDocument();
     const main = screen.getByRole("main");
-    expect(within(main).queryAllByRole("button")).toHaveLength(0);
+    // only the reply box's Send (this fixture has no mode)
+    expect(within(main).getAllByRole("button").map((b) => b.textContent)).toEqual(["Send"]);
   });
 
   it("links a conversation without a visitor to that group", async () => {
