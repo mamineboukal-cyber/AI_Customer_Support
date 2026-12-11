@@ -6,7 +6,7 @@ Embeddings: most tests use fake_embed below, a bag of words hashed into the 384
 dimensions and normalized, so cosine similarity is simply word overlap. That keeps
 them fast and exact (which chunk is closest is decided by shared words).
 test_real_model_finds_a_differently_worded_question uses the real embedding model
-(EMBEDDING_MODEL, multilingual-e5-small by default) for a question that shares
+(EMBEDDING_MODEL, paraphrase-multilingual-MiniLM-L12-v2 by default) for a question that shares
 no words with the saved one."""
 import hashlib
 import re

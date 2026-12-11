@@ -21,8 +21,8 @@ Orders below this amount may incur a shipping fee.
 
 
 def test_chunk_settings():
-    assert CHUNK_SIZE == 800
-    assert CHUNK_OVERLAP == 100
+    assert CHUNK_SIZE == 500
+    assert CHUNK_OVERLAP == 75
 
 
 def test_a_short_text_without_headings_is_one_chunk_kept_as_written():

@@ -7,7 +7,8 @@ exist in five languages, so the table shows how well each model crosses from Ara
 French or Darija to the English documents.
 
     python -m evaluation.embedding_benchmark
-    python -m evaluation.embedding_benchmark --models intfloat/multilingual-e5-small BAAI/bge-small-en-v1.5
+    python -m evaluation.embedding_benchmark --models intfloat/multilingual-e5-small \
+        sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
 
 Downloads the models on first use (Hugging Face). No API key needed.
 """

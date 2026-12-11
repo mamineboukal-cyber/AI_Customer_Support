@@ -7,13 +7,16 @@ alone then says what it is about, which helps both the vector and the keyword se
 and the model reading it. A section longer than CHUNK_SIZE is split again on
 paragraphs, lines, then words, with CHUNK_OVERLAP characters repeated between pieces.
 Text without headings (a PDF, say) is split the same way, without a path.
+
+CHUNK_SIZE is 500 characters (about 120 tokens of English) because the embedding model
+reads at most 128 tokens: the end of a longer chunk would not count in its vector.
 """
 import re
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-CHUNK_SIZE = 800
-CHUNK_OVERLAP = 100
+CHUNK_SIZE = 500
+CHUNK_OVERLAP = 75
 PATH_SEPARATOR = " > "
 
 _HEADING = re.compile(r"^(#{1,3})\s+(.+?)\s*#*\s*$")

@@ -1,11 +1,17 @@
 """The embedding model: text -> a 384-number vector, the same for the documents and for
 the questions, so that similar meanings are close.
 
-The default model, intfloat/multilingual-e5-small, was trained on about 100 languages:
-a question in Arabic, French or Darija finds an English passage without translation.
-E5 models expect a "query: " or "passage: " prefix, added here, never by the callers.
+The default model, sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2, was
+trained on about 50 languages: a question in Arabic, French or Darija finds an English
+passage without translation. It won the comparison on this knowledge base
+(evaluation/embedding_benchmark.py): right chunk first for 70% of the questions across
+the five languages, against 50% for intfloat/multilingual-e5-small and 35% for the old
+English-only BAAI/bge-small-en-v1.5, and it is the only one that finds Darija written in
+Latin letters. It reads at most 128 tokens of a text, so chunks are kept short
+(app/ingestion/chunk_documents.py).
 EMBEDDING_MODEL in .env picks another model; it must give 384 numbers (the column is
-vector(384)). Every chunk records the model that made its vector (embedding_model), and
+vector(384)). E5 models expect a "query: " or "passage: " prefix: it is added here for
+them, never by the callers. Every chunk records the model that made its vector (embedding_model), and
 search only compares vectors of the current model. After changing the model, run
 
     python -m app.embeddings.embedding
@@ -25,7 +31,9 @@ load_dotenv()
 
 log = logging.getLogger(__name__)
 
-MODEL_NAME = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-small")
+MODEL_NAME = os.getenv(
+    "EMBEDDING_MODEL", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+)
 BATCH_SIZE = 64
 
 

@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
-          key: ${{ runner.os }}-hf-multilingual-e5-small
+          key: ${{ runner.os }}-hf-paraphrase-multilingual-minilm
 
       # The schema comes only from the Alembic migrations. The round trip proves every
       # downgrade works too, then the DB is rebuilt at head for the tests.
@@ -133,19 +133,3 @@ jobs:
       - run: docker build -t moroccotech-api .
       - run: docker build -t moroccotech-chat frontend
       - run: docker build -t moroccotech-admin admin-frontend
-
-  # TEMPORARY: compare embedding models (removed after the choice)
-  embedding-benchmark:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-          cache: pip
-          cache-dependency-path: requirements*.txt
-      - run: |
-          pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -r requirements-dev.txt
-      - run: python -m evaluation.embedding_benchmark
-      - run: python -m evaluation._tmp_loyalty
