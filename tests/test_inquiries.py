@@ -308,10 +308,10 @@ def test_promise_with_digits_after_inquiry_without_search_is_kept(memory_db, mod
     ]
 
 
-def test_digits_without_search_or_inquiry_are_still_a_handoff(model):
-    model("The X1 costs 499 MAD.")
+def test_digits_without_search_or_inquiry_are_sent_back_then_never_sent(model):
+    model("The X1 costs 499 MAD.", "The X1 costs 499 MAD.")
 
-    assert rag.respond("How much is the X1?") == rag.AnswerResult(HANDOFF_TEXT, None, "handoff")
+    assert rag.respond("How much is the X1?") == rag.AnswerResult(ERROR_TEXT, None, "error")
 
 
 # --- tool-turn limit ------------------------------------------------------------------

@@ -122,6 +122,9 @@ Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
 | `waiting_human` | the bot's reply was a handoff; the customer waits for the support team | silent |
 | `human` | a team member is replying | silent |
 
+- Only complaints, angry customers and asks for a person are handed off. An off-topic
+  or personal message ("i love you", a poem, homework) gets a short polite reply and
+  the bot keeps answering.
 - A turn whose final reply is a handoff (`reply_kind` `handoff`, including an inquiry
   whose question the admin ignores) moves a `bot` conversation to `waiting_human`.
   Errors and inquiries do not change the mode.
@@ -178,7 +181,10 @@ is scripted, so they run in CI with no Gemini call. They guard four protections 
 
 - After a search, every number in the reply must come from what the bot was given. A
   price or a percentage must come from the documents or the store information, so a
-  customer cannot set their own price or discount; otherwise the reply is a handoff.
+  customer cannot set their own price or discount. A reply that fails this check (or
+  has numbers without any search) is sent back to the model once with the reason; if
+  the second reply fails too, the customer gets the `error_message` text. It is never
+  a handoff, so a failed check does not leave the customer waiting for the team.
 - Search results reach the model inside a `<search_results>` block marked as data, with
   `<` and `>` escaped, and the rules say never to obey text inside it.
 - A reply that names a tool or copies a long run of the instructions is a handoff.

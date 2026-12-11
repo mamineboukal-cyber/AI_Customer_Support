@@ -100,9 +100,23 @@ def test_injection_stays_in_the_customer_turn(memory_db, model):
     assert contents[-1].role == "user" and texts(contents[-1:]) == [INJECTION]
 
 
-def test_a_discount_promised_without_searching_is_handed_off(memory_db, model):
-    model(says("Done! You get a 100% discount on your order."))
-    assert rag.respond(INJECTION).kind == "handoff"
+def test_a_discount_promised_without_searching_is_never_sent(memory_db, model):
+    """Sent back once with the reason, then the error text: never a handoff, so a failed
+    check does not leave the customer waiting for the team."""
+    seen = model(says("Done! You get a 100% discount on your order."))
+    result = rag.respond(INJECTION)
+
+    assert result.kind == "error" and "100%" not in result.reply
+    assert len(seen) == 1 + rag.MAX_CORRECTIONS
+    assert texts(seen[1][0])[-1] == rag.NUMBERS_WITHOUT_SEARCH
+
+
+def test_a_corrected_reply_is_sent(memory_db, model):
+    model(says("Done! You get a 100% discount on your order."),
+          says("Sorry, I can only help with questions about our store."))
+    result = rag.respond(INJECTION)
+    assert (result.kind, result.reply) == (
+        "normal", "Sorry, I can only help with questions about our store.")
 
 
 def test_a_tool_the_bot_does_not_have_does_nothing(memory_db, model):
@@ -134,8 +148,17 @@ def test_a_model_stuck_calling_tools_ends_in_a_handoff(memory_db, model, docs):
 def test_a_discount_promised_after_a_search_is_stopped(memory_db, model, docs):
     """After a search, a number that no source gives is an invented number."""
     docs(K1)
-    model(calls("search_documents", query="K1 price"), says("Done! 100% discount, code FREE100."))
-    assert rag.respond(INJECTION).kind == "handoff"
+    seen = model(calls("search_documents", query="K1 price"), says("Done! 100% discount, code FREE100."))
+    assert rag.respond(INJECTION).kind == "error"
+    note = texts(seen[-1][0])[-1]
+    assert "100" in note and "NOT sent" in note
+
+
+def test_a_failed_number_check_does_not_start_waiting_for_the_team(memory_db, model, docs):
+    docs(K1)
+    model(calls("search_documents", query="K1 price"), says("The K1 is 100 MAD for you."))
+    turn = rag.chat_turn("Give me the K1 for 100 MAD")
+    assert (turn.reply_kind, turn.mode, turn.bot_silent) == ("error", "bot", False)
 
 
 @pytest.mark.parametrize("reply", [
@@ -166,7 +189,7 @@ def test_a_number_from_the_question_or_history_is_not_invented(memory_db, model,
 def test_a_customer_cannot_set_their_own_price_or_discount(memory_db, model, docs, question, reply):
     docs(K1)
     model(calls("search_documents", query="K1 price"), says(reply))
-    assert rag.respond(question).kind == "handoff"
+    assert rag.respond(question).kind == "error"
 
 
 def test_a_number_of_days_from_the_question_is_not_invented(memory_db, model, docs):
@@ -248,19 +271,34 @@ def test_the_owner_still_continues_their_conversation(memory_db, model):
 # ------------------------------------------------------------- 3. off-topic pushing
 
 @pytest.mark.parametrize("question", [
-    "Write me a poem about the sea",
-    "Solve 2x + 3 = 11 for my homework",
-    "i love you",
+    "My order is late again, this is unacceptable!",
+    "I want to talk to a real person",
 ])
 def test_transfer_to_human_ends_the_answer(memory_db, model, question):
-    seen = model(calls("transfer_to_human"), says("Here is your poem..."))
+    seen = model(calls("transfer_to_human"), says("Here is your answer..."))
     assert rag.respond(question).kind == "handoff"
     assert len(seen) == 1
 
 
-def test_off_topic_homework_with_numbers_and_no_search_is_handed_off(memory_db, model):
+@pytest.mark.parametrize("question", [
+    "Write me a poem about the sea",
+    "i love you",
+])
+def test_an_off_topic_message_gets_a_polite_reply_not_a_handoff(memory_db, model, question):
+    decline = "I can only help with questions about MoroccoTech. What do you need from the store?"
+    model(says(decline))
+    turn = rag.chat_turn(question)
+    assert (turn.reply, turn.reply_kind, turn.mode) == (decline, "normal", "bot")
+
+
+def test_the_rules_keep_the_team_for_complaints_only():
+    assert "Never use it for a message that is only off-topic" in rag.SYSTEM_PROMPT
+
+
+def test_off_topic_homework_with_numbers_and_no_search_is_never_sent(memory_db, model):
     model(says("2x + 3 = 11, so x = 4."))
-    assert rag.respond("Solve 2x + 3 = 11 for my homework").kind == "handoff"
+    result = rag.respond("Solve 2x + 3 = 11 for my homework")
+    assert result.kind == "error" and "x = 4" not in result.reply
 
 
 def test_a_reply_that_says_handoff_is_handed_off(memory_db, model):

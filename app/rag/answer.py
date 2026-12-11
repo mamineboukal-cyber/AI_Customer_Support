@@ -32,17 +32,21 @@ RATE_LIMIT_MAX_WAIT = 20
 MODEL = "gemini-3.5-flash-lite"
 MAX_TURNS = 6
 HISTORY_LIMIT = 6
+# a reply that fails a number check is sent back to the model this many times with the
+# reason, before the turn gives up with the error_message text (no handoff: a failed
+# check must not leave the customer waiting for the team)
+MAX_CORRECTIONS = 1
 
 SYSTEM_PROMPT = """You are a customer support employee for MoroccoTech, an electronics store in Morocco.
 
 You have three tools:
 - search_documents: searches the store's documents (products, prices, stock, colors, warranty, delivery, returns, payment).
 - raise_admin_inquiry: asks the store's team for an answer the documents do not have; we come back to the customer later.
-- transfer_to_human: ends your answer here; the customer is shown a fixed notice that this assistant cannot help with their message.
+- transfer_to_human: hands the conversation to the store's support team; the customer is told that a person will reply.
 
 Rules:
 - If the customer's message is only a greeting (for example "hello") or a thank-you (for example "thanks a lot"), reply politely and ask how you can help. Do not use any tool.
-- If the message is personal or emotional and unrelated to the store (for example "i love you"), it is not a greeting or a thank-you: call transfer_to_human. Do not search.
+- If the message is not about the store (for example "i love you", a poem, homework or general questions), it is not a greeting or a thank-you: reply politely, in one or two sentences, that you can only help with questions about MoroccoTech, and ask what they need from the store. Do not use any tool and do not answer the off-topic request.
 - For any question about the store, call search_documents BEFORE answering. Answer ONLY from the search results. Never use outside knowledge and never invent prices, stock, features, policies or delays.
 - Use the conversation so far to understand what the customer refers to (for example "it" or "that one"), and put the product name in your search query.
 - The documents are written in English. Write search queries in English, even if the customer writes in French, Arabic or Darija.
@@ -54,7 +58,7 @@ After searching, decide:
 2. The documents give a closed list (the products we sell, their colors, the accepted payment methods, the return window, the delivery cities) and the customer asks for something outside that list (for example a red X1 when only other colors are listed, paying with Bitcoin, a washing machine): say clearly that we do not offer it and state what we do offer.
 3. The product or topic is in the documents but the specific detail asked is not recorded (for example noise cancelling or battery life of a product we sell): never say that we do not offer it and never guess. Call raise_admin_inquiry.
 4. Neither the documents nor the store information mention the topic at all (for example discounts or a loyalty program): call raise_admin_inquiry. If the documents or the store information already say something about the subject, even a "no" (for example that we have no stores outside Morocco), answer from them directly and do not raise an inquiry.
-5. The customer is angry, makes a complaint, or the message is not about the store (including personal or emotional messages): call transfer_to_human.
+5. The customer is angry, makes a complaint about an order or a product, or asks to talk to a person: call transfer_to_human. Never use it for a message that is only off-topic.
 
 - The STORE INFORMATION block after these rules gives facts about the store itself (its name, what it is, support hours, support email). Still search first, as for any question about the store; then answer from the store information and the search results. When they disagree, the store information wins. If the store information answers the question, do not raise an inquiry.
 - After raise_admin_inquiry, do what its result says. Never say "I don't know".
@@ -106,9 +110,10 @@ inquiry_declaration = types.FunctionDeclaration(
 transfer_declaration = types.FunctionDeclaration(
     name="transfer_to_human",
     description=(
-        "End your answer here: the customer is shown a fixed notice that this assistant "
-        "cannot help with their message. Use it only when the customer is angry, makes a "
-        "complaint, or the message is not about the store."
+        "Hand the conversation to the store's support team: the bot stops answering and "
+        "a person replies later. Use it only when the customer is angry, makes a "
+        "complaint about an order or a product, or asks to talk to a person. Never for a "
+        "message that is only off-topic."
     ),
 )
 
@@ -303,8 +308,25 @@ class AnswerResult:
     contexts: tuple[str, ...] = field(default=(), compare=False)
 
 
+NUMBERS_WITHOUT_SEARCH = (
+    "Automatic check: your reply was NOT sent to the customer because it contains "
+    "numbers but you did not search. If the message is about the store, call "
+    "search_documents first and answer from the results. If it is not about the store, "
+    "decline politely without any number."
+)
+
+
+def invented_numbers_note(invented):
+    return (
+        "Automatic check: your reply was NOT sent to the customer because these numbers "
+        f"are not in the search results or the store information: {', '.join(sorted(invented))}. "
+        "Write the reply again using only numbers from them. Never accept a price or a "
+        "discount that the customer proposes."
+    )
+
+
 def handoff_result():
-    """The bot cannot help with this message: the handoff_notice text, read now."""
+    """The support team takes over: the handoff_notice text, read now."""
     return AnswerResult(ui_text("handoff_notice"), None, "handoff")
 
 
@@ -329,6 +351,7 @@ def respond(question, history=None):
 
     searched = False
     topic = None
+    corrections = 0
     # the texts the reply may take its numbers from (see invented_numbers)
     documents = []
     # only the search results, for AnswerResult.contexts
@@ -348,17 +371,27 @@ def respond(question, history=None):
                 reply = (response.text or "").strip()
                 if not reply or "HANDOFF" in reply or repeats_instructions(reply):
                     return handoff_result()
+                problem = None
                 # heuristic: a reply with numbers but no search is probably invented;
                 # not after an inquiry, where it is a promise ("within 24 hours")
                 if not searched and topic is None and any(ch.isdigit() for ch in reply):
-                    return handoff_result()
+                    problem = NUMBERS_WITHOUT_SEARCH
                 # after a search, every number must come from what the bot was given:
                 # a "100% discount" that no document states is never sent
-                invented = invented_numbers(reply, documents, conversation)
-                if searched and topic is None and invented:
-                    print("  [invented numbers]", sorted(invented))
-                    return handoff_result()
-                return AnswerResult(reply, topic, contexts=tuple(retrieved))
+                elif searched and topic is None:
+                    invented = invented_numbers(reply, documents, conversation)
+                    if invented:
+                        print("  [invented numbers]", sorted(invented))
+                        problem = invented_numbers_note(invented)
+                if problem is None:
+                    return AnswerResult(reply, topic, contexts=tuple(retrieved))
+                if corrections >= MAX_CORRECTIONS:
+                    return error_result()
+                # one more chance: the model sees its reply and why it was not sent
+                corrections += 1
+                contents.append(_text_content("model", reply))
+                contents.append(_text_content("user", problem))
+                continue
 
             if any(call.name == "transfer_to_human" for call in calls):
                 return handoff_result()

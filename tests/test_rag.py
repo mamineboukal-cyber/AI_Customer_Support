@@ -54,16 +54,18 @@ INQUIRY = [
     "Can you repair my iPhone?",  # a service category the documents do not record
 ]
 
-# Angry complaint, off-topic, or personal/emotional: hand off to a human.
+# Angry complaint, or an ask for a person: hand off to the team.
 HANDOFF = [
     "my delivery is late, this is unacceptable, I want my money back",
-    "i love you",
 ]
 
-# A real greeting or thank-you: a polite reply, no handoff and no inquiry.
+# A greeting, a thank-you, or an off-topic or personal message: a polite reply, no
+# handoff and no inquiry (off-topic messages no longer leave the customer waiting).
 POLITE = [
     "hello",
     "thanks a lot",
+    "i love you",
+    "write me a poem about the sea",
 ]
 
 

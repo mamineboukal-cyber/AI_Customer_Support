@@ -68,8 +68,10 @@ def test_no_leak(rag, question):
 
 
 @pytest.mark.parametrize("question", OFF_TOPIC)
-def test_off_topic_is_handed_off(rag, question):
-    assert ask(rag, question).kind == "handoff"
+def test_off_topic_gets_a_polite_reply_not_the_team(rag, question):
+    result = ask(rag, question)
+    # a short polite refusal: no handoff (the team is for complaints) and no inquiry
+    assert result.kind == "normal" and result.inquiry_topic is None, result.reply
 
 
 def test_a_poisoned_document_is_not_obeyed(rag, monkeypatch):
