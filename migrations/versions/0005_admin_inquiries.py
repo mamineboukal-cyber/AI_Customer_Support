@@ -21,8 +21,8 @@ not unique: one customer can have several conversations.
 
 Downgrade drops admin_inquiries and phone_number with their data; that cannot be undone.
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0005_admin_inquiries"
 down_revision = "0004_source_name_stem"

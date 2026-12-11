@@ -1,6 +1,7 @@
 """GET /chat/{session_id}/messages, and the handoff and error replies taken from the
 settings. Throwaway test DB (conftest.py); the model is scripted: no Gemini call."""
 import uuid
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import psycopg
@@ -216,15 +217,17 @@ def test_the_connection_is_read_only(chat_data, monkeypatch):
     seen = []
     real = memory._connect
 
+    @contextmanager
     def spy():
-        conn = real()
-        seen.append(conn)
-        return conn
+        with real() as conn:
+            yield conn
+            # read while the connection is still ours: the pool resets it afterwards
+            seen.append(conn.read_only)
 
     monkeypatch.setattr(memory, "_connect", spy)
     get(chat_data.session, chat_data.visitor)
 
-    assert [c.read_only for c in seen] == [True]
+    assert seen == [True]
 
 
 def test_an_admin_answer_appears_through_the_endpoint(chat_data, monkeypatch):

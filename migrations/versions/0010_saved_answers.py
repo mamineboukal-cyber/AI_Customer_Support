@@ -22,8 +22,8 @@ Downgrade deletes the saved-answer chunks (they cannot exist without the column)
 restores document_id NOT NULL. The text stays in unanswered_questions.approved_answer,
 a column that predates this migration.
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0010_saved_answers"
 down_revision = "0009_reports"

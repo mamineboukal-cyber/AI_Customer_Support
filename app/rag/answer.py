@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import time
@@ -5,21 +6,29 @@ from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
 from google import genai
-from google.genai import types
-from google.genai import errors
+from google.genai import errors, types
 
-from app.rag.inquiries import (
-    link_inquiry_message, normalize_question, record_inquiry, take_new_inquiry_id,
-)
 from app.rag.handoff import close_turn, open_turn
+from app.rag.inquiries import (
+    link_inquiry_message,
+    normalize_question,
+    record_inquiry,
+    take_new_inquiry_id,
+)
 from app.rag.memory import (
-    _connect, get_history, insert_message, open_conversation, session_owner,
+    _connect,
+    get_history,
+    insert_message,
+    open_conversation,
+    session_owner,
 )
 from app.rag.search import search
 from app.settings import store_block, store_facts, ui_text
 from app.tracing import as_documents, traceable, wrap_gemini
 
 load_dotenv()
+
+log = logging.getLogger(__name__)
 
 RETRY_CODES = (503, 504)
 MAX_ATTEMPTS = 3
@@ -183,7 +192,7 @@ def _retrieve(query):
 
 def _run_search(query):
     """Returns (the tool result for the model, the raw texts found)."""
-    print("  [search]", query)
+    log.info("search: %s", query)
     texts = [doc["page_content"] for doc in _retrieve(query)]
     return search_block(texts), texts
 
@@ -291,7 +300,7 @@ def _generate(contents, generate_config):
                 server_tries += 1
             else:
                 raise
-            print(f"Gemini {e.code}, retrying in {wait}s...")
+            log.warning("Gemini %s, retrying in %ss", e.code, wait)
             time.sleep(wait)
 
 
@@ -381,7 +390,7 @@ def respond(question, history=None):
                 elif searched and topic is None:
                     invented = invented_numbers(reply, documents, conversation)
                     if invented:
-                        print("  [invented numbers]", sorted(invented))
+                        log.warning("invented numbers: %s", sorted(invented))
                         problem = invented_numbers_note(invented)
                 if problem is None:
                     return AnswerResult(reply, topic, contexts=tuple(retrieved))
@@ -429,7 +438,7 @@ def respond(question, history=None):
         return handoff_result()
 
     except Exception as e:
-        print("Gemini error:", e)
+        log.exception("Gemini error: %s", e)
         return error_result()
 
 
@@ -492,7 +501,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
                 # the admin ignores this question: do not promise to come back
                 reply, kind = ui_text("handoff_notice"), "handoff"
         except Exception as e:
-            print("Could not record inquiry:", e)
+            log.exception("could not record the inquiry: %s", e)
             reply, kind = ui_text("error_message"), "error"
     # saved after answering, so `history` never contains the current question; the mode
     # change (a handoff starts waiting_human) is in the same transaction, row locked
@@ -508,7 +517,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
             # without the link it falls back to guessing by time
             link_inquiry_message(new_inquiry_id, user_message_id)
         except Exception as e:
-            print("Could not link inquiry to its message:", e)
+            log.exception("could not link the inquiry to its message: %s", e)
     return ChatTurn(reply, kind, session_id, visitor_id, user_message_id, reply_message_id,
                     mode)
 

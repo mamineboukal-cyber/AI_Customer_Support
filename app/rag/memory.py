@@ -1,23 +1,15 @@
-import os
-
-import psycopg
 from dotenv import load_dotenv
 
+from app.db import connect
 from app.rag.handoff import effective_mode
 
 load_dotenv()
 
 HISTORY_LIMIT = 6
 
-
-def _connect():
-    return psycopg.connect(
-        dbname=os.getenv("DATABASE_NAME"),
-        user=os.getenv("DATABASE_USER"),
-        password=os.getenv("DATABASE_PASSWORD"),
-        host=os.getenv("DATABASE_HOST"),
-        port=int(os.getenv("DATABASE_PORT")),
-    )
+# `with _connect() as conn:` is one transaction on a pooled connection (app/db.py). The
+# other modules import this name, so tests can replace it in one place per module.
+_connect = connect
 
 
 def _visitor(conn, visitor_id):
@@ -152,4 +144,4 @@ def messages_and_mode(session_id, visitor_id, after=0, limit=100, now=None):
         ).fetchall()
     keys = ("id", "role", "text", "created_at", "reply_kind", "by_admin")
     mode = effective_mode(*owned[1:])
-    return [dict(zip(keys, row)) for row in rows[:limit]], len(rows) > limit, mode
+    return [dict(zip(keys, row, strict=False)) for row in rows[:limit]], len(rows) > limit, mode

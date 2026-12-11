@@ -1,7 +1,7 @@
 """/admin/visitors and /admin/conversations routes, and the around-the-inquiry window of
 GET /admin/inquiries/{id}, against the throwaway test DB (conftest.py). No Gemini call."""
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
-T0 = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 MINUTE = timedelta(minutes=1)
 
 
@@ -322,7 +322,7 @@ def test_an_unknown_or_malformed_conversation_is_404(memory_db, bad):
 
 
 def test_reading_changes_nothing(people):
-    from tests.conftest import _connect, TEST_DB
+    from tests.conftest import TEST_DB, _connect
 
     db = _connect(TEST_DB)
     before = snapshot(db)

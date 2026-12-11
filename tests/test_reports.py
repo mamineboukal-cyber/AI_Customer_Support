@@ -1,7 +1,7 @@
 """Weekly report (app/reports.py, /admin/reports, python -m app.admin report) on the
 throwaway test DB (conftest.py). The model is scripted: no Gemini call."""
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 import psycopg
 import pytest
@@ -14,7 +14,7 @@ from app.main import app
 from app.reports import OTHER, THEME_MAX_CHARS, validate_grouping
 
 client = TestClient(app)
-UTC = timezone.utc
+UTC = UTC
 WEEK = date(2026, 11, 23)  # a Monday
 PREVIOUS = date(2026, 11, 16)
 # Around midday UTC every day is the same day in Casablanca (UTC+0 or UTC+1)
@@ -108,7 +108,8 @@ def week(rdb):
     return q
 
 
-GOOD = lambda q: {"groups": [
+def GOOD(q):
+    return {"groups": [
     {"theme": "Loyalty and rewards", "question_ids": [q["loyalty program"], q["points card"]]},
     {"theme": "Physical stores", "question_ids": [q["store in dubai"]]},
 ]}

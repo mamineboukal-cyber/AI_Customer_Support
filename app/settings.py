@@ -6,10 +6,13 @@ Migration 0008 creates the table and seeds these same defaults, 0013 adds
 waiting_human_notice (a test checks that the migrations and this file agree). Document uploads and deletes never touch this table.
 """
 import json
+import logging
 import unicodedata
 from dataclasses import dataclass
 
 from app.rag.memory import _connect
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -183,7 +186,7 @@ def store_facts() -> dict:
             ).fetchall()
         found = dict(rows)
     except Exception as e:
-        print("Could not read the store settings, using the defaults:", e)
+        log.warning("could not read the store settings, using the defaults: %s", e)
         found = {}
     return {key: found.get(key, SETTINGS[key].default) for key in STORE_KEYS}
 
@@ -200,7 +203,7 @@ def ui_text(key: str) -> str:
                 "SELECT value FROM settings WHERE key = %s AND kind = 'ui'", (key,)
             ).fetchone()
     except Exception as e:
-        print(f"Could not read the setting {key}, using the default:", e)
+        log.warning("could not read the setting %s, using the default: %s", key, e)
         row = None
     return row[0] if row else SETTINGS[key].default
 

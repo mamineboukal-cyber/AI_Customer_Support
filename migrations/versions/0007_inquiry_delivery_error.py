@@ -12,8 +12,8 @@ none: their reason was never stored.
 
 Downgrade drops the column and the stored reasons.
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0007_inquiry_delivery_error"
 down_revision = "0006_visitors_reply_kind"

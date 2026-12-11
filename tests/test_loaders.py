@@ -45,7 +45,7 @@ def test_non_ascii_round_trip(tmp_path):
 def test_crlf_and_bom_give_same_text_as_lf(tmp_path):
     lf = tmp_path / "lf.md"
     crlf = tmp_path / "crlf.md"
-    lf.write_bytes("line one\nline two\n".encode("utf-8"))
+    lf.write_bytes(b"line one\nline two\n")
     crlf.write_bytes("\ufeffline one\r\nline two\r\n".encode("utf-8"))
     assert load_text(crlf) == load_text(lf) == "line one\nline two"
 

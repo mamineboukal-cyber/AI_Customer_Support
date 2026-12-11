@@ -1,16 +1,30 @@
-import psycopg
-from pgvector.psycopg import register_vector
-from sentence_transformers import SentenceTransformer
+import logging
 import os
+from functools import lru_cache
+
+import psycopg
 from dotenv import load_dotenv
+from pgvector.psycopg import register_vector
 
 load_dotenv()
 
-model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+log = logging.getLogger(__name__)
+
+MODEL_NAME = "BAAI/bge-small-en-v1.5"
+
+
+@lru_cache(maxsize=1)
+def get_model():
+    """Loaded on first use, not at import: importing the app (tests, the admin command
+    line, a health check) no longer waits for the model to load."""
+    from sentence_transformers import SentenceTransformer
+
+    log.info("loading the embedding model %s", MODEL_NAME)
+    return SentenceTransformer(MODEL_NAME)
 
 
 def embedder(text):
-    return model.encode(text, normalize_embeddings=True)
+    return get_model().encode(text, normalize_embeddings=True)
 
 
 def get_conn():

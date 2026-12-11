@@ -1,8 +1,8 @@
 name: CI
 
+# Every push runs CI, so a branch is checked before it reaches main.
 on:
   push:
-    branches: [main]
   pull_request:
     branches: [main]
 
@@ -10,6 +10,17 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      # Same pinned ruff as requirements-dev.txt; rules live in pyproject.toml.
+      - run: pip install "$(grep '^ruff==' requirements-dev.txt)"
+      - run: ruff check --output-format=github .
+
   test:
     runs-on: ubuntu-latest
 
@@ -111,3 +122,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  # The three images build (API, chat page, admin dashboard). Nothing is pushed.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t moroccotech-api .
+      - run: docker build -t moroccotech-chat frontend
+      - run: docker build -t moroccotech-admin admin-frontend

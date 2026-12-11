@@ -14,6 +14,8 @@ from dotenv import load_dotenv
 from pgvector.psycopg import register_vector
 from sqlalchemy import URL, create_engine, pool
 
+from app.db import close_pools
+
 load_dotenv()
 
 TEST_DB = "moroccotech_ingest_test"
@@ -65,6 +67,8 @@ def migrate(test_db):
     with psycopg.connect(**_params(test_db), autocommit=True) as conn:
         conn.execute("TRUNCATE documents, document_chunks")
     _run_alembic(command.upgrade, "head")
+    # pooled connections remember the vector type of the schema they first saw
+    close_pools()
 
 
 @pytest.fixture(scope="session")
@@ -77,6 +81,7 @@ def test_db():
     _run_alembic(command.upgrade, "head")
 
     yield TEST_DB
+    close_pools()
     _admin(f"DROP DATABASE IF EXISTS {TEST_DB} WITH (FORCE)")
 
 

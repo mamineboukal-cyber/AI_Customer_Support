@@ -7,8 +7,7 @@ run out counts as "bot", and a non-bot mode without mode_updated_at counts as ru
 """
 import uuid
 
-from app.rag.handoff import (HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME,
-                             effective_mode, lock_mode)
+from app.rag.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME, effective_mode, lock_mode
 from app.rag.memory import _connect
 
 PREVIEW_CHARS = 100
@@ -90,7 +89,7 @@ def list_visitors(limit: int, offset: int) -> dict:
             "handoffs", "inquiries")
     visitors = []
     for row in rows:
-        entry = dict(zip(keys, row))
+        entry = dict(zip(keys, row, strict=False))
         entry["id"] = str(entry["id"]) if entry["id"] is not None else None
         visitors.append(entry)
     return {"total": total, "limit": limit, "offset": offset, "visitors": visitors}
@@ -123,7 +122,7 @@ def visitor_conversations(visitor):
             "handoffs", "inquiries", "preview")
     conversations = []
     for row in rows:
-        entry = dict(zip(keys, row))
+        entry = dict(zip(keys, row, strict=False))
         entry["session_id"] = str(entry["session_id"])
         conversations.append(entry)
     return {
@@ -210,7 +209,7 @@ def list_conversations(mode, limit: int, offset: int) -> dict:
             "preview")
     conversations = []
     for row in rows:
-        entry = dict(zip(keys, row))
+        entry = dict(zip(keys, row, strict=False))
         if entry["visitor_id"] is not None:
             entry["visitor_id"] = str(entry["visitor_id"])
         conversations.append(entry)

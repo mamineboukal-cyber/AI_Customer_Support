@@ -1,15 +1,32 @@
+import logging
+import os
+from contextlib import asynccontextmanager
+from uuid import UUID
+
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-from uuid import UUID
 from pydantic import BaseModel, Field
 
 from app.admin_api import router as admin_router
 from app.admin_conversations import MESSAGE_MAX_CHARS
+from app.db import close_pools
 from app.rag.answer import chat_turn
 from app.rag.memory import messages_and_mode
 from app.settings import ui_settings
 
-app = FastAPI()
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    yield
+    close_pools()
+
+
+app = FastAPI(title="MoroccoTech support bot", lifespan=lifespan)
 # No authentication yet: see README before exposing these routes.
 app.include_router(admin_router, prefix="/admin")
 

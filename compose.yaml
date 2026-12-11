@@ -1,5 +1,6 @@
-# Local Postgres + pgvector for MoroccoTech.
-# Credentials and the host port come from .env (see .env.example); nothing secret lives here.
+# MoroccoTech in containers. Credentials and ports come from .env (see .env.example).
+#   docker compose up --build    the whole app: chat on :8080, admin on :8081, API on :8000
+#   docker compose up -d db      only the database (what start.sh uses for local development)
 name: moroccotech
 
 services:
@@ -21,5 +22,41 @@ services:
       retries: 10
     restart: unless-stopped
 
+  api:
+    build: .
+    env_file: .env
+    environment:
+      # inside the compose network the database is the db service on its own port
+      DATABASE_HOST: db
+      DATABASE_PORT: 5432
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - hf-cache:/app/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+  chat:
+    build: frontend
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:8080:80"
+    restart: unless-stopped
+
+  admin:
+    build: admin-frontend
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:8081:80"
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  hf-cache:

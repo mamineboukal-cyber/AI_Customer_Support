@@ -23,8 +23,8 @@ normal. Past inquiry promises cannot be told apart from answers and stay normal.
 
 Downgrade drops visitors, visitor_id and reply_kind with their data; that cannot be undone.
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "0006_visitors_reply_kind"

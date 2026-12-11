@@ -178,8 +178,11 @@ def build_metrics():
     from ragas.embeddings import GoogleEmbeddings
     from ragas.llms import llm_factory
     from ragas.metrics.collections import (
-        AnswerRelevancy, ContextPrecisionWithReference, ContextRecall,
-        FactualCorrectness, Faithfulness,
+        AnswerRelevancy,
+        ContextPrecisionWithReference,
+        ContextRecall,
+        FactualCorrectness,
+        Faithfulness,
     )
 
     from app.rag.answer import MODEL

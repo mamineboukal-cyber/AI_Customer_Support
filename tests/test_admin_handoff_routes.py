@@ -1,7 +1,7 @@
 """Admin routes of the human handoff: list conversations by mode, the team's message,
 return-to-bot, and `mode` in the visitor and detail views. Throwaway test DB
 (conftest.py); the model must never be called."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -24,7 +24,7 @@ def no_model(monkeypatch):
 
 
 def now():
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def conv(db, mode="bot", updated=None, texts=("hello",), start=None):

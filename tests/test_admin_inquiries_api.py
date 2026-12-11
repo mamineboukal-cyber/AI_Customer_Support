@@ -1,21 +1,27 @@
 """/admin/inquiries routes against the throwaway test DB (conftest.py). The model is
 scripted (the `model` fixture of test_admin_answers.py): no Gemini call."""
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.rag import admin_answers
 from app.rag.inquiries import record_inquiry
+
 # Shared with the CLI tests: the same data helpers and the same scripted model.
 from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
-    ADMIN_ANSWER, ASKED, _conversation, _inquiry, _ledger, model, reply,
+    ADMIN_ANSWER,
+    ASKED,
+    _conversation,
+    _inquiry,
+    _ledger,
+    model,
+    reply,
 )
 
 client = TestClient(app)
-UTC = timezone.utc
+UTC = UTC
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 
 

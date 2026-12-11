@@ -74,7 +74,7 @@ def list_documents() -> list[dict]:
             """
         ).fetchall()
     keys = ("id", "name", "title", "category", "chunks", "created_at", "updated_at")
-    return [dict(zip(keys, row)) for row in rows]
+    return [dict(zip(keys, row, strict=False)) for row in rows]
 
 
 def delete_document(document_id: int) -> bool:

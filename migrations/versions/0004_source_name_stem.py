@@ -12,8 +12,8 @@ is changed: decide which one to keep first.
 Downgrade changes nothing: the removed extensions cannot be recovered, and the
 constraints from 0002/0003 accept stems as they are.
 """
-from alembic import context, op
 import sqlalchemy as sa
+from alembic import context, op
 
 revision = "0004_source_name_stem"
 down_revision = "0003_source_name_lowercase"

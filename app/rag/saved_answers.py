@@ -86,7 +86,7 @@ _COLUMNS = "q.id, q.question, q.approved_answer, coalesce(c.created_at, q.review
 
 
 def _item(row):
-    return dict(zip(("ledger_id", "question", "answer", "updated_at"), row))
+    return dict(zip(("ledger_id", "question", "answer", "updated_at"), row, strict=False))
 
 
 def _read(conn, ledger_id):

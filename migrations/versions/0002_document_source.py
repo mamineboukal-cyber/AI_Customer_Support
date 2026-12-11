@@ -9,8 +9,8 @@ update). content_hash is the sha256 hex digest of its text (same hash = skip).
 Both are NOT NULL: on a table that already has rows this migration would fail and
 need a backfill step; the new database starts empty, so none is written here.
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0002_document_source"
 down_revision = "0001_initial"

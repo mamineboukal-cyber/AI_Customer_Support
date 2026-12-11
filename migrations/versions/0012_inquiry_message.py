@@ -13,8 +13,8 @@ link after it saves the user message:
 
 Downgrade drops the index and the column; the links are lost (the inquiries stay).
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0012_inquiry_message"
 down_revision = "0011_admin_messages"

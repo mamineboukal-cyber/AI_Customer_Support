@@ -98,7 +98,8 @@ def test_answers_are_saved_and_errors_asked_again(tmp_path):
         rag.AnswerResult("Sorry, something went wrong.", None, "error"),
         rag.AnswerResult("Oui, 8 en stock.", contexts=("Stock: 8",)),
     ])
-    respond = lambda question: next(replies)
+    def respond(question):
+        return next(replies)
 
     run_ragas.run_answers(items, respond, delay=0, out=out)
     run_ragas.run_answers(items, respond, delay=0, out=out)  # only the error again

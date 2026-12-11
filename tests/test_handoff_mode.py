@@ -2,7 +2,7 @@
 waiting_human, the bot is silent outside bot mode, and it resumes after the team has
 been inactive long enough. Throwaway test DB (conftest.py); the model is replaced, and
 in silent turns any model call fails the test."""
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import psycopg
 import pytest
@@ -16,7 +16,7 @@ from app.settings import SETTINGS
 
 client = TestClient(app)
 
-T = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
+T = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 NOTICE = SETTINGS["waiting_human_notice"].default
 DURATIONS = [("waiting_human", WAITING_HUMAN_RESUME), ("human", HUMAN_SILENCE_RESUME)]
 

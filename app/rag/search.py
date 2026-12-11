@@ -1,18 +1,17 @@
-from app.embeddings.embedding import embedder, get_conn
+from app.db import connect
+from app.embeddings.embedding import embedder
 
 THRESHOLD = 0.38
 
 
 def search(question, limit=3):
-    conn = get_conn()
     vec = embedder(question)
-
-    rows = conn.execute(
-        "SELECT content, embedding <=> %s AS distance "
-        "FROM document_chunks ORDER BY distance LIMIT %s",
-        (vec, limit),
-    ).fetchall()
-    conn.close()
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT content, embedding <=> %s AS distance "
+            "FROM document_chunks ORDER BY distance LIMIT %s",
+            (vec, limit),
+        ).fetchall()
 
     results = []
     for row in rows:

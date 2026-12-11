@@ -272,7 +272,7 @@ def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
 
     # 3. store (send) each reply
     deliveries = [
-        _deliver(i, c, admin_answer, result) for (i, c), result in zip(waiting, composed)
+        _deliver(i, c, admin_answer, result) for (i, c), result in zip(waiting, composed, strict=False)
     ]
     return AnswerResults(deliveries, save, skipped_reason)
 
@@ -291,7 +291,7 @@ _QUESTION_COLUMNS = """
 
 def _question(row):
     keys = ("id", "topic", "status", "frequency", "waiting", "first_asked", "last_asked")
-    return dict(zip(keys, row))
+    return dict(zip(keys, row, strict=False))
 
 
 def list_questions(include_all=False):

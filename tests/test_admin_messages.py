@@ -6,7 +6,12 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.rag.admin_answers import answer_inquiry
 from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
-    ADMIN_ANSWER, _conversation, _inquiry, _ledger, model, reply,
+    ADMIN_ANSWER,
+    _conversation,
+    _inquiry,
+    _ledger,
+    model,
+    reply,
 )
 from tests.test_new_messages import add, new_conversation, new_visitor
 

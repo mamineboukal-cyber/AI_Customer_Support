@@ -11,8 +11,8 @@ fact; tests check that they match app/settings.py.
 
 Downgrade drops the table and any edited values.
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0008_settings"
 down_revision = "0007_inquiry_delivery_error"

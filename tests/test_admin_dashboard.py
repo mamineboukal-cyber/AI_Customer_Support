@@ -1,9 +1,8 @@
 """GET /admin/stats, GET /admin/documents, DELETE /admin/documents/{id} against the
 throwaway test DB (conftest.py). No Gemini call anywhere."""
 import hashlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -12,7 +11,7 @@ from app.admin_data import DASHBOARD_TIME_ZONE, stats
 from app.main import app
 
 client = TestClient(app)
-UTC = timezone.utc
+UTC = UTC
 
 
 def at(text):

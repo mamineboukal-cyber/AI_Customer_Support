@@ -307,7 +307,7 @@ def list_reports() -> list[dict]:
             "FROM reports ORDER BY week_start DESC, id DESC"
         ).fetchall()
     keys = ("id", "week_start", "week_end", "created_at", "groups", "inquiries")
-    return [dict(zip(keys, row)) for row in rows]
+    return [dict(zip(keys, row, strict=False)) for row in rows]
 
 
 def get_report(report_id: int):

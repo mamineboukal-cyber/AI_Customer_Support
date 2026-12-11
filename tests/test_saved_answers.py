@@ -17,10 +17,17 @@ from fastapi.testclient import TestClient
 
 from app import admin_data
 from app.main import app
-from app.rag import admin_answers, saved_answers, search as search_module
+from app.rag import admin_answers, saved_answers
+from app.rag import search as search_module
 from app.rag.inquiries import record_inquiry
 from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
-    ADMIN_ANSWER, ASKED, _conversation, _inquiry, _ledger, model, reply,
+    ADMIN_ANSWER,
+    ASKED,
+    _conversation,
+    _inquiry,
+    _ledger,
+    model,
+    reply,
 )
 
 client = TestClient(app)

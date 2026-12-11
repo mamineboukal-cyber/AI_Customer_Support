@@ -24,8 +24,8 @@ false.
 
 Downgrade drops the column and its CHECK; the marking is lost (the messages stay).
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0011_admin_messages"
 down_revision = "0010_saved_answers"

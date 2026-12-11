@@ -1,6 +1,6 @@
 """Schema checks: run against the throwaway test DB that conftest.py builds from empty
 with `alembic upgrade head`, so every run also proves the migrations work from scratch."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import psycopg
 import pytest
@@ -94,7 +94,7 @@ def test_0004_refuses_rows_that_would_merge(db, migrate):
 
 # --- 0005: admin_inquiries and conversations.phone_number ---------------------------
 
-NOW = datetime.now(timezone.utc)
+NOW = datetime.now(UTC)
 
 
 def _conversation(conn, phone=None):
@@ -572,12 +572,12 @@ def test_0011_backfills_only_delivered_admin_replies_and_goes_down_and_up(db, mi
     _message(db, other, "assistant", "same time, other conversation", "normal")
     _message(db, cid, "assistant", "we will check", "inquiry")
     _inquiry(db, ledger, cid, status="delivered", admin_answer="a",
-             answered_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
-             delivered_at=datetime(2026, 1, 1, tzinfo=timezone.utc))
+             answered_at=datetime(2026, 1, 1, tzinfo=UTC),
+             delivered_at=datetime(2026, 1, 1, tzinfo=UTC))
     db.execute("UPDATE messages SET created_at = %s WHERE id = %s",
-               (datetime(2026, 1, 1, tzinfo=timezone.utc), admin_id))
+               (datetime(2026, 1, 1, tzinfo=UTC), admin_id))
     db.execute("UPDATE messages SET created_at = %s WHERE content = 'same time, other conversation'",
-               (datetime(2026, 1, 1, tzinfo=timezone.utc),))
+               (datetime(2026, 1, 1, tzinfo=UTC),))
 
     migrate(command.upgrade, "0011_admin_messages")
 

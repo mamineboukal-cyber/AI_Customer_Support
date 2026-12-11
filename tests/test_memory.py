@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 
 import app.rag.answer as rag
-from app.settings import SETTINGS, STORE_KEYS
 from app.rag import memory
 from app.rag.memory import get_history, get_or_create_conversation, save_message
+from app.settings import SETTINGS, STORE_KEYS
 
 HANDOFF_TEXT = SETTINGS["handoff_notice"].default
 ERROR_TEXT = SETTINGS["error_message"].default

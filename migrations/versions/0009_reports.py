@@ -11,8 +11,8 @@ week_end is the Sunday of that week (CHECK: week_start + 6 days).
 
 Downgrade drops the table and every saved report.
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "0009_reports"

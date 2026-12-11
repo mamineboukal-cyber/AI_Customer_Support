@@ -26,8 +26,8 @@ Downgrade deletes the waiting_human_notice row (and an edited value) and drops t
 CHECK and both columns: every conversation's mode and its time are lost (the
 conversations and their messages stay).
 """
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0013_conversation_mode"
 down_revision = "0012_inquiry_message"

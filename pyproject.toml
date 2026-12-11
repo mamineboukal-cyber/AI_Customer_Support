@@ -1,0 +1,17 @@
+# Tool settings only: the app is not packaged. Dependencies are pinned in requirements*.txt.
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = ["admin-frontend", "frontend"]
+
+[tool.ruff.lint]
+# pyflakes, the pycodestyle errors, import order, bugbear and pyupgrade
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest fixtures are redefined as test arguments on purpose
+"tests/*" = ["F811"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI parameter markers are meant to be called in defaults
+extend-immutable-calls = ["fastapi.File", "fastapi.Depends", "fastapi.Query", "fastapi.Form", "fastapi.Header", "fastapi.Body"]

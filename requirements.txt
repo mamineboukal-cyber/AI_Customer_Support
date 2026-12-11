@@ -1,12 +1,15 @@
-psycopg[binary]
-pgvector
-sentence-transformers
-langchain-text-splitters
-google-genai
-python-dotenv
-pypdf
-alembic
-fastapi
-uvicorn
-python-multipart
-langsmith
+# Direct dependencies, pinned so a new release can't break a fresh install.
+# Upgrade on purpose: change a version here, run the tests, commit.
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4
+pgvector==0.5.1
+sentence-transformers==6.3.0
+langchain-text-splitters==1.2.0
+google-genai==3.9.0
+python-dotenv==1.2.4
+pypdf==7.3.1
+alembic==1.20.1
+fastapi==0.167.0
+uvicorn==0.56.0
+python-multipart==0.0.34
+langsmith==0.16.12
