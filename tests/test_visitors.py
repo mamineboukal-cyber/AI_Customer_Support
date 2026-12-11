@@ -100,14 +100,15 @@ def test_invalid_visitor_id_is_422_and_writes_nothing(memory_db, reply_with, vis
         assert count(memory_db, table) == 0
 
 
-def test_known_session_without_visitor_id_returns_the_conversations_visitor(memory_db, reply_with):
+def test_known_session_without_visitor_id_starts_a_new_conversation(memory_db, reply_with):
     first = post().json()
 
-    # e.g. a page whose storage lost the visitor id but still has the session
+    # a session id alone is not enough: it never gives the conversation's visitor away
     again = post("more", session_id=first["session_id"]).json()
 
-    assert again["visitor_id"] == first["visitor_id"]
-    assert count(memory_db, "visitors") == 1
+    assert again["visitor_id"] != first["visitor_id"]
+    assert again["session_id"] != first["session_id"]
+    assert count(memory_db, "visitors") == 2
 
 
 def test_a_conversation_never_moves_to_another_visitor(memory_db, reply_with):
@@ -116,10 +117,12 @@ def test_a_conversation_never_moves_to_another_visitor(memory_db, reply_with):
 
     again = post("more", session_id=a["session_id"], visitor_id=b["visitor_id"]).json()
 
-    assert again["visitor_id"] == a["visitor_id"]
+    # another visitor's session id starts a new conversation for the visitor sent
+    assert again["visitor_id"] == b["visitor_id"]
     assert conversations(memory_db) == [
         (a["session_id"], a["visitor_id"]),
         (b["session_id"], b["visitor_id"]),
+        (again["session_id"], b["visitor_id"]),
     ]
 
 

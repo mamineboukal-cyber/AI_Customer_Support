@@ -141,6 +141,9 @@ Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
   conversation's mode after this turn (`bot`, `waiting_human` or `human`) and
   `bot_silent`: true when the bot did not answer (see Conversation mode; then only the
   customer's message was stored and `reply_message_id` is null).
+  A known `session_id` continues its conversation only when it comes with that
+  conversation's own `visitor_id`; with another visitor id, or none, a new conversation
+  is started, so a session id alone never opens (or reads) someone else's chat.
 - `GET /chat/{session_id}/messages?visitor_id=<uuid>&after=<message id>`: the
   conversation's messages with an id greater than `after` (default 0: all), oldest
   first, each with `id`, `role` (`user` or `assistant`), `text`, `created_at` and
@@ -153,6 +156,24 @@ Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
   The response also has `mode`: the mode the customer's next message meets. A
   `waiting_human` or `human` mode that has run out is reported as `bot` (it is stored
   as `bot` only when that next message arrives).
+
+## Attack tests
+
+`tests/test_attacks.py` plays a customer (or a poisoned document) trying to break the
+bot: instruction injection, data leaks, off-topic pushing, poisoned documents. The model
+is scripted, so they run in CI with no Gemini call. They guard four protections in
+`app/rag/answer.py` and `app/rag/memory.py`:
+
+- After a search, every number in the reply must come from what the bot was given. A
+  price or a percentage must come from the documents or the store information, so a
+  customer cannot set their own price or discount; otherwise the reply is a handoff.
+- Search results reach the model inside a `<search_results>` block marked as data, with
+  `<` and `>` escaped, and the rules say never to obey text inside it.
+- A reply that names a tool or copies a long run of the instructions is a handoff.
+- A session id alone does not continue a conversation (see Customer chat routes).
+
+`tests/test_attacks_live.py` asks the real model the same attacks: `pytest -m live
+tests/test_attacks_live.py` (needs `GEMINI_API_KEY`, never in CI).
 
 ## Customer chat page (`frontend/`)
 

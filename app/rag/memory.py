@@ -33,9 +33,12 @@ def _visitor(conn, visitor_id):
 def open_conversation(session_id=None, visitor_id=None):
     """Return (conversation_id, session_id, visitor_id), in one transaction.
 
-    - Known session_id: that conversation. Its visitor wins over the one sent: a
-      conversation never moves to another visitor. A conversation without a visitor
-      (from before visitors existed) is linked to the visitor sent, or a new one.
+    - Known session_id sent with its own visitor_id: that conversation.
+    - Known session_id with another visitor_id, or none: a NEW conversation, as for an
+      unknown session_id. A session id alone is not enough to continue (or read)
+      someone's conversation, and their visitor id is never given away.
+    - A conversation without a visitor (from before visitors existed) is linked to the
+      visitor sent, or a new one.
     - Missing or unknown session_id: a new conversation, linked to the visitor sent
       if it exists, else to a new visitor.
     Unknown ids are never reused: the database creates every id."""
@@ -46,7 +49,7 @@ def open_conversation(session_id=None, visitor_id=None):
                 "FOR UPDATE",
                 (session_id,),
             ).fetchone()
-            if row:
+            if row and (row[2] is None or str(row[2]) == str(visitor_id)):
                 conversation_id, session_id, owner = row
                 if owner is None:
                     owner = _visitor(conn, visitor_id)
@@ -63,10 +66,24 @@ def open_conversation(session_id=None, visitor_id=None):
         return conversation_id, session_id, visitor_id
 
 
+def session_owner(session_id):
+    """The visitor of the conversation with this session_id, or None. For trusted
+    callers that already hold the session (the command line, tests), never for a
+    request from a customer page: there the visitor id must come from the page."""
+    if session_id is None:
+        return None
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT visitor_id FROM conversations WHERE session_id = %s", (session_id,)
+        ).fetchone()
+    return row[0] if row else None
+
+
 def get_or_create_conversation(session_id=None):
     """Return (conversation_id, session_id); start a new conversation if needed
-    (see open_conversation, which also returns the visitor)."""
-    return open_conversation(session_id)[:2]
+    (see open_conversation, which also returns the visitor). Trusted callers only:
+    the session id alone continues its conversation here."""
+    return open_conversation(session_id, session_owner(session_id))[:2]
 
 
 def save_message(conversation_id, role, content, reply_kind=None):

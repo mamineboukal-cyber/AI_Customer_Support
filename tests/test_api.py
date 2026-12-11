@@ -52,7 +52,8 @@ def test_same_session_id_continues_the_conversation(memory_db, fake_respond):
     first = client.post("/chat", json={"message": "q1"}).json()
 
     second = client.post(
-        "/chat", json={"message": "q2", "session_id": first["session_id"]}
+        "/chat",
+        json={"message": "q2", "session_id": first["session_id"], "visitor_id": first["visitor_id"]},
     ).json()
 
     assert second["session_id"] == first["session_id"]

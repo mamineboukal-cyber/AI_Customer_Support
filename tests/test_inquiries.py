@@ -46,7 +46,7 @@ def model(monkeypatch):
         monkeypatch.setattr(rag, "_generate", generate)
         return seen
 
-    monkeypatch.setattr(rag, "_run_search", lambda query: SEARCH_RESULT)
+    monkeypatch.setattr(rag, "_run_search", lambda query: (SEARCH_RESULT, [SEARCH_RESULT]))
     # fixed store facts: tests without the test DB must not read any database
     monkeypatch.setattr(rag, "store_facts", lambda: dict(STORE_FACTS))
     monkeypatch.setattr(rag, "ui_text", lambda key: SETTINGS[key].default)
