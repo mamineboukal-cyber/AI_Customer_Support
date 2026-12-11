@@ -3,6 +3,7 @@ import Message from "./Message";
 import ErrorNotice from "./ErrorNotice";
 import TypingIndicator from "./TypingIndicator";
 import { FALLBACK_TEXTS } from "../useSettings";
+import STRINGS from "../strings";
 
 // The scrolling list of everything in the chat. Each item's `role` decides
 // how it is drawn. It scrolls to the newest item whenever something changes.
@@ -22,7 +23,11 @@ export default function MessageList({ messages, waiting, onRetry, texts = FALLBA
           if (message.role === "handoff") return null;
           if (message.role === "error")
             return (
-              <ErrorNotice key={message.id} text={texts.errorText} onRetry={() => onRetry(message.id)} />
+              <ErrorNotice
+                key={message.id}
+                text={message.tooFast ? STRINGS.tooFastText : texts.errorText}
+                onRetry={() => onRetry(message.id)}
+              />
             );
           return (
             <Message key={message.id} message={message} botName={texts.botName} welcome={texts.welcome} />

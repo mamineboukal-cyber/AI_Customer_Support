@@ -21,6 +21,12 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
+# The admin dashboard needs a password and a secret key (app/auth.py).
+if ! grep -Eq '^ADMIN_PASSWORD=.+' .env || ! grep -Eq '^ADMIN_SECRET_KEY=.{32,}' .env; then
+  echo "[start] Note: set ADMIN_PASSWORD and ADMIN_SECRET_KEY in .env to sign in to the admin dashboard." >&2
+  echo "[start]       Make a secret key with: python -c \"import secrets; print(secrets.token_urlsafe(48))\"" >&2
+fi
+
 # Python: use the project's virtual environment when there is one.
 PYTHON=""
 for dir in .venv venv; do

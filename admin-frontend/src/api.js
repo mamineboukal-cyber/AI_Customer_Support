@@ -9,7 +9,10 @@
 // Every admin error answers {"detail": "..."}. Any failure (network, HTTP error,
 // unexpected body) becomes one ApiError whose message is the server's own text
 // when it sent one.
+// Every request carries the admin's token (auth.js) when there is one; a 401 signs
+// the admin out, so the sign-in page comes back.
 import STRINGS from "./strings";
+import { getToken, setToken, signOut } from "./auth";
 
 export class ApiError extends Error {
   constructor(message, status = null, errors = [], weekStart = null) {
@@ -21,13 +24,24 @@ export class ApiError extends Error {
   }
 }
 
+// The options with the Authorization header added (unchanged without a token).
+function withToken(options) {
+  const token = getToken();
+  if (!token) return options;
+  return { ...options, headers: { ...options?.headers, Authorization: `Bearer ${token}` } };
+}
+
 // Sends the request; returns the parsed JSON body, or null for an empty body (204).
 async function request(url, options) {
   let response;
   try {
-    response = await fetch(url, options);
+    response = await fetch(url, withToken(options));
   } catch {
     throw new ApiError(STRINGS.errors.network);
+  }
+  if (response.status === 401) {
+    signOut();
+    throw new ApiError(STRINGS.login.expired, 401);
   }
   const text = await response.text().catch(() => "");
   let data = null;
@@ -52,6 +66,34 @@ async function request(url, options) {
   }
   if (text && data === null) throw new ApiError(STRINGS.errors.unexpected, response.status);
   return data;
+}
+
+// POST /admin/login (form: username, password) -> {access_token, token_type: "bearer"}.
+// Keeps the token for the next requests. 401: wrong name or password; 429: too many
+// tries; 503: sign-in is not set up on the server (ADMIN_PASSWORD, ADMIN_SECRET_KEY).
+export async function login(username, password) {
+  let response;
+  try {
+    response = await fetch("/admin/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ username, password }).toString(),
+    });
+  } catch {
+    throw new ApiError(STRINGS.errors.network);
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message =
+      response.status === 401
+        ? STRINGS.login.wrong
+        : typeof data?.detail === "string"
+          ? data.detail
+          : STRINGS.errors.http(response.status);
+    throw new ApiError(message, response.status);
+  }
+  if (typeof data?.access_token !== "string") throw new ApiError(STRINGS.errors.unexpected);
+  setToken(data.access_token);
 }
 
 function isDocument(d) {

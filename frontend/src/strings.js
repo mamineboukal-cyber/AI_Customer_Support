@@ -19,6 +19,7 @@ const STRINGS = {
   counter: (n, max) => `${n} / ${max}`,
 
   errorText: "Sorry, I couldn't reach our server. Please check your connection and try again.",
+  tooFastText: "You are sending messages very quickly. Please wait a minute, then try again.",
   retry: "Retry",
 
   // The server sends its own handoff and error replies (editable in the admin

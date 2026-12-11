@@ -20,10 +20,22 @@ const STRINGS = {
   collapse: "Collapse",
   expand: "Expand sidebar",
 
-  // The signed-in admin, top right. A placeholder until Google sign-in gives a name and photo.
+  // The signed-in admin, top right.
   topbar: {
     initial: "A",
-    accountLabel: "Signed-in admin (sign-in is not set up yet)",
+    accountLabel: "Signed-in admin",
+    signOut: "Sign out",
+  },
+
+  login: {
+    title: "Sign in",
+    intro: "Sign in with the admin name and password set in the server's .env file.",
+    username: "Name",
+    password: "Password",
+    submit: "Sign in",
+    submitting: "Signing in…",
+    wrong: "Wrong name or password.",
+    expired: "Your session has ended: sign in again.",
   },
 
   common: {

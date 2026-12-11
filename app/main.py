@@ -3,13 +3,17 @@ import os
 from contextlib import asynccontextmanager
 from uuid import UUID
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from slowapi.errors import RateLimitExceeded
 
 from app.admin_api import router as admin_router
 from app.admin_conversations import MESSAGE_MAX_CHARS
+from app.auth import require_admin
+from app.auth import router as auth_router
 from app.db import close_pools
+from app.limits import CHAT_RATE_LIMIT, limiter, rate_limit_exceeded
 from app.rag.answer import chat_turn
 from app.rag.memory import messages_and_mode
 from app.settings import ui_settings
@@ -27,8 +31,12 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="MoroccoTech support bot", lifespan=lifespan)
-# No authentication yet: see README before exposing these routes.
-app.include_router(admin_router, prefix="/admin")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded)
+# POST /admin/login is open; every other admin route needs the admin's token (app/auth.py)
+app.include_router(auth_router, prefix="/admin")
+app.include_router(admin_router, prefix="/admin", dependencies=[Depends(require_admin)])
+
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)
@@ -54,7 +62,8 @@ def public_settings():
 
 
 @app.post("/chat")
-def chat_endpoint(body: ChatRequest):
+@limiter.limit(CHAT_RATE_LIMIT)
+def chat_endpoint(request: Request, body: ChatRequest):
     turn = chat_turn(body.message, body.session_id, body.visitor_id)
     return {
         "reply": turn.reply,

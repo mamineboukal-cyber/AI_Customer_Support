@@ -179,3 +179,19 @@ def make_pdf():
         return path
 
     return write
+
+
+@pytest.fixture(autouse=True)
+def signed_in_admin():
+    """Every test calls the admin routes as the signed-in admin, and no rate limit
+    applies; test_security.py undoes both to test them."""
+    from app.auth import require_admin
+    from app.limits import limiter
+    from app.main import app
+
+    app.dependency_overrides[require_admin] = lambda: "admin"
+    enabled = limiter.enabled
+    limiter.enabled = False
+    yield
+    app.dependency_overrides.pop(require_admin, None)
+    limiter.enabled = enabled

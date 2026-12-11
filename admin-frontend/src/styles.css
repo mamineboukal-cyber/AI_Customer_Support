@@ -700,3 +700,10 @@ a.stat--link:focus-visible { outline: none; border-color: var(--c-focus); box-sh
 .mode-inline { margin-left: var(--space-2); white-space: nowrap; }
 .mode-inline .badge { white-space: nowrap; }
 .reply-field { max-width: 760px; }
+
+/* --- sign-in page (pages/LoginPage.jsx) --- */
+.login { min-height: 100vh; display: grid; place-items: center; padding: var(--space-6); background: var(--c-surface-2); }
+.login__card { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: var(--space-4); }
+.login__title { margin: 0; font-size: var(--fs-lg, 1.25rem); }
+.login .field input { width: 100%; }
+.login .notice { margin: 0; }

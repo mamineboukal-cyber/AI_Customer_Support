@@ -114,6 +114,19 @@ describe("MessageList", () => {
     expect(onRetry).toHaveBeenCalledWith("e1");
   });
 
+  test("a message refused by the rate limit asks the customer to wait", () => {
+    render(
+      <MessageList
+        messages={[{ id: "e1", role: "error", text: "", retryText: "hi", time, tooFast: true }]}
+        waiting={false}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(STRINGS.tooFastText)).toBeInTheDocument();
+    expect(screen.queryByText(STRINGS.errorText)).not.toBeInTheDocument();
+  });
+
   test("no typing indicator when not waiting", () => {
     render(<MessageList messages={[]} waiting={false} onRetry={() => {}} />);
 

@@ -126,9 +126,11 @@ export default function useChat() {
         };
       });
       setPollRound((n) => n + 1);
-    } catch {
+    } catch (error) {
       if (myGeneration !== generation.current) return;
-      addMessages(makeMessage("error", "", { retryText: text }));
+      // 429: the server's rate limit; the message can be sent again a little later
+      const tooFast = error?.status === 429;
+      addMessages(makeMessage("error", "", { retryText: text, tooFast }));
     } finally {
       if (myGeneration === generation.current) {
         busy.current = false;

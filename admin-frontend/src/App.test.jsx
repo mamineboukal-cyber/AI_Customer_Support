@@ -45,13 +45,13 @@ describe("App shell", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
   });
 
-  it("shows the page title and the signed-in admin placeholder in the top bar", () => {
+  it("shows the page title, the signed-in admin and Sign out in the top bar", () => {
     renderAt("/documents");
     const bar = within(screen.getByRole("banner"));
     expect(bar.getByRole("heading", { level: 1, name: "Documents" })).toBeInTheDocument();
-    expect(bar.getByRole("img", { name: "Signed-in admin (sign-in is not set up yet)" })).toHaveTextContent("A");
+    expect(bar.getByRole("img", { name: "Signed-in admin" })).toHaveTextContent("A");
     expect(bar.queryByRole("searchbox")).not.toBeInTheDocument();
-    expect(bar.queryByRole("button")).not.toBeInTheDocument();
+    expect(bar.getAllByRole("button").map((b) => b.textContent)).toEqual(["Sign out"]);
   });
 
   it("collapses and expands the sidebar", async () => {
