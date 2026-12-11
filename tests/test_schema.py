@@ -365,7 +365,7 @@ def _has_0006(conn):
 def test_0006_backfills_existing_rows_and_goes_down_and_up(db, migrate):
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks "
-        "RESTART IDENTITY"
+        "RESTART IDENTITY CASCADE"
     )
     migrate(command.downgrade, "0005_admin_inquiries")
     assert _has_0006(db) == (False, False, False)
@@ -437,7 +437,7 @@ def test_delivery_error_only_on_answered_inquiries(conn, cols, ok):
 def test_0007_down_and_up_keeps_inquiries(db, migrate):
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks "
-        "RESTART IDENTITY"
+        "RESTART IDENTITY CASCADE"
     )
     _inquiry(db, _ledger_row(db, "q"), _conversation(db), status="answered",
              admin_answer="a", answered_at=NOW, delivery_error="why")
@@ -449,7 +449,7 @@ def test_0007_down_and_up_keeps_inquiries(db, migrate):
     migrate(command.upgrade, "0007_inquiry_delivery_error")
     assert _column(db, "admin_inquiries", "delivery_error") == ("text", "YES")
     assert db.execute("SELECT delivery_error FROM admin_inquiries").fetchall() == [(None,)]
-    db.execute("TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks")
+    db.execute("TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks CASCADE")
 
 
 # --- 0010: document_chunks.unanswered_question_id (saved answers) -------------------
@@ -513,7 +513,7 @@ def test_deleting_the_question_deletes_its_saved_answer_chunk(conn):
 def test_0010_down_drops_saved_answers_keeps_documents_and_goes_up(db, migrate):
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
-        "document_chunks, documents RESTART IDENTITY"
+        "document_chunks, documents RESTART IDENTITY CASCADE"
     )
     document_id = _document_id(db)
     _chunk(db, document_id=document_id, content="a document part")
@@ -541,7 +541,7 @@ def test_0010_down_drops_saved_answers_keeps_documents_and_goes_up(db, migrate):
     _chunk(db, question_id=question_id)
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
-        "document_chunks, documents RESTART IDENTITY"
+        "document_chunks, documents RESTART IDENTITY CASCADE"
     )
 
 
@@ -560,7 +560,7 @@ def test_by_admin_defaults_to_false_and_only_assistant_messages_can_be_marked(co
 def test_0011_backfills_only_delivered_admin_replies_and_goes_down_and_up(db, migrate):
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
-        "document_chunks, documents RESTART IDENTITY"
+        "document_chunks, documents RESTART IDENTITY CASCADE"
     )
     migrate(command.downgrade, "0010_saved_answers")
     assert _column(db, "messages", "by_admin") is None
@@ -596,7 +596,7 @@ def test_0011_backfills_only_delivered_admin_replies_and_goes_down_and_up(db, mi
     assert db.execute("SELECT content FROM messages WHERE by_admin").fetchall() == [("admin reply",)]
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
-        "document_chunks, documents RESTART IDENTITY"
+        "document_chunks, documents RESTART IDENTITY CASCADE"
     )
 
 
@@ -605,7 +605,7 @@ def test_0011_backfills_only_delivered_admin_replies_and_goes_down_and_up(db, mi
 def test_0012_adds_the_message_link_and_goes_down_and_up(db, migrate):
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
-        "document_chunks, documents RESTART IDENTITY"
+        "document_chunks, documents RESTART IDENTITY CASCADE"
     )
     cid = _conversation(db)
     mid = _message(db, cid, "user", "question")
@@ -626,7 +626,7 @@ def test_0012_adds_the_message_link_and_goes_down_and_up(db, migrate):
     assert _column(db, "admin_inquiries", "message_id") == ("bigint", "YES")
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
-        "document_chunks, documents RESTART IDENTITY"
+        "document_chunks, documents RESTART IDENTITY CASCADE"
     )
 
 
@@ -663,7 +663,7 @@ def _notice_row(db):
 def test_0013_old_conversations_become_bot_and_goes_down_and_up(db, migrate):
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
-        "document_chunks, documents RESTART IDENTITY"
+        "document_chunks, documents RESTART IDENTITY CASCADE"
     )
     migrate(command.downgrade, "0012_inquiry_message")
     assert _column(db, "conversations", "mode") is None
@@ -692,7 +692,7 @@ def test_0013_old_conversations_become_bot_and_goes_down_and_up(db, migrate):
         db.execute("UPDATE conversations SET mode = 'nobody'")
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
-        "document_chunks, documents RESTART IDENTITY"
+        "document_chunks, documents RESTART IDENTITY CASCADE"
     )
 
 
@@ -817,3 +817,44 @@ def test_0016_adds_the_keyword_column_and_both_indexes_and_goes_down_and_up(db, 
         "SELECT content_tsv @@ to_tsquery('simple', 'paypal') FROM document_chunks"
     ).fetchone() == (True,)
     db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+
+
+# ------------------------------------------------------------ 0017: reply sources and ratings
+
+def test_0017_adds_sources_and_ratings_and_goes_down_and_up(db, migrate):
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY CASCADE"
+    )
+    cid = _conversation(db)
+    _message(db, cid, "user", "question")
+    reply = _message(db, cid, "assistant", "answer", "normal")
+    db.execute("UPDATE messages SET rating = 1, rated_at = now() WHERE id = %s", (reply,))
+    db.execute(
+        "INSERT INTO message_sources (message_id, position, kind, name, content) "
+        "VALUES (%s, 0, 'document', 'Shipping', 'text')", (reply,)
+    )
+    assert _column(db, "messages", "rating") == ("smallint", "YES")
+    assert _index_def(db, "messages_rated_at_idx")
+    with pytest.raises(psycopg.errors.CheckViolation, match="message_sources_kind_check"):
+        db.execute("INSERT INTO message_sources (message_id, position, kind, name, content) "
+                   "VALUES (%s, 1, 'web', 'x', 'y')", (reply,))
+    with pytest.raises(psycopg.errors.UniqueViolation, match="message_sources_position_key"):
+        db.execute("INSERT INTO message_sources (message_id, position, kind, name, content) "
+                   "VALUES (%s, 0, 'product', 'x', 'y')", (reply,))
+
+    migrate(command.downgrade, "0016_hybrid_search_indexes")
+    assert "message_sources" not in _tables(db)
+    assert _column(db, "messages", "rating") is None
+    assert _column(db, "messages", "rated_at") is None
+    assert db.execute("SELECT count(*) FROM messages").fetchone() == (2,)
+
+    migrate(command.upgrade, "0017_reply_sources_ratings")
+    assert _version(db) == ("0017_reply_sources_ratings",)
+    assert db.execute("SELECT rating FROM messages WHERE id = %s", (reply,)).fetchone() == (None,)
+    with pytest.raises(psycopg.errors.CheckViolation, match="messages_rating_check"):
+        db.execute("UPDATE messages SET rating = -1 WHERE role = 'user'")
+    db.execute(
+        "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
+        "document_chunks, documents RESTART IDENTITY CASCADE"
+    )

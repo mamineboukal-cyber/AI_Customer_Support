@@ -24,6 +24,7 @@ export default function App() {
           mode={chat.mode}
           onSend={chat.send}
           onRetry={chat.retry}
+          onRate={chat.rate}
           onNewChat={chat.newChat}
           texts={texts}
         />

@@ -7,6 +7,9 @@ from app.rag.memory import _connect
 # with its own time-zone database, so Morocco's clock changes (Ramadan) are handled
 # there; nothing here assumes a fixed offset.
 DASHBOARD_TIME_ZONE = "Africa/Casablanca"
+# The satisfaction rate on the home page covers the ratings of this many days: one day
+# holds too few ratings to mean much.
+SATISFACTION_DAYS = 30
 
 PG_INTEGER_MAX = 2**31 - 1  # documents.id is an integer
 
@@ -40,12 +43,19 @@ def stats(now: datetime | None = None) -> dict:
                 (SELECT count(*) FROM today WHERE role IN ('user', 'assistant')),
                 (SELECT count(*) FROM today WHERE role = 'assistant' AND reply_kind = 'error'),
                 (SELECT count(*) FROM admin_inquiries i, bounds b
-                 WHERE i.status = 'waiting' AND i.created_at >= b.start AND i.created_at < b.stop)
+                 WHERE i.status = 'waiting' AND i.created_at >= b.start AND i.created_at < b.stop),
+                (SELECT count(*) FILTER (WHERE rating = 1) FROM messages
+                 WHERE rating IS NOT NULL
+                   AND rated_at > coalesce(%(now)s::timestamptz, now()) - make_interval(days => %(days)s)),
+                (SELECT count(*) FILTER (WHERE rating = -1) FROM messages
+                 WHERE rating IS NOT NULL
+                   AND rated_at > coalesce(%(now)s::timestamptz, now()) - make_interval(days => %(days)s))
             """,
-            {"now": now, "tz": DASHBOARD_TIME_ZONE},
+            {"now": now, "tz": DASHBOARD_TIME_ZONE, "days": SATISFACTION_DAYS},
         ).fetchone()
     (day, waiting, conversations, handoffs, inquiries, documents,
-     messages, errors, new_waiting) = row
+     messages, errors, new_waiting, ratings_up, ratings_down) = row
+    rated = ratings_up + ratings_down
     return {
         "day": day.isoformat(),
         "time_zone": DASHBOARD_TIME_ZONE,
@@ -57,6 +67,12 @@ def stats(now: datetime | None = None) -> dict:
         "messages_today": messages,
         "errors_today": errors,
         "new_waiting_today": new_waiting,
+        # the customers' thumbs on bot replies over the last SATISFACTION_DAYS days;
+        # satisfaction_rate is the percentage of thumbs up, None without any rating
+        "satisfaction_days": SATISFACTION_DAYS,
+        "ratings_up": ratings_up,
+        "ratings_down": ratings_down,
+        "satisfaction_rate": round(100 * ratings_up / rated) if rated else None,
     }
 
 

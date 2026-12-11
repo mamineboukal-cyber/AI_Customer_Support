@@ -14,10 +14,10 @@ function nav() {
 }
 
 describe("App shell", () => {
-  it("lists the six sections in order", () => {
+  it("lists the seven sections in order", () => {
     renderAt("/");
     const links = nav().getAllByRole("link").map((a) => a.textContent);
-    expect(links).toEqual(["Home", "Inquiries", "Conversations", "Documents", "Settings", "Reports"]);
+    expect(links).toEqual(["Home", "Inquiries", "Knowledge gaps", "Conversations", "Documents", "Settings", "Reports"]);
   });
 
   it("highlights only the current section", () => {

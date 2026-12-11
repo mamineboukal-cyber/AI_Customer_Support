@@ -12,6 +12,7 @@ const STRINGS = {
     label: "Sections",
     home: "Home",
     inquiries: "Inquiries",
+    gaps: "Knowledge gaps",
     conversations: "Conversations",
     documents: "Documents",
     settings: "Settings",
@@ -140,6 +141,18 @@ const STRINGS = {
     adminNote:
       "An answer sent by an admin is stored as a bot message, so it is shown as Bot here.",
     empty: "No messages.",
+    // the customer's thumbs up or down on a bot reply
+    ratings: { up: "👍 Liked", down: "👎 Disliked" },
+    ratingTitles: { up: "The customer rated this reply useful.", down: "The customer rated this reply not useful." },
+    // what the bot was given before the reply: knowledge base passages and products
+    sources: (n) => (n === 1 ? "1 source" : `${n} sources`),
+    sourcesLabel: "What the bot found before replying",
+    sourceKinds: { document: "Document", saved_answer: "Saved answer", product: "Product" },
+    similarity: (value) => `Similarity ${value}`,
+    score: (value) => `Rank score ${value}`,
+    searchedFor: (query) => `Searched for: ${query}`,
+    sourcesNote:
+      "Similarity shows how close a passage's meaning is to the search, from 0 to 1. The rank score mixes the meaning search and the keyword search to order the passages; it is not a percentage.",
   },
 
   inquiries: {
@@ -529,6 +542,11 @@ const STRINGS = {
       errors_today: "bot replies that failed",
       new_waiting_today: "asked today, still waiting",
     },
+    satisfactionTitle: "Customer satisfaction",
+    satisfactionHint: (up, down, days) =>
+      up + down === 0
+        ? `no rating in the last ${days} days`
+        : `${up} 👍 and ${down} 👎 in the last ${days} days`,
     statsNote: (zone) =>
       `"Today" is the calendar day in Casablanca (${zone}), from midnight to midnight. Waiting inquiries and documents are totals, not only today's.`,
     statsLoading: "Loading today's numbers…",
@@ -562,6 +580,30 @@ const STRINGS = {
     reportEmpty: "No report yet. A weekly report groups the questions the bot could not answer into themes.",
     reportGenerate: "Generate one in Reports",
     themeInquiries: (n) => (n === 1 ? "1 inquiry" : `${n} inquiries`),
+  },
+
+  gaps: {
+    intro:
+      "The questions the bot could not answer well: those it promised to come back to, those it handed to the team, and replies the customer rated 👎. Questions with the same meaning are grouped, the most frequent first. Add what is missing to the knowledge base in Documents, or answer the inquiry.",
+    listLabel: "Knowledge gaps",
+    periodLabel: "Period",
+    periods: { 7: "Last 7 days", 30: "Last 30 days", 90: "Last 90 days" },
+    count: (groups, total) =>
+      `${groups} ${groups === 1 ? "topic" : "topics"}, ${total} ${total === 1 ? "question" : "questions"}`,
+    loading: "Loading the knowledge gaps…",
+    loadError: (reason) => `Could not load the knowledge gaps: ${reason}`,
+    empty: "No gap in this period. The bot answered every question without help.",
+    reasons: { inquiry: "Follow-up promised", handoff: "Handed to the team", thumbs_down: "Rated 👎" },
+    asked: (n) => (n === 1 ? "Asked once" : `Asked ${n} times`),
+    conversations: (n) => (n === 1 ? "in 1 conversation" : `in ${n} conversations`),
+    lastAsked: (date) => `last on ${date}`,
+    questions: "Questions",
+    openConversation: "Open the conversation",
+    openInquiry: "Open the inquiry",
+    more: (n) => `${n} older ${n === 1 ? "question" : "questions"} not listed.`,
+    exactNote:
+      "The meaning model could not be loaded, so only questions written the same way are grouped.",
+    truncated: (n) => `Only the newest ${n} questions of the period are counted.`,
   },
 
   // api.js errors that do not come with the server's own text

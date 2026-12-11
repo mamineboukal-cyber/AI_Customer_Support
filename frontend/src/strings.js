@@ -26,6 +26,12 @@ const STRINGS = {
   // settings); these are only the page's fallbacks when GET /settings fails.
   handoffNotice: "Sorry, I could not answer that. You can ask me something else, or start a new chat.",
 
+  // 👍 / 👎 under each bot reply
+  rateLabel: "Was this answer helpful?",
+  rateUp: "Helpful",
+  rateDown: "Not helpful",
+  rateFailed: "Your rating was not saved. Please try again.",
+
   supportTeam: "Support team",
   waitingTitle: "Waiting for the support team",
   waitingNotice:

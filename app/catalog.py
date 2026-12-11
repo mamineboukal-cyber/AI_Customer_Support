@@ -170,14 +170,20 @@ def lookup(query):
 
 def lookup_text(query):
     """lookup() as text for the bot, and the product texts (the facts it may use)."""
+    text, texts, _ = lookup_results(query)
+    return text, texts
+
+
+def lookup_results(query):
+    """lookup_text() and the products found (an empty list when nothing matches)."""
     found = lookup(query)
     if not found:
         listed = ", ".join(categories())
         note = (f'No product in the catalog matches "{query}". The store sells only these '
                 f"categories: {listed}.")
-        return note, [note]
+        return note, [note], []
     texts = [p.text() for p in found]
-    return "\n\n".join(texts), texts
+    return "\n\n".join(texts), texts, found
 
 
 def main(argv):

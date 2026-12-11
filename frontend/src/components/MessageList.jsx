@@ -8,7 +8,7 @@ import STRINGS from "../strings";
 // The scrolling list of everything in the chat. Each item's `role` decides
 // how it is drawn. It scrolls to the newest item whenever something changes.
 // `texts`: the editable texts (bot name, welcome message, error text).
-export default function MessageList({ messages, waiting, onRetry, texts = FALLBACK_TEXTS }) {
+export default function MessageList({ messages, waiting, onRetry, onRate, texts = FALLBACK_TEXTS }) {
   const endRef = useRef(null);
 
   useEffect(() => {
@@ -30,7 +30,7 @@ export default function MessageList({ messages, waiting, onRetry, texts = FALLBA
               />
             );
           return (
-            <Message key={message.id} message={message} botName={texts.botName} welcome={texts.welcome} />
+            <Message key={message.id} message={message} botName={texts.botName} welcome={texts.welcome} onRate={onRate} />
           );
         })}
       </ol>

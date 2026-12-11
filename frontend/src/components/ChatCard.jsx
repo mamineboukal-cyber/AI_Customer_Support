@@ -6,7 +6,7 @@ import Composer from "./Composer";
 import { FALLBACK_TEXTS } from "../useSettings";
 
 // The big card: a header (icon, title, "New chat"), the messages, the input.
-export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRetry, onNewChat, texts = FALLBACK_TEXTS }) {
+export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRetry, onRate, onNewChat, texts = FALLBACK_TEXTS }) {
   return (
     <section className="card card-chat" aria-label={STRINGS.title}>
       <header className="chat-header">
@@ -20,7 +20,7 @@ export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRe
         </button>
       </header>
       <ModeBanner mode={mode} notice={texts.waitingNotice} />
-      <MessageList messages={messages} waiting={waiting} onRetry={onRetry} texts={texts} />
+      <MessageList messages={messages} waiting={waiting} onRetry={onRetry} onRate={onRate} texts={texts} />
       <Composer disabled={waiting} onSend={onSend} />
     </section>
   );

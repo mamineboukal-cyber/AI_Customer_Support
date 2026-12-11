@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import STRINGS from "../strings";
 import { getStats, getWaitingCount } from "../api";
-import { formatDay, formatNumber } from "../format";
+import { formatDay, formatNumber, formatPercent } from "../format";
 import { casablancaHour } from "../weeks";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
@@ -70,6 +70,16 @@ export default function HomePage() {
               {s && STATS.filter(({ key }) => s[key] !== undefined).map(({ key, icon, tone }) => (
                 <StatCard key={key} label={T.stats[key]} value={s[key]} hint={T.statHints[key]} icon={icon} tone={tone} />
               ))}
+              {/* newer servers only: the share of 👍 among the ratings of the last days */}
+              {s && s.satisfaction_days !== undefined && (
+                <StatCard
+                  label={T.satisfactionTitle}
+                  display={formatPercent(s.satisfaction_rate)}
+                  hint={T.satisfactionHint(s.ratings_up ?? 0, s.ratings_down ?? 0, s.satisfaction_days)}
+                  icon="check"
+                  tone="teal"
+                />
+              )}
               {/* hidden while loading, on an older server without the route (null) and on any error */}
               {waiting.data !== null && (
                 <StatCard label={T.waitingTitle} value={waiting.data} hint={T.waitingHint} icon="handoff" tone="violet" to="/conversations?mode=waiting_human" />

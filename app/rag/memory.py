@@ -137,11 +137,48 @@ def messages_and_mode(session_id, visitor_id, after=0, limit=100, now=None):
         if owned is None:
             return None
         rows = conn.execute(
-            "SELECT id, role, content, created_at, reply_kind, by_admin FROM messages "
+            "SELECT id, role, content, created_at, reply_kind, by_admin, rating FROM messages "
             "WHERE conversation_id = %s AND id > %s AND role IN ('user', 'assistant') "
             "ORDER BY id LIMIT %s",
             (owned[0], after, limit + 1),
         ).fetchall()
-    keys = ("id", "role", "text", "created_at", "reply_kind", "by_admin")
+    keys = ("id", "role", "text", "created_at", "reply_kind", "by_admin", "rating")
     mode = effective_mode(*owned[1:])
-    return [dict(zip(keys, row, strict=False)) for row in rows[:limit]], len(rows) > limit, mode
+    messages = []
+    for row in rows[:limit]:
+        message = dict(zip(keys, row, strict=False))
+        message["rating"] = rating_name(message["rating"])
+        messages.append(message)
+    return messages, len(rows) > limit, mode
+
+
+# messages.rating (migration 0017): the API's words for the stored numbers
+RATINGS = {"up": 1, "down": -1}
+NOT_RATABLE = object()  # rate_message(): nothing this visitor may rate
+
+
+def rating_name(value):
+    """"up", "down" or None for a stored rating."""
+    return {1: "up", -1: "down"}.get(value)
+
+
+def rate_message(session_id, visitor_id, message_id, rating):
+    """The customer's rating of one bot reply: "up", "down", or None to take it back.
+    One rating per reply; a new one replaces it. Returns the rating stored, or
+    NOT_RATABLE when the conversation is not this visitor's, the message is not in it,
+    or it is not a bot reply (a customer message, a team member's message)."""
+    if not 0 < message_id <= MESSAGE_ID_MAX:
+        return NOT_RATABLE
+    value = None if rating is None else RATINGS[rating]
+    with _connect() as conn:
+        row = conn.execute(
+            "UPDATE messages m SET rating = %s, "
+            "rated_at = CASE WHEN %s::smallint IS NULL THEN NULL ELSE now() END "
+            "FROM conversations c "
+            "WHERE m.id = %s AND m.conversation_id = c.id AND c.session_id = %s "
+            "AND c.visitor_id = %s AND m.role = 'assistant' AND NOT m.by_admin "
+            "RETURNING m.rating",
+            (value, value, message_id, session_id, visitor_id),
+        ).fetchone()
+    return NOT_RATABLE if row is None else rating_name(row[0])
+

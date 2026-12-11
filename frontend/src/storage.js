@@ -14,15 +14,17 @@ function isMessageId(value) {
 
 // Optional fields that are damaged are removed, the message itself is kept:
 // kind (the server's reply_kind), serverId (its message id), greeting (the
-// first bubble, whose text follows the welcome setting).
+// first bubble, whose text follows the welcome setting), rating (the customer's
+// 👍 or 👎 on a bot reply). A failed rating's notice is not kept.
 function cleanMessage(message) {
-  const { kind, serverId, greeting, byAdmin, ...rest } = message;
+  const { kind, serverId, greeting, byAdmin, rating, ratingFailed, ...rest } = message;
   return {
     ...rest,
     ...(KINDS.includes(kind) ? { kind } : {}),
     ...(isMessageId(serverId) ? { serverId } : {}),
     ...(greeting === true ? { greeting } : {}),
     ...(byAdmin === true ? { byAdmin } : {}),
+    ...(rating === "up" || rating === "down" ? { rating } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchNewMessages, sendMessage } from "./api";
+import { fetchNewMessages, rateMessage, sendMessage } from "./api";
 import { clearChat, loadChat, loadVisitorId, saveChat, saveVisitorId } from "./storage";
 
 // New messages (for example an admin's later answer) are fetched every POLL_MS while
@@ -51,7 +51,7 @@ function highest(...ids) {
 // - messages: everything shown in the chat (user, bot and error items); a bot item
 //   carries the server's reply kind ("handoff", "error", ...) in `kind`
 // - waiting: true while a reply is on its way
-// - send(text), retry(errorId), newChat()
+// - send(text), retry(errorId), newChat(), rate(messageId, "up" | "down")
 export default function useChat() {
   const [chat, setChat] = useState(restoreChat);
   const [waiting, setWaiting] = useState(false);
@@ -78,6 +78,8 @@ export default function useChat() {
   }
   const chatRef = useRef(chat);
   chatRef.current = chat;
+  // The latest rating request of each message: an older answer never overwrites a newer click.
+  const ratingRounds = useRef(new Map());
 
   useEffect(() => {
     saveChat(chat);
@@ -250,6 +252,34 @@ export default function useChat() {
     ask(failed.retryText);
   }
 
+  function updateMessage(id, fields) {
+    setChat((current) => ({
+      ...current,
+      messages: current.messages.map((m) => (m.id === id ? { ...m, ...fields } : m)),
+    }));
+  }
+
+  // 👍 or 👎 on a bot reply the server stored; the same button again takes it back.
+  // Shown at once; if the server refuses, the previous rating comes back with a notice.
+  async function rate(id, rating) {
+    const { sessionId, messages } = chatRef.current;
+    const message = messages.find((m) => m.id === id);
+    if (!message?.serverId || !sessionId || !visitorId.current) return;
+    const previous = message.rating ?? null;
+    const next = previous === rating ? null : rating;
+    const round = (ratingRounds.current.get(id) ?? 0) + 1;
+    ratingRounds.current.set(id, round);
+    const myGeneration = generation.current;
+    const isLatest = () => myGeneration === generation.current && ratingRounds.current.get(id) === round;
+    updateMessage(id, { rating: next, ratingFailed: false });
+    try {
+      const saved = await rateMessage(sessionId, visitorId.current, message.serverId, next);
+      if (isLatest()) updateMessage(id, { rating: saved });
+    } catch {
+      if (isLatest()) updateMessage(id, { rating: previous, ratingFailed: true });
+    }
+  }
+
   function newChat() {
     generation.current += 1;
     busy.current = false;
@@ -259,5 +289,5 @@ export default function useChat() {
     setChat(freshChat());
   }
 
-  return { messages: chat.messages, mode, waiting, send, retry, newChat };
+  return { messages: chat.messages, mode, waiting, send, retry, newChat, rate };
 }

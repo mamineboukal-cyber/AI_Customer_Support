@@ -280,7 +280,9 @@ export async function getWaitingCount() {
 }
 
 // GET /admin/conversations/{id} -> {id, session_id, visitor_id, started_at,
-//   messages: [{id, role, text, created_at, reply_kind}],
+//   messages: [{id, role, text, created_at, reply_kind, by_admin,
+//     rating ("up" | "down" | null), sources: [{kind, name, content, query, score,
+//     similarity}]}] (rating and sources on newer servers only),
 //   inquiries: [{inquiry_id, ledger_id, topic, status}]}
 export async function getConversation(id) {
   const data = await request(`/admin/conversations/${encodeURIComponent(id)}`);
@@ -402,5 +404,15 @@ export async function getStats() {
   if (typeof data?.day !== "string" || !STAT_KEYS.every((k) => Number.isSafeInteger(data[k]))) {
     throw unexpected();
   }
+  return data;
+}
+
+// GET /admin/knowledge-gaps?days= -> {days, grouping ("meaning" | "exact"), total,
+//   truncated, groups: [{topic, count, reasons: {inquiry, handoff, thumbs_down},
+//   conversations, last_asked_at, ledger_ids, questions: [{text, reasons,
+//   conversation_id, message_id, asked_at}]}]}, most frequent first.
+export async function getKnowledgeGaps(days) {
+  const data = await request(`/admin/knowledge-gaps?days=${encodeURIComponent(days)}`);
+  if (!Array.isArray(data?.groups) || !Number.isSafeInteger(data.total)) throw unexpected();
   return data;
 }

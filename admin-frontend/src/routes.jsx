@@ -4,6 +4,7 @@ import DocumentsPage from "./pages/DocumentsPage";
 import SavedAnswersSection from "./components/SavedAnswersSection";
 import InquiriesPage from "./pages/InquiriesPage";
 import InquiryPage from "./pages/InquiryPage";
+import KnowledgeGapsPage from "./pages/KnowledgeGapsPage";
 import VisitorsPage from "./pages/VisitorsPage";
 import VisitorPage from "./pages/VisitorPage";
 import ConversationPage from "./pages/ConversationPage";
@@ -22,6 +23,7 @@ export const routes = [
       { index: true, element: <HomePage /> },
       { path: "inquiries", element: <InquiriesPage /> },
       { path: "inquiries/:id", element: <InquiryPage /> },
+      { path: "knowledge-gaps", element: <KnowledgeGapsPage /> },
       { path: "conversations", element: <VisitorsPage /> },
       { path: "conversations/visitors/:visitorId", element: <VisitorPage /> },
       { path: "conversations/:id", element: <ConversationPage /> },

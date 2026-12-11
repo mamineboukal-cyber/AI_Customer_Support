@@ -8,7 +8,7 @@ returns the client untouched: nothing leaves the machine, so tests and CI are un
 from langsmith import traceable, wrappers
 from langsmith.utils import tracing_is_enabled
 
-__all__ = ["traceable", "tracing_enabled", "wrap_gemini"]
+__all__ = ["as_documents", "chunk_documents", "traceable", "tracing_enabled", "wrap_gemini"]
 
 
 def tracing_enabled():
@@ -26,3 +26,13 @@ def as_documents(results):
     its score."""
     return [{"page_content": text, "type": "Document", "metadata": {"score": float(s)}}
             for text, s in results]
+
+
+def chunk_documents(hits):
+    """search_chunks() rows as LangSmith retriever output: each chunk with its score,
+    its similarity and where it comes from."""
+    return [{"page_content": h["text"], "type": "Document",
+             "metadata": {"score": float(h["score"]), "similarity": h.get("similarity"),
+                          "source": h.get("name"), "kind": h.get("kind"),
+                          "chunk_id": h.get("id")}}
+            for h in hits]

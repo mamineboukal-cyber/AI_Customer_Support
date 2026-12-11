@@ -2,6 +2,8 @@
 
 - /chat: CHAT_RATE_LIMIT, "20/minute" by default. Every message costs one or more
   Gemini calls, so without a limit one client could spend the whole API quota.
+- PUT /chat/{session}/messages/{id}/rating: RATING_RATE_LIMIT, "30/minute" by default
+  (no model call, but every rating is a database write).
 - /admin/login: LOGIN_RATE_LIMIT, "5/minute" by default, against password guessing.
 
 The syntax is the limits library's ("20/minute", "100/hour", "5/minute;50/day").
@@ -22,6 +24,7 @@ from slowapi.util import get_remote_address
 
 CHAT_RATE_LIMIT = os.getenv("CHAT_RATE_LIMIT") or "20/minute"
 LOGIN_RATE_LIMIT = os.getenv("LOGIN_RATE_LIMIT") or "5/minute"
+RATING_RATE_LIMIT = os.getenv("RATING_RATE_LIMIT") or "30/minute"
 
 limiter = Limiter(
     key_func=get_remote_address,

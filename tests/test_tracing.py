@@ -48,9 +48,22 @@ def test_search_results_become_retriever_documents():
 
 
 def test_the_traced_search_still_returns_the_texts(tracing_off, monkeypatch):
-    monkeypatch.setattr(rag, "search", lambda query, limit=3: [("Price: 499 MAD", 0.2)])
+    monkeypatch.setattr(rag, "search_chunks", lambda query, limit=3: [
+        {"id": 7, "text": "Price: 499 MAD", "score": 0.2, "similarity": 0.8,
+         "kind": "document", "name": "Products"}])
 
-    block, texts = rag._run_search("X1 price")
+    block, texts, sources = rag._run_search("X1 price")
 
     assert texts == ["Price: 499 MAD"]
     assert "Price: 499 MAD" in block
+    assert sources[0]["name"] == "Products" and sources[0]["chunk_id"] == 7
+
+
+def test_chunk_documents_keep_where_each_chunk_comes_from():
+    docs = tracing.chunk_documents([{"id": 3, "text": "Stock: 8", "score": 0.03,
+                                     "similarity": 0.71, "kind": "saved_answer",
+                                     "name": "loyalty program"}])
+
+    assert docs == [{"page_content": "Stock: 8", "type": "Document",
+                     "metadata": {"score": 0.03, "similarity": 0.71, "source": "loyalty program",
+                                  "kind": "saved_answer", "chunk_id": 3}}]

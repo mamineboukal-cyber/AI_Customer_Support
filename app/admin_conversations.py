@@ -8,7 +8,8 @@ run out counts as "bot", and a non-bot mode without mode_updated_at counts as ru
 import uuid
 
 from app.rag.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME, effective_mode, lock_mode
-from app.rag.memory import _connect
+from app.rag.memory import _connect, rating_name
+from app.rag.sources import sources_by_message
 
 PREVIEW_CHARS = 100
 CONVERSATION_ID_MAX = 2**63 - 1  # conversations.id is a bigint
@@ -146,10 +147,13 @@ def conversation_detail(conversation_id: int):
         if head is None:
             return None
         messages = conn.execute(
-            "SELECT id, role, content, created_at, reply_kind, by_admin FROM messages "
+            "SELECT id, role, content, created_at, reply_kind, by_admin, rating FROM messages "
             "WHERE conversation_id = %s ORDER BY id",
             (conversation_id,),
         ).fetchall()
+        sources = sources_by_message(
+            conn, [m[0] for m in messages if m[1] == "assistant" and not m[5]]
+        )
         inquiries = conn.execute(
             "SELECT i.id, q.id, q.question, i.status FROM admin_inquiries i "
             "JOIN unanswered_questions q ON q.id = i.unanswered_question_id "
@@ -163,10 +167,13 @@ def conversation_detail(conversation_id: int):
         "visitor_id": str(visitor_id) if visitor_id is not None else None,
         "started_at": started_at,
         "mode": mode,
+        # rating: the customer's "up" / "down" / None; sources: what a bot reply was
+        # built from (app/rag/sources.py), [] for other messages and older replies
         "messages": [
             {"id": mid, "role": role, "text": text, "created_at": at, "reply_kind": kind,
-             "by_admin": by_admin}
-            for mid, role, text, at, kind, by_admin in messages
+             "by_admin": by_admin, "rating": rating_name(rating),
+             "sources": sources.get(mid, [])}
+            for mid, role, text, at, kind, by_admin, rating in messages
         ],
         "inquiries": [
             {"inquiry_id": iid, "ledger_id": lid, "topic": topic, "status": status}

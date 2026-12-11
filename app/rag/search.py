@@ -32,32 +32,68 @@ def search(question, limit=3):
     """The `limit` best chunks for the question, as (text, score) pairs, best first.
     The score is the RRF score (higher is better). Only chunks embedded by the current
     model take part."""
+    return [(hit["text"], hit["score"]) for hit in search_chunks(question, limit)]
+
+
+# Where a chunk comes from: its document's title (or file name), or the question of the
+# admin's saved answer it holds (migration 0010); and the cosine similarity of its
+# vector to the query, computed for every candidate (keyword hits included).
+_SOURCE = """
+    CASE WHEN c.document_id IS NOT NULL THEN 'document' ELSE 'saved_answer' END,
+    coalesce(nullif(d.title, ''), d.source_name, q.question, ''),
+    1 - (c.embedding <=> %(vec)s)
+"""
+_FROM = """
+    FROM document_chunks c
+    LEFT JOIN documents d ON d.id = c.document_id
+    LEFT JOIN unanswered_questions q ON q.id = c.unanswered_question_id
+"""
+
+
+def search_chunks(question, limit=3):
+    """search() with where each chunk comes from: dicts {id, text, score, similarity,
+    kind ("document" or "saved_answer"), name}, best first. `score` is the RRF score
+    that orders them; `similarity` the cosine similarity of the chunk to the question
+    (-1 to 1), easier to read on the dashboard (app/rag/sources.py)."""
     vec = embed_query(question)
     tsquery = keyword_query(question)
+    params = {"vec": vec, "model": MODEL_NAME, "n": CANDIDATES, "tsquery": tsquery}
     with connect() as conn:
         by_vector = conn.execute(
-            "SELECT id, content FROM document_chunks WHERE embedding_model = %s "
-            "ORDER BY embedding <=> %s LIMIT %s",
-            (MODEL_NAME, vec, CANDIDATES),
+            f"SELECT c.id, c.content, {_SOURCE} {_FROM} WHERE c.embedding_model = %(model)s "
+            "ORDER BY c.embedding <=> %(vec)s LIMIT %(n)s",
+            params,
         ).fetchall()
         by_keyword = []
         if tsquery:
             by_keyword = conn.execute(
-                "SELECT id, content FROM document_chunks, to_tsquery('simple', %s) q "
-                "WHERE embedding_model = %s AND content_tsv @@ q "
-                "ORDER BY ts_rank_cd(content_tsv, q) DESC, id LIMIT %s",
-                (tsquery, MODEL_NAME, CANDIDATES),
+                f"SELECT c.id, c.content, {_SOURCE} {_FROM}, to_tsquery('simple', %(tsquery)s) tq "
+                "WHERE c.embedding_model = %(model)s AND c.content_tsv @@ tq "
+                "ORDER BY ts_rank_cd(c.content_tsv, tq) DESC, c.id LIMIT %(n)s",
+                params,
             ).fetchall()
-    return fuse([by_vector, by_keyword])[:limit]
+    about = {row[0]: row[2:] for row in by_vector + by_keyword}
+    ranked = fuse([[row[:2] for row in by_vector], [row[:2] for row in by_keyword]],
+                  with_ids=True)
+    hits = []
+    for chunk_id, text, score in ranked[:limit]:
+        kind, name, similarity = about[chunk_id]
+        hits.append({"id": chunk_id, "text": text, "score": score,
+                     "similarity": None if similarity is None else float(similarity),
+                     "kind": kind, "name": name})
+    return hits
 
 
-def fuse(rankings):
+def fuse(rankings, with_ids=False):
     """Reciprocal Rank Fusion of lists of (id, text), best first in each list.
-    Returns (text, score) pairs, best first; ties keep the order of the first list."""
+    Returns (text, score) pairs, best first; ties keep the order of the first list.
+    with_ids=True: (id, text, score) triples."""
     scores, texts = {}, {}
     for ranking in rankings:
         for rank, (chunk_id, text) in enumerate(ranking, start=1):
             scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (RRF_K + rank)
             texts[chunk_id] = text
     ordered = sorted(scores, key=lambda chunk_id: -scores[chunk_id])
+    if with_ids:
+        return [(chunk_id, texts[chunk_id], scores[chunk_id]) for chunk_id in ordered]
     return [(texts[chunk_id], scores[chunk_id]) for chunk_id in ordered]

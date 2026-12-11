@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
-from app import admin_conversations, admin_data, reports, settings
+from app import admin_conversations, admin_data, knowledge_gaps, reports, settings
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
 from app.rag import admin_answers, handoff, saved_answers
 
@@ -422,6 +422,25 @@ def return_conversation_to_bot(conversation_id: str):
 
 
 router.include_router(conversations)
+
+
+# --- knowledge gaps: what the bot could not answer, grouped by topic ---
+
+gaps_router = APIRouter(route_class=DetailErrorRoute)
+
+
+@gaps_router.get("/knowledge-gaps")
+def list_knowledge_gaps(days: int = Query(knowledge_gaps.DEFAULT_DAYS, ge=1, le=365)):
+    """Customer questions of the last `days` days that raised an inquiry still missing
+    from the knowledge base, were handed off, or got a thumbs down, grouped by topic,
+    most frequent first (app/knowledge_gaps.py)."""
+    try:
+        return knowledge_gaps.knowledge_gaps(days)
+    except Exception as e:
+        return _error(500, f"could not read the knowledge gaps: {type(e).__name__}: {e}")
+
+
+router.include_router(gaps_router)
 
 
 # --- settings: chat page texts ("ui") and store facts for the bot ("store") ---

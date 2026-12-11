@@ -128,7 +128,7 @@ def memory_db(db, test_db, monkeypatch):
         assert conn.info.dbname == test_db, "app tests must never touch the real DB"
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks "
-        "RESTART IDENTITY"
+        "RESTART IDENTITY CASCADE"
     )
     return db
 

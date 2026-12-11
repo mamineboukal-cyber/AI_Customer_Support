@@ -1,6 +1,7 @@
 import logging
 import os
 from contextlib import asynccontextmanager
+from typing import Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, Request
@@ -13,9 +14,9 @@ from app.admin_conversations import MESSAGE_MAX_CHARS
 from app.auth import require_admin
 from app.auth import router as auth_router
 from app.db import close_pools
-from app.limits import CHAT_RATE_LIMIT, limiter, rate_limit_exceeded
+from app.limits import CHAT_RATE_LIMIT, RATING_RATE_LIMIT, limiter, rate_limit_exceeded
 from app.rag.answer import chat_turn
-from app.rag.memory import messages_and_mode
+from app.rag.memory import NOT_RATABLE, messages_and_mode, rate_message
 from app.settings import ui_settings
 
 logging.basicConfig(
@@ -125,3 +126,30 @@ def new_messages(session_id: str, visitor_id: str | None = None, after: str = "0
         # new field: the mode the customer's next message meets (bot, waiting_human, human)
         "mode": mode,
     }
+
+
+class RatingRequest(BaseModel):
+    visitor_id: UUID
+    # null takes the rating back
+    rating: Literal["up", "down"] | None
+
+
+@app.put("/chat/{session_id}/messages/{message_id}/rating")
+@limiter.limit(RATING_RATE_LIMIT)
+def rate_reply(request: Request, session_id: str, message_id: str, body: RatingRequest):
+    """The customer's thumbs up or down on one bot reply (one per reply, changeable).
+    Like GET .../messages, only the conversation's own visitor can rate it, and every
+    other case (unknown session, someone else's message, a customer or team message,
+    a malformed id) is the same 404."""
+    session = _uuid(session_id)
+    if session is None or not (message_id.isascii() and message_id.isdigit()):
+        return JSONResponse(NOT_FOUND, status_code=404)
+    try:
+        stored = rate_message(session, body.visitor_id, int(message_id), body.rating)
+    except Exception as e:
+        return JSONResponse(
+            {"detail": f"could not save the rating: {type(e).__name__}"}, status_code=500
+        )
+    if stored is NOT_RATABLE:
+        return JSONResponse(NOT_FOUND, status_code=404)
+    return {"message_id": int(message_id), "rating": stored}

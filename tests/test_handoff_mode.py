@@ -388,7 +388,8 @@ def test_get_messages_keeps_its_fields_and_adds_mode(mdb, model):
 
     assert set(body) == {"messages", "has_more", "next_after", "mode"}
     assert body["mode"] == "bot"
-    assert set(body["messages"][0]) == {"id", "role", "text", "created_at", "reply_kind", "by_admin"}
+    assert set(body["messages"][0]) == {"id", "role", "text", "created_at", "reply_kind", "by_admin",
+                                        "rating"}
 
 
 @pytest.mark.parametrize("mode, duration", DURATIONS)

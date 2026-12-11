@@ -13,6 +13,18 @@ export function formatNumber(n) {
   return Number.isFinite(n) ? NUMBER.format(n) : "—";
 }
 
+const PERCENT = new Intl.NumberFormat(STRINGS.locale, { style: "percent", maximumFractionDigits: 0 });
+
+// A whole percentage from the API (75 -> "75%"), or a dash when missing.
+export function formatPercent(n) {
+  return Number.isFinite(n) ? PERCENT.format(n / 100) : "—";
+}
+
+// A score with a few decimals, or nothing when missing.
+export function formatScore(n, digits) {
+  return Number.isFinite(n) ? n.toFixed(digits) : null;
+}
+
 // Calendar dates from the API ("YYYY-MM-DD"), shown as the same day everywhere.
 const DAY_LONG = new Intl.DateTimeFormat(STRINGS.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const DAY_SHORT = new Intl.DateTimeFormat(STRINGS.locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

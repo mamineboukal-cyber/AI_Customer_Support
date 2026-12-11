@@ -12,7 +12,7 @@ from google import genai
 from google.genai import errors, types
 from langgraph.graph import END, START, StateGraph
 
-from app.catalog import lookup_text
+from app.catalog import lookup_results
 from app.privacy import mask_pii
 from app.rag.handoff import close_turn, open_turn
 from app.rag.inquiries import (
@@ -28,9 +28,16 @@ from app.rag.memory import (
     open_conversation,
     session_owner,
 )
-from app.rag.search import search
+from app.rag.search import search_chunks
+from app.rag.sources import (
+    document_sources,
+    merge,
+    plain_sources,
+    product_sources,
+    save_sources_safely,
+)
 from app.settings import store_block, store_facts, ui_text
-from app.tracing import as_documents, traceable, wrap_gemini
+from app.tracing import chunk_documents, traceable, wrap_gemini
 
 load_dotenv()
 
@@ -238,23 +245,26 @@ def catalog_block(text):
 
 @traceable(run_type="retriever", name="search_documents")
 def _retrieve(query):
-    """The chunks found for one query, with their score (a retriever run in traces)."""
-    return as_documents(search(query))
+    """The chunks found for one query, with their score and source (a retriever run
+    in traces)."""
+    return chunk_documents(search_chunks(query))
 
 
 def _run_search(query):
-    """Returns (the tool result for the model, the raw texts found)."""
+    """Returns (the tool result for the model, the raw texts found, their sources)."""
     log.info("search: %s", query)
-    texts = [doc["page_content"] for doc in _retrieve(query)]
-    return search_block(texts), texts
+    documents = _retrieve(query)
+    texts = [doc["page_content"] for doc in documents]
+    return search_block(texts), texts, document_sources(query, documents)
 
 
 @traceable(run_type="tool", name="lookup_products")
 def _run_lookup(query):
-    """Returns (the tool result for the model, the product texts found)."""
+    """Returns (the tool result for the model, the product texts found, the products
+    as sources)."""
     log.info("lookup: %s", query)
-    text, found = lookup_text(query)
-    return catalog_block(text), found
+    text, found, products = lookup_results(query)
+    return catalog_block(text), found, product_sources(query, products)
 
 
 # Integers in any script ("٤٩٩" is 499); "1.5" gives 1 and 5.
@@ -388,6 +398,9 @@ class AnswerResult:
     # the search results the reply was built from, in order. Read by the RAGAS
     # evaluation (evaluation/run_ragas.py); left out of == so tests compare replies only
     contexts: tuple[str, ...] = field(default=(), compare=False)
+    # where those results come from (app/rag/sources.py), stored with the reply and
+    # shown under it on the admin conversation page; left out of == like contexts
+    sources: tuple[dict, ...] = field(default=(), compare=False)
 
 
 NUMBERS_WITHOUT_SEARCH = (
@@ -439,6 +452,7 @@ class AgentState(TypedDict, total=False):
     conversation: list[str]  # the customer's texts: numbers they may repeat
     documents: list[str]  # texts the reply may take its numbers from
     retrieved: list[str]  # only the search and lookup results: AnswerResult.contexts
+    sources: list[dict]  # where they come from: AnswerResult.sources
     searched: bool
     topic: str | None  # the first inquiry topic
     corrections: int
@@ -479,6 +493,7 @@ def _tools(state):
     """Run every tool the model asked for, and send the results back to it."""
     response = state["response"]
     documents, retrieved = list(state["documents"]), list(state["retrieved"])
+    sources = list(state.get("sources", []))
     searched, topic = state["searched"], state["topic"]
     result_parts = []
     for call in response.function_calls:
@@ -486,9 +501,10 @@ def _tools(state):
         if call.name in ("search_documents", "lookup_products"):
             searched = True
             run = _run_search if call.name == "search_documents" else _run_lookup
-            result, found = run(args.get("query", ""))
+            result, found, *found_sources = run(args.get("query", ""))
             documents += found
             retrieved += found
+            sources += found_sources[0] if found_sources else plain_sources(found)
         elif call.name == "raise_admin_inquiry":
             asked = (args.get("topic") or "").strip()
             if not normalize_question(asked):
@@ -507,7 +523,7 @@ def _tools(state):
         types.Content(role="user", parts=result_parts),
     ]
     return {"contents": contents, "documents": documents, "retrieved": retrieved,
-            "searched": searched, "topic": topic}
+            "sources": sources, "searched": searched, "topic": topic}
 
 
 def _after_tools(state):
@@ -536,7 +552,8 @@ def _check(state):
             log.warning("invented numbers: %s", sorted(invented))
             problem = invented_numbers_note(invented)
     if problem is None:
-        return {"result": AnswerResult(reply, topic, contexts=tuple(state["retrieved"]))}
+        return {"result": AnswerResult(reply, topic, contexts=tuple(state["retrieved"]),
+                                       sources=tuple(merge(state.get("sources", []))))}
     if state["corrections"] >= MAX_CORRECTIONS or state["turns"] >= MAX_TURNS:
         return {"result": error_result()}
     # one more chance: the model sees its reply and why it was not sent
@@ -605,6 +622,7 @@ def respond(question, history=None):
                 "conversation": conversation,
                 "documents": list(facts.values()),
                 "retrieved": [],
+                "sources": [],
                 "searched": False,
                 "topic": None,
                 "corrections": 0,
@@ -691,6 +709,10 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
                                          created_at=now)
         reply_message_id = insert_message(conn, conversation_id, "assistant", reply, kind,
                                           created_at=now)
+        # what the reply was built from, for the dashboard; only when the reply sent is
+        # the model's own (not a handoff or error text that replaced it)
+        if reply == result.reply:
+            save_sources_safely(conn, reply_message_id, result.sources)
     if new_inquiry_id is not None:
         try:
             # the dashboard shows exactly this message as the one that raised the inquiry;

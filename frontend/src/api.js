@@ -3,6 +3,7 @@
 // - GET /settings (the editable texts of this page)
 // - GET /chat/{session_id}/messages?visitor_id=&after= (messages that came later,
 //   for example an admin's answer)
+// - PUT /chat/{session_id}/messages/{id}/rating {visitor_id, rating} (👍 or 👎 on a reply)
 // Any failure (network, HTTP error, unexpected body) becomes one ChatError,
 // so the page only has to handle one kind of problem.
 import { isVisitorId } from "./storage";
@@ -16,6 +17,11 @@ export class ChatError extends Error {
 
 const MODES = ["bot", "waiting_human", "human"];
 const REPLY_KINDS = ["normal", "inquiry", "handoff", "error"];
+const RATINGS = ["up", "down"];
+
+function ratingOf(value) {
+  return RATINGS.includes(value) ? value : null;
+}
 
 // A message id from the server: a positive whole number, else null.
 // A missing or unknown mode (an older server) means the bot answers.
@@ -116,6 +122,22 @@ export async function fetchNewMessages(sessionId, visitorId, after) {
       text: m.text,
       replyKind: REPLY_KINDS.includes(m.reply_kind) ? m.reply_kind : "normal",
       byAdmin: m.by_admin === true,
+      rating: ratingOf(m.rating),
     }));
   return { messages, hasMore: data.has_more === true, mode: modeOf(data.mode) };
+}
+
+// The customer's rating of a bot reply: "up", "down", or null to take it back.
+// Resolves to the rating the server stored.
+export async function rateMessage(sessionId, visitorId, messageId, rating) {
+  const data = await getJson(
+    `/chat/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}/rating`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visitor_id: visitorId, rating }),
+    },
+  );
+  if (data?.rating !== null && !RATINGS.includes(data?.rating)) throw new ChatError("Unexpected response");
+  return data.rating;
 }

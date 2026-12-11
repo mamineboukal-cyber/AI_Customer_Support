@@ -181,8 +181,57 @@ button:disabled {
 }
 
 .message-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+/* ---------- 👍 / 👎 under a bot reply ---------- */
+
+.rating {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.rating-button {
+  display: grid;
+  place-items: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 0.85rem;
+  line-height: 1;
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
+.rating-button:hover,
+.rating-button:focus-visible {
+  opacity: 1;
+  filter: none;
+}
+
+.rating-button:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+
+.rating-button[aria-pressed="true"] {
+  background: var(--lavender);
+  border-color: var(--purple);
+  filter: none;
+  opacity: 1;
+}
+
+.rating-failed {
+  flex-basis: 100%;
+  color: var(--error-text);
 }
 
 /* ---------- Handoff and error replies: the same bubble, marked by colour ----------

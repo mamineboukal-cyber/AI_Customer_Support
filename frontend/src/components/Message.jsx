@@ -12,10 +12,45 @@ const timeFormat = new Intl.DateTimeFormat(STRINGS.locale, {
 // A handoff or error reply from the server looks different (data-kind, see
 // app.css) but adds no text: the reply itself already says what happened.
 // The first bubble (greeting) shows the welcome setting.
-export default function Message({ message, botName = STRINGS.botName, welcome = STRINGS.greeting }) {
+// A bot reply the server stored (not the greeting, an error or a team member's
+// message) gets 👍 and 👎 buttons when `onRate` is given; pressing the chosen one
+// again takes the rating back.
+function Rating({ message, onRate }) {
+  return (
+    <>
+      <span className="rating" role="group" aria-label={STRINGS.rateLabel}>
+        {[
+          ["up", "👍", STRINGS.rateUp],
+          ["down", "👎", STRINGS.rateDown],
+        ].map(([value, icon, label]) => (
+          <button
+            key={value}
+            type="button"
+            className="rating-button"
+            aria-label={label}
+            title={label}
+            aria-pressed={message.rating === value}
+            onClick={() => onRate(message.id, value)}
+          >
+            <span aria-hidden="true">{icon}</span>
+          </button>
+        ))}
+      </span>
+      {message.ratingFailed && (
+        <span className="rating-failed" role="status">
+          {STRINGS.rateFailed}
+        </span>
+      )}
+    </>
+  );
+}
+
+export default function Message({ message, botName = STRINGS.botName, welcome = STRINGS.greeting, onRate }) {
   const fromUser = message.role === "user";
   const sender = fromUser ? STRINGS.you : message.byAdmin ? STRINGS.supportTeam : botName;
   const kind = !fromUser && (message.kind === "handoff" || message.kind === "error") ? message.kind : null;
+  const ratable =
+    Boolean(onRate) && !fromUser && !message.greeting && !message.byAdmin && Boolean(message.serverId) && message.kind !== "error";
 
   return (
     <li
@@ -27,6 +62,7 @@ export default function Message({ message, botName = STRINGS.botName, welcome = 
       </p>
       <span className="message-meta">
         {sender} · {timeFormat.format(new Date(message.time))}
+        {ratable && <Rating message={message} onRate={onRate} />}
       </span>
     </li>
   );

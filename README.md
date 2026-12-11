@@ -175,7 +175,7 @@ ruff check .
 | `ADMIN_SECRET_KEY` | none | signs the admin tokens (32+ characters) |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | the agent's Gemini model |
 | `EMBEDDING_MODEL` | `paraphrase-multilingual-MiniLM-L12-v2` | any 384-dimension model |
-| `CHAT_RATE_LIMIT`, `LOGIN_RATE_LIMIT` | `20/minute`, `5/minute` | per client IP |
+| `CHAT_RATE_LIMIT`, `LOGIN_RATE_LIMIT`, `RATING_RATE_LIMIT` | `20/minute`, `5/minute`, `30/minute` | per client IP |
 | `CHAT_DEADLINE_SECONDS` | `45` | the longest a customer waits for a reply |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY` | off | tracing (keeps customers' messages) |
 

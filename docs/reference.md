@@ -158,6 +158,32 @@ Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
   The response also has `mode`: the mode the customer's next message meets. A
   `waiting_human` or `human` mode that has run out is reported as `bot` (it is stored
   as `bot` only when that next message arrives).
+  Each message also has `rating`: the customer's `up`, `down` or null.
+- `PUT /chat/{session_id}/messages/{message_id}/rating` with
+  `{"visitor_id": "<uuid>", "rating": "up" | "down" | null}`: the customer's 👍 or 👎 on
+  one bot reply; null takes it back, and a new rating replaces the old one. Only the
+  conversation's own visitor can rate, and only a bot reply (not their own message and
+  not a team member's): anything else is the same 404 as above. Answers
+  `{"message_id", "rating"}`. Limited by `RATING_RATE_LIMIT` (30 a minute per IP).
+
+## Reply sources, ratings and knowledge gaps (migration 0017)
+
+- **Sources.** For every bot reply, what the agent was given before answering is
+  stored in `message_sources`: the knowledge-base passages (`document` or
+  `saved_answer`) and the catalog products (`product`), each with the search it came
+  from, its name and a copy of its text (so it still shows after the knowledge base is
+  replaced). A passage has two scores: `similarity`, the cosine similarity of its
+  embedding to the search (0 to 1, how close the meaning is), and `score`, the hybrid
+  search's RRF score, which only orders results and is not a percentage. A handoff or
+  a silent turn stores none. Saving them never blocks a reply.
+- **Ratings.** `messages.rating` (1, -1 or null) and `rated_at`, only on bot replies
+  (a database check). The satisfaction rate on Home is the share of 👍 among the
+  replies rated in the last 30 days: one day has too few ratings to mean much.
+- **Knowledge gaps** (`app/knowledge_gaps.py`): the customer questions of the last
+  days that raised an inquiry still without a saved answer (and not ignored), got a
+  handoff, or got a 👎. They are grouped by meaning with the search's embedding model
+  (no model call, so the page can be opened as often as needed), else by identical
+  text, and sorted by how often they come up.
 
 ## Attack tests
 
@@ -278,12 +304,17 @@ and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run 
 
 ## Admin dashboard (`admin-frontend/`)
 
-A separate React app (Vite, same tooling and tests as `frontend/`), with six sections:
+A separate React app (Vite, same tooling and tests as `frontend/`), with seven sections:
 
 - **Home**: read only. Today's numbers from `GET /admin/stats` ("today" is the
   Casablanca day), the questions with the most customers waiting, the latest
   report's top themes, and links to the other sections. The cards for messages,
   errors and new waiting inquiries today are hidden when an older server does not send them.
+  The **Customer satisfaction** card is the share of 👍 among the bot replies rated in
+  the last 30 days.
+- **Knowledge gaps**: the questions the bot could not answer well in the last 7, 30
+  or 90 days (an inquiry, a handoff or a 👎), grouped by topic, most frequent first.
+  Each topic links to its inquiry, and each question to its conversation.
 - **Inquiries**: the questions the bot could not answer (the waiting ones, or all,
   or one status), and per question the customers who asked with the messages around
   their question. Changes data: **Send** an answer (after a confirmation the bot
@@ -297,7 +328,9 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with six sec
   cover the question, it is not saved and the result says so and why.
 - **Conversations**: visitors (one per browser, 20 per page; the
   conversations from before visitors existed are one "No visitor" row), a visitor's
-  conversations, and each conversation's messages.
+  conversations, and each conversation's messages. Under a bot reply: the customer's
+  rating and, folded, the passages and products the bot was given before replying,
+  with their scores.
   The **Show** filter (`?mode=waiting_human|human|bot`, "All visitors" by default) lists
   conversations by handoff mode from `GET /admin/conversations`, with a mode badge per row
   (visitor pages show it too). The sidebar badge and the Home card "Waiting for a human"
@@ -374,7 +407,13 @@ header `Authorization: Bearer <token>`, else 401 (see [Security](#security)):
   day), plus the number of documents. Also `messages_today` (user and assistant
   messages, including those written by an admin), `errors_today` (assistant messages
   of kind error) and `new_waiting_today` (inquiries created today that are still
-  waiting).
+  waiting). Also `ratings_up`, `ratings_down` and `satisfaction_rate` (a whole
+  percentage, or null when nothing was rated) over the last `satisfaction_days` (30).
+- `GET /admin/knowledge-gaps?days=30` (1 to 365): the knowledge gaps grouped by topic
+  (see [Reply sources, ratings and knowledge gaps](#reply-sources-ratings-and-knowledge-gaps-migration-0017)).
+  Each group has `topic`, `count`, `reasons` (`inquiry`, `handoff`, `thumbs_down`),
+  `conversations`, `last_asked_at`, `ledger_ids` and its 10 newest `questions`
+  (`text`, `reasons`, `conversation_id`, `message_id`, `asked_at`).
 - `GET /admin/documents`: the knowledge-base documents with their chunk counts, most
   recently added or updated first.
 - `DELETE /admin/documents/{id}`: deletes a document and its chunks (204, or 404).
@@ -423,7 +462,10 @@ header `Authorization: Bearer <token>`, else 401 (see [Security](#security)):
   its id, role, text, time, reply kind and `by_admin`) and the inquiries raised in it
   (inquiry id, ledger id, topic, status). `by_admin` is `true` for a message a team
   member sent (`messages.by_admin`, migration 0011): today the delivered inquiry answer,
-  still an `assistant` message with reply kind `normal`. 404 if unknown.
+  still an `assistant` message with reply kind `normal`. Each message also has `rating`
+  (`up`, `down` or null) and `sources` (a bot reply's passages and products, each with
+  `kind`, `name`, `content`, `query`, `score` and `similarity`; empty for the others).
+  404 if unknown.
 - `GET /admin/conversations?mode=&limit=20&offset=0`: conversations with `id`,
   `visitor_id`, `mode`, `mode_updated_at` (as stored), `messages`, `last_message_at` and a
   100-character `preview`, plus `total` (for the filter) and `waiting_human` (the count
@@ -483,7 +525,8 @@ configuration that allows only that origin.
   answers 503: a forgotten `.env` never leaves it open.
 - **Rate limits** (`app/limits.py`, slowapi): `CHAT_RATE_LIMIT` (20 messages a minute per
   IP) on `POST /chat`, since every message costs Gemini calls, and `LOGIN_RATE_LIMIT`
-  (5 a minute) on the login, against password guessing. A refused request is a 429 with
+  (5 a minute) on the login, against password guessing, and `RATING_RATE_LIMIT`
+  (30 a minute) on the customer's ratings. A refused request is a 429 with
   `Retry-After: 60`; the chat page then asks the customer to wait a minute. Counts are
   kept in memory, which suits one API process; several would need Redis
   (`RATE_LIMIT_STORAGE`). In Docker the client's IP comes from nginx's
