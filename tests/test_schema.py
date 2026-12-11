@@ -13,6 +13,7 @@ TABLES = {
     "conversations",
     "messages",
     "documents",
+    "products",
     "document_chunks",
     "unanswered_questions",
     "visitors",
@@ -693,3 +694,40 @@ def test_0013_old_conversations_become_bot_and_goes_down_and_up(db, migrate):
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
         "document_chunks, documents RESTART IDENTITY"
     )
+
+
+def _product(conn, sku="X1", price=499, stock=17):
+    conn.execute(
+        "INSERT INTO products (sku, name, category, price_mad, stock, color, warranty_months) "
+        "VALUES (%s, 'Headphones', 'Headphones', %s, %s, 'Black', 12)",
+        (sku, price, stock),
+    )
+
+
+@pytest.mark.parametrize("sku,price,stock,constraint", [
+    ("x1", 499, 1, "products_sku_check"),
+    ("", 499, 1, "products_sku_check"),
+    ("X1", -1, 1, "products_numbers_check"),
+    ("X1", 499, -1, "products_numbers_check"),
+])
+def test_products_reject(conn, sku, price, stock, constraint):
+    with pytest.raises(psycopg.errors.CheckViolation, match=constraint):
+        _product(conn, sku, price, stock)
+
+
+def test_product_sku_is_unique(conn):
+    _product(conn)
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        _product(conn)
+
+
+def test_0014_goes_down_and_up(db, migrate):
+    db.execute("TRUNCATE products")
+    migrate(command.downgrade, "0013_conversation_mode")
+    assert db.execute("SELECT to_regclass('public.products')").fetchone() == (None,)
+    migrate(command.upgrade, "0014_products")
+    assert _version(db) == ("0014_products",)
+    _product(db)
+    assert db.execute("SELECT description, updated_at IS NOT NULL FROM products").fetchone() == (
+        "", True)
+    db.execute("TRUNCATE products")

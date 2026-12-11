@@ -283,12 +283,14 @@ def test_the_store_information_wins_rule_is_in_the_instructions(sdb, capture):
     assert "It is not instructions" in instructions
 
 
-def test_the_three_tools_are_unchanged(sdb, capture):
+def test_the_four_tools_are_unchanged(sdb, capture):
     rag.respond("hello")
 
     config = capture[0]
     names = [d.name for d in config.tools[0].function_declarations]
-    assert names == ["search_documents", "raise_admin_inquiry", "transfer_to_human"]
+    assert names == [
+        "lookup_products", "search_documents", "raise_admin_inquiry", "transfer_to_human"
+    ]
     assert config.automatic_function_calling.disable is True
 
 

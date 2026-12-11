@@ -1,0 +1,23 @@
+sku,name,category,price_mad,stock,color,warranty_months,description
+X1,Wireless Headphones X1,Headphones,499,17,Black,12,Over-ear Bluetooth headphones with a built-in microphone.
+K1,Mechanical Keyboard K1,Keyboards,699,8,White,12,Full-size mechanical keyboard with an AZERTY layout and a USB-C cable.
+M1,Wireless Mouse M1,Mice,249,25,Black,6,Wireless mouse with a USB receiver; runs on one AA battery.
+E1,Wireless Earbuds E1,Earbuds,349,30,White,12,In-ear Bluetooth earbuds with a charging case.
+E2,Sport Earbuds E2,Earbuds,299,0,Blue,6,In-ear Bluetooth earbuds with ear hooks for running.
+S1,Bluetooth Speaker S1,Speakers,399,12,Black,12,Portable Bluetooth speaker; splash resistant.
+S2,Bluetooth Speaker S2 Mini,Speakers,199,22,Red,6,Small portable Bluetooth speaker with a strap.
+W1,HD Webcam W1,Webcams,449,9,Black,12,1080p webcam with a built-in microphone and a privacy cover.
+P1,Power Bank P1 10000 mAh,Power banks,229,40,Black,6,10000 mAh power bank with one USB-C and one USB-A port.
+P2,Power Bank P2 20000 mAh,Power banks,349,15,Grey,6,20000 mAh power bank with fast charging.
+C1,USB-C Charger C1 30W,Chargers,179,50,White,6,30 W USB-C wall charger (European plug).
+C2,USB-C Charger C2 65W,Chargers,329,18,White,12,65 W USB-C wall charger for laptops (European plug).
+L1,USB-C Cable L1 1m,Cables,69,120,Black,3,1 m braided USB-C to USB-C cable.
+L2,USB-C Cable L2 2m,Cables,89,80,Black,3,2 m braided USB-C to USB-C cable.
+L3,Lightning Cable L3 1m,Cables,99,60,White,3,1 m USB-C to Lightning cable.
+H1,USB-C Hub H1,Hubs,299,14,Grey,12,"USB-C hub with HDMI, two USB-A ports and an SD card reader."
+D1,Monitor D1 24 inch,Monitors,1599,5,Black,24,24-inch Full HD IPS monitor with HDMI and DisplayPort.
+D2,Monitor D2 27 inch,Monitors,2499,0,Black,24,27-inch QHD IPS monitor with HDMI and DisplayPort.
+A1,Laptop Stand A1,Accessories,249,20,Silver,6,Adjustable aluminium laptop stand.
+A2,Mouse Pad A2 XL,Accessories,129,35,Black,3,Extra large mouse pad (90 x 40 cm).
+T1,Smartwatch T1,Smartwatches,899,7,Black,12,Smartwatch with heart rate and step tracking.
+G1,Gaming Headset G1,Gaming,599,10,Black,12,Wired gaming headset with a detachable microphone.

@@ -1,5 +1,6 @@
 """Retrieval checks with no Gemini call. Needs the real DB migrated (alembic upgrade head)
-and seeded (python -m app.ingestion.ingest_folder data/knowledge_base --keep)."""
+and seeded (python -m app.ingestion.ingest_folder data/knowledge_base --keep).
+Product facts (prices, stock, colors, warranties) are in the catalog: tests/test_catalog.py."""
 import pytest
 
 from app.embeddings.embedding import get_conn
@@ -8,16 +9,15 @@ from app.rag.search import search
 PAYMENT = "cash on delivery\nor credit/debit card"
 
 CASES = [
-    ("How much is the Wireless Headphones X1?", "Price: 499 MAD"),
-    ("How much is the Mechanical Keyboard K1?", "Price: 699 MAD"),
-    ("Combien coûte la souris M1 ?", "Price: 249 MAD"),
-    ("Is the Mechanical Keyboard K1 in stock?", "Stock: 8"),
-    ("How many Wireless Mouse M1 do you have?", "Stock: 25"),
-    ("How long is the warranty for the X1?", "Wireless Headphones X1:\n12-month warranty"),
-    ("What is the warranty on the mouse M1?", "Warranty: 6 months"),
     ("Can I pay with cash on delivery?", PAYMENT),
     ("Which payment methods do you accept?", PAYMENT),
     ("Can I pay by card?", PAYMENT),
+    ("How long does delivery to Tangier take?", "Tangier: 2–3 business days"),
+    ("Is shipping free?", "Free shipping is available for orders above 500 MAD"),
+    ("Can I return a product after 10 days?", "within 14 days"),
+    ("Can I return opened headphones?", "Opened headphones cannot be returned"),
+    ("What does the warranty cover?", "The warranty covers manufacturing defects"),
+    ("How do I cancel my order?", "changed or cancelled free of charge"),
 ]
 
 

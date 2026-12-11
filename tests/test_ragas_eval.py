@@ -13,7 +13,8 @@ import app.rag.answer as rag
 from app.settings import SETTINGS, STORE_KEYS
 from evaluation import run_ragas
 
-KNOWLEDGE_BASE = Path(__file__).resolve().parents[1] / "data" / "knowledge_base"
+DATA = Path(__file__).resolve().parents[1] / "data"
+KNOWLEDGE_BASE = DATA / "knowledge_base"
 ITEMS = run_ragas.load_dataset()
 
 
@@ -55,7 +56,9 @@ def test_reference_facts_come_from_the_documents(item):
     if item["source"] is None:  # a complaint: no document is about it
         assert item["case"] == "handoff" and not item["facts"]
         return
-    document = (KNOWLEDGE_BASE / item["source"]).read_text(encoding="utf-8")
+    # product facts are in the catalog file, everything else in a knowledge base document
+    folder = DATA / "catalog" if item["source"].endswith(".csv") else KNOWLEDGE_BASE
+    document = (folder / item["source"]).read_text(encoding="utf-8")
     for fact in item["facts"]:
         assert fact in document, f"{fact} not in {item['source']}"
         assert fact in item["reference"], f"{fact} not in the reference"

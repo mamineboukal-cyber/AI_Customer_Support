@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Start the whole MoroccoTech app for local development:
 #   1. the Postgres + pgvector database (Docker, compose.yaml)
-#   2. the database migrations (alembic upgrade head)
+#   2. the database migrations (alembic upgrade head) and the product catalog
 #   3. the API on http://127.0.0.1:8000
 #   4. the customer chat page on http://localhost:5173
 #   5. the admin dashboard on http://localhost:5174
@@ -58,6 +58,9 @@ docker compose up -d --wait db
 
 log "Applying database migrations..."
 "$PYTHON" -m alembic upgrade head
+
+log "Loading the product catalog (data/catalog/products.csv)..."
+"$PYTHON" -m app.catalog data/catalog/products.csv
 
 for app in frontend admin-frontend; do
   if [ ! -d "$app/node_modules" ]; then

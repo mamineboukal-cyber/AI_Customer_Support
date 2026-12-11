@@ -10,6 +10,7 @@ DATABASE_NAME at their throwaway database), and each set of settings has its own
 Ingestion keeps its own plain connection (app/ingestion/ingest.py): it needs autocommit
 and runs as a command line tool.
 """
+import atexit
 import logging
 import os
 import threading
@@ -82,3 +83,7 @@ def close_pools() -> None:
         _pools.clear()
     for p in pools:
         p.close()
+
+
+# command line tools (python -m app.catalog...) end without waiting on the pool's threads
+atexit.register(close_pools)
