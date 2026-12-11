@@ -62,8 +62,8 @@ log "Applying database migrations..."
 log "Loading the product catalog (data/catalog/products.csv)..."
 "$PYTHON" -m app.catalog data/catalog/products.csv
 
-log "Embedding the chunks that need it (none, unless the embedding model changed)..."
-"$PYTHON" -m app.embeddings.embedding
+log "Rebuilding the chunks an upgrade left stale (usually none)..."
+"$PYTHON" -m app.ingestion.ingest refresh
 
 for app in frontend admin-frontend; do
   if [ ! -d "$app/node_modules" ]; then

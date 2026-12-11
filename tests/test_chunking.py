@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.ingestion.chunk_documents import CHUNK_OVERLAP, CHUNK_SIZE, split_text
+from app.ingestion.chunk_documents import CHUNK_OVERLAP, CHUNK_SIZE, sections, split_text
 
 KNOWLEDGE_BASE = Path(__file__).parents[1] / "data" / "knowledge_base"
 
@@ -21,14 +21,56 @@ Orders below this amount may incur a shipping fee.
 
 
 def test_chunk_settings():
-    assert CHUNK_SIZE == 250
-    assert CHUNK_OVERLAP == 40
+    assert CHUNK_SIZE == 800
+    assert CHUNK_OVERLAP == 100
 
 
-def test_chunks_respect_size():
-    chunks = split_text(SHIPPING)
+def test_a_short_text_without_headings_is_one_chunk_kept_as_written():
+    assert split_text(SHIPPING) == [SHIPPING.strip()]
+
+
+def test_a_long_section_is_split_within_the_size():
+    text = "\n\n".join(f"Paragraph {i}. " + "word " * 60 for i in range(10))
+    chunks = split_text(text)
     assert len(chunks) > 1
     assert all(len(c) <= CHUNK_SIZE for c in chunks)
+
+
+MARKDOWN = """# Returns
+
+## Return window
+Within 14 days.
+
+## Refunds
+After inspection.
+
+### By card
+To the same card.
+
+# Payment
+Cash on delivery.
+"""
+
+
+def test_headings_cut_the_text_and_each_chunk_starts_with_its_path():
+    assert split_text(MARKDOWN) == [
+        "Returns > Return window\nWithin 14 days.",
+        "Returns > Refunds\nAfter inspection.",
+        "Returns > Refunds > By card\nTo the same card.",
+        "Payment\nCash on delivery.",
+    ]
+
+
+def test_a_heading_inside_a_code_block_is_text():
+    text = "# Setup\n```\n# not a heading\n```"
+    assert sections(text) == [("Setup", "```\n# not a heading\n```")]
+
+
+def test_a_long_section_keeps_its_path_on_every_piece():
+    text = "# Long\n" + "\n\n".join("word " * 100 for _ in range(5))
+    chunks = split_text(text)
+    assert len(chunks) > 1
+    assert all(c.startswith("Long\n") and len(c) <= CHUNK_SIZE for c in chunks)
 
 
 @pytest.mark.parametrize(

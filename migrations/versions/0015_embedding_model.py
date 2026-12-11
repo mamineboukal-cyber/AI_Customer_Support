@@ -9,8 +9,8 @@ only reads the chunks of the current one (app/embeddings/embedding.py).
 
 Upgrade adds the nullable column and fills it with BAAI/bge-small-en-v1.5 for every
 chunk that has a vector: that was the only model before this revision. The app now
-uses another model by default, so run `python -m app.embeddings.embedding` after
-upgrading: it re-embeds those chunks (start.sh and the Docker image do it).
+uses another model by default, so run `python -m app.ingestion.ingest refresh` after
+upgrading: it rebuilds those chunks (start.sh and the Docker image do it).
 
 Downgrade drops the column; the vectors stay as they are.
 """

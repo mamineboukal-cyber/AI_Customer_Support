@@ -23,7 +23,7 @@ USER appuser
 
 EXPOSE 8000
 # Bring the schema to head, load the catalog (the CSV file is its source of truth),
-# re-embed the chunks of another embedding model (none usually), then serve.
+# rebuild the chunks an upgrade left stale (usually none), then serve.
 # The embedding model downloads on first use
 # into HF_HOME (a volume in compose.yaml, so it is downloaded once).
-CMD ["sh", "-c", "alembic upgrade head && python -m app.catalog && python -m app.embeddings.embedding && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.catalog && python -m app.ingestion.ingest refresh && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

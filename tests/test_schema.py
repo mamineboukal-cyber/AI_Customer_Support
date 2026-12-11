@@ -789,3 +789,31 @@ def test_reembedding_updates_the_chunks_of_another_model(db, monkeypatch):
         (embedding.MODEL_NAME,),
     ).fetchone() == (2,)
     db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+
+
+def test_0016_adds_the_keyword_column_and_both_indexes_and_goes_down_and_up(db, migrate):
+    def indexes():
+        return {r[0] for r in db.execute(
+            "SELECT indexname FROM pg_indexes WHERE tablename = 'document_chunks'"
+        ).fetchall()}
+
+    assert {"document_chunks_content_tsv_idx", "document_chunks_embedding_hnsw_idx"} <= indexes()
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    _insert_document(db, "kw", "e" * 64)
+    db.execute(
+        "INSERT INTO document_chunks (document_id, content, chunk_index) "
+        "SELECT id, 'We do NOT accept PayPal', 0 FROM documents"
+    )
+    assert db.execute(
+        "SELECT content_tsv @@ to_tsquery('simple', 'paypal') FROM document_chunks"
+    ).fetchone() == (True,)
+
+    migrate(command.downgrade, "0015_embedding_model")
+    assert _column(db, "document_chunks", "content_tsv") is None
+    assert not {"document_chunks_content_tsv_idx", "document_chunks_embedding_hnsw_idx"} & indexes()
+    migrate(command.upgrade, "head")
+    # the generated column is computed again for the rows already there
+    assert db.execute(
+        "SELECT content_tsv @@ to_tsquery('simple', 'paypal') FROM document_chunks"
+    ).fetchone() == (True,)
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")

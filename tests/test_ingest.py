@@ -264,3 +264,41 @@ def test_category_change_updates_row_without_rechunking(tmp_path, db, db2):
     assert after[0] == before[0] and after[3] == before[3]
     assert after[4] > before[4]  # updated_at moved: the row was written
     assert chunk_ids(db2, "shipping") == ids  # nothing re-chunked or re-embedded
+
+
+def test_rechunk_rebuilds_every_document_from_its_stored_text(tmp_path, db, monkeypatch):
+    ingest_file(write(tmp_path, "x1.md", V1), db)
+    ingest_file(write(tmp_path, "k1.md", OTHER), db)
+    db.execute("UPDATE document_chunks SET content = 'stale chunk'")
+
+    assert ingest.rechunk_all(db) == 2
+
+    contents = [r[0] for r in db.execute("SELECT content FROM document_chunks").fetchall()]
+    assert contents and "stale chunk" not in contents
+
+
+def test_rechunk_needs_autocommit(raw_conn):
+    with pytest.raises(ValueError, match="autocommit"):
+        ingest.rechunk_all(raw_conn)
+
+
+def test_refresh_rebuilds_only_the_documents_of_another_embedding_model(tmp_path, db):
+    ingest_file(write(tmp_path, "x1.md", V1), db)
+    ingest_file(write(tmp_path, "k1.md", OTHER), db)
+    db.execute(
+        "UPDATE document_chunks SET content = 'stale', embedding_model = 'some/old-model' "
+        "WHERE document_id = (SELECT id FROM documents WHERE source_name = 'x1')"
+    )
+    db.execute(
+        "UPDATE document_chunks SET content = 'kept' "
+        "WHERE document_id = (SELECT id FROM documents WHERE source_name = 'k1')"
+    )
+
+    assert ingest.refresh(db) == (1, 0)
+
+    rows = dict(db.execute(
+        "SELECT d.source_name, c.content FROM document_chunks c JOIN documents d "
+        "ON d.id = c.document_id"
+    ).fetchall())
+    assert rows["k1"] == "kept" and rows["x1"] != "stale"
+    assert ingest.refresh(db) == (0, 0)

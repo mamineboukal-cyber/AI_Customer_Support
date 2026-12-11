@@ -23,6 +23,6 @@ def wrap_gemini(client):
 
 def as_documents(results):
     """search() rows as LangSmith retriever output, so the trace shows each chunk with
-    its distance."""
-    return [{"page_content": text, "type": "Document", "metadata": {"distance": float(d)}}
-            for text, d in results]
+    its score."""
+    return [{"page_content": text, "type": "Document", "metadata": {"score": float(s)}}
+            for text, s in results]

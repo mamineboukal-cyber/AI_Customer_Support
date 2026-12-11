@@ -50,7 +50,7 @@ log "2/3 this version"
 "$PYTHON" -m alembic upgrade head
 "$PYTHON" -m app.catalog data/catalog/products.csv
 "$PYTHON" -m app.ingestion.ingest_folder data/knowledge_base --keep
-"$PYTHON" -m app.embeddings.embedding
+"$PYTHON" -m app.ingestion.ingest refresh
 "$PYTHON" -m evaluation.run_ragas
 
 log "3/3 the comparison"

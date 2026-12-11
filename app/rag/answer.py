@@ -223,7 +223,7 @@ def catalog_block(text):
 
 @traceable(run_type="retriever", name="search_documents")
 def _retrieve(query):
-    """The chunks found for one query, with their distance (a retriever run in traces)."""
+    """The chunks found for one query, with their score (a retriever run in traces)."""
     return as_documents(search(query))
 
 

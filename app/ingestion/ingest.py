@@ -6,7 +6,7 @@ from typing import Literal
 
 import psycopg
 
-from app.embeddings.embedding import MODEL_NAME, embed_passages, get_conn
+from app.embeddings.embedding import MODEL_NAME, embed_chunks, embed_passages, get_conn
 from app.ingestion.chunk_documents import split_text
 from app.ingestion.loaders import load_text
 
@@ -82,16 +82,71 @@ def ingest_file(
             (title, category, text, source_name, content_hash),
         ).fetchone()[0]
 
-        conn.execute("DELETE FROM document_chunks WHERE document_id = %s", (document_id,))
-        pieces = split_text(text)
-        vectors = embed_passages(pieces)
-        with conn.cursor() as cur:
-            cur.executemany(
-                "INSERT INTO document_chunks "
-                "(document_id, content, chunk_index, embedding, embedding_model) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                [(document_id, piece, i, vectors[i], MODEL_NAME)
-                 for i, piece in enumerate(pieces)],
-            )
+        _rebuild_chunks(conn, document_id, text)
 
     return "updated" if existing else "created"
+
+
+def _rebuild_chunks(conn, document_id, text):
+    """Replace the document's chunks (inside the caller's transaction)."""
+    conn.execute("DELETE FROM document_chunks WHERE document_id = %s", (document_id,))
+    pieces = split_text(text)
+    vectors = embed_passages(pieces)
+    with conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO document_chunks "
+            "(document_id, content, chunk_index, embedding, embedding_model) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            [(document_id, piece, i, vectors[i], MODEL_NAME) for i, piece in enumerate(pieces)],
+        )
+
+
+def rechunk_all(conn: psycopg.Connection, stale_only: bool = False) -> int:
+    """Split stored documents again with the current chunking and embed them: run after
+    a change to app/ingestion/chunk_documents.py. The documents' text is already in the
+    database, so the files are not needed. One transaction per document.
+    stale_only: only the documents with a chunk of another embedding model (or none).
+    Returns how many documents were rebuilt."""
+    if not conn.autocommit:
+        raise ValueError("rechunk_all needs an autocommit connection (use connect())")
+    where = (
+        "WHERE EXISTS (SELECT 1 FROM document_chunks c WHERE c.document_id = d.id "
+        "AND (c.embedding IS NULL OR c.embedding_model IS DISTINCT FROM %s))"
+        if stale_only else ""
+    )
+    params = (MODEL_NAME,) if stale_only else ()
+    ids = [row[0] for row in conn.execute(
+        f"SELECT id FROM documents d {where} ORDER BY id", params
+    ).fetchall()]
+    for document_id in ids:
+        with conn.transaction():
+            text = conn.execute(
+                "SELECT content FROM documents WHERE id = %s FOR UPDATE", (document_id,)
+            ).fetchone()[0]
+            _rebuild_chunks(conn, document_id, text)
+    return len(ids)
+
+
+def refresh(conn: psycopg.Connection) -> tuple[int, int]:
+    """After an upgrade: the documents whose chunks were made by another embedding
+    model are split and embedded again (the chunking changed along with the model), then
+    any other chunk without a current vector (a saved answer) is embedded. Does nothing,
+    and loads no model, when everything is current. Returns (documents, other chunks)."""
+    documents = rechunk_all(conn, stale_only=True)
+    return documents, embed_chunks(conn)
+
+
+if __name__ == "__main__":
+    # python -m app.ingestion.ingest rechunk   every document, after a chunking change
+    # python -m app.ingestion.ingest refresh   only what an upgrade left stale (start.sh)
+    import sys
+
+    command = sys.argv[1:]
+    if command not in (["rechunk"], ["refresh"]):
+        sys.exit("usage: python -m app.ingestion.ingest rechunk|refresh")
+    with connect() as _conn:
+        if command == ["rechunk"]:
+            print(f"rechunked {rechunk_all(_conn)} documents")
+        else:
+            docs, others = refresh(_conn)
+            print(f"refreshed {docs} documents and {others} other chunks")

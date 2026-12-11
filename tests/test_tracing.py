@@ -43,7 +43,7 @@ def test_search_results_become_retriever_documents():
     docs = tracing.as_documents([("Price: 499 MAD", 0.21), ("Stock: 8", 0.3)])
 
     assert docs[0] == {"page_content": "Price: 499 MAD", "type": "Document",
-                       "metadata": {"distance": 0.21}}
+                       "metadata": {"score": 0.21}}
     assert [d["page_content"] for d in docs] == ["Price: 499 MAD", "Stock: 8"]
 
 
