@@ -3,10 +3,13 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
+from typing import TypedDict
 
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
+from langgraph.graph import END, START, StateGraph
 
 from app.catalog import lookup_text
 from app.rag.handoff import close_turn, open_turn
@@ -39,7 +42,12 @@ RETRY_WAIT = (2, 4)
 RATE_LIMIT_ATTEMPTS = 3
 RATE_LIMIT_WAITS = (2, 4)
 RATE_LIMIT_MAX_WAIT = 20
-MODEL = "gemini-3.5-flash-lite"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
+
+def model_name():
+    """The Gemini model: LLM_MODEL in .env, read on every call, or DEFAULT_MODEL."""
+    return os.getenv("LLM_MODEL") or DEFAULT_MODEL
 MAX_TURNS = 6
 HISTORY_LIMIT = 6
 # a reply that fails a number check is sent back to the model this many times with the
@@ -328,7 +336,7 @@ def _generate(contents, generate_config):
     while True:
         try:
             return get_client().models.generate_content(
-                model=MODEL,
+                model=model_name(),
                 contents=contents,
                 config=generate_config,
             )
@@ -390,6 +398,154 @@ def error_result():
     return AnswerResult(ui_text("error_message"), None, "error")
 
 
+# ----------------------------------------------------------------- the agent graph
+#
+# respond() runs this LangGraph state machine. Each node does one thing; the edges say
+# what comes next, so the whole flow is visible in one place (and drawn in the README):
+#
+#   agent ──tool calls──> tools ──> agent        (search, lookup, inquiry)
+#     │                     └─────> handoff      (an inquiry with no usable topic)
+#     ├──transfer_to_human──> handoff
+#     ├──too many turns─────> handoff
+#     └──text reply───────> check ──ok──> done
+#                             ├──fixable, one retry left──> agent
+#                             ├──numbers still wrong──────> error
+#                             └──empty or leaks the rules─> handoff
+
+
+class AgentState(TypedDict, total=False):
+    contents: list  # the turns sent to the model (types.Content)
+    config: types.GenerateContentConfig
+    conversation: list[str]  # the customer's texts: numbers they may repeat
+    documents: list[str]  # texts the reply may take its numbers from
+    retrieved: list[str]  # only the search and lookup results: AnswerResult.contexts
+    searched: bool
+    topic: str | None  # the first inquiry topic
+    corrections: int
+    turns: int  # model calls so far
+    response: object  # the model's last answer
+    reply: str
+    result: AnswerResult  # set by the node that ends the run
+
+
+def _agent(state):
+    response = _generate(state["contents"], state["config"])
+    return {"response": response, "turns": state["turns"] + 1}
+
+
+def _after_agent(state):
+    calls = state["response"].function_calls
+    if not calls:
+        return "check"
+    if any(call.name == "transfer_to_human" for call in calls):
+        return "handoff"
+    return "tools"
+
+
+def _tools(state):
+    """Run every tool the model asked for, and send the results back to it."""
+    response = state["response"]
+    documents, retrieved = list(state["documents"]), list(state["retrieved"])
+    searched, topic = state["searched"], state["topic"]
+    result_parts = []
+    for call in response.function_calls:
+        args = call.args or {}
+        if call.name in ("search_documents", "lookup_products"):
+            searched = True
+            run = _run_search if call.name == "search_documents" else _run_lookup
+            result, found = run(args.get("query", ""))
+            documents += found
+            retrieved += found
+        elif call.name == "raise_admin_inquiry":
+            asked = (args.get("topic") or "").strip()
+            if not normalize_question(asked):
+                return {"result": handoff_result()}
+            # one inquiry per message: the first topic is kept
+            topic = topic or asked
+            result = INQUIRY_RESULT
+        else:
+            result = "Unknown tool."
+        result_parts.append(
+            types.Part.from_function_response(name=call.name, response={"result": result})
+        )
+    contents = state["contents"] + [
+        # the model's turn exactly as it came back, then the results
+        response.candidates[0].content,
+        types.Content(role="user", parts=result_parts),
+    ]
+    return {"contents": contents, "documents": documents, "retrieved": retrieved,
+            "searched": searched, "topic": topic}
+
+
+def _after_tools(state):
+    if "result" in state:
+        return "end"
+    # the model kept asking for tools without giving an answer
+    return "agent" if state["turns"] < MAX_TURNS else "handoff"
+
+
+def _check(state):
+    """The guards on a text reply, before anything reaches the customer."""
+    reply = (state["response"].text or "").strip()
+    if not reply or "HANDOFF" in reply or repeats_instructions(reply):
+        return {"result": handoff_result()}
+    searched, topic = state["searched"], state["topic"]
+    problem = None
+    # heuristic: a reply with numbers but no search is probably invented;
+    # not after an inquiry, where it is a promise ("within 24 hours")
+    if not searched and topic is None and any(ch.isdigit() for ch in reply):
+        problem = NUMBERS_WITHOUT_SEARCH
+    # after a search, every number must come from what the bot was given:
+    # a "100% discount" that no document states is never sent
+    elif searched and topic is None:
+        invented = invented_numbers(reply, state["documents"], state["conversation"])
+        if invented:
+            log.warning("invented numbers: %s", sorted(invented))
+            problem = invented_numbers_note(invented)
+    if problem is None:
+        return {"result": AnswerResult(reply, topic, contexts=tuple(state["retrieved"]))}
+    if state["corrections"] >= MAX_CORRECTIONS or state["turns"] >= MAX_TURNS:
+        return {"result": error_result()}
+    # one more chance: the model sees its reply and why it was not sent
+    return {
+        "corrections": state["corrections"] + 1,
+        "contents": state["contents"] + [_text_content("model", reply),
+                                         _text_content("user", problem)],
+    }
+
+
+def _after_check(state):
+    return "end" if "result" in state else "agent"
+
+
+def _handoff(state):
+    return {"result": handoff_result()}
+
+
+@lru_cache(maxsize=1)
+def agent_graph():
+    """The compiled graph (built once). agent_graph().get_graph().draw_mermaid() draws it."""
+    graph = StateGraph(AgentState)
+    graph.add_node("agent", _agent)
+    graph.add_node("tools", _tools)
+    graph.add_node("check", _check)
+    graph.add_node("handoff", _handoff)
+    graph.add_edge(START, "agent")
+    graph.add_conditional_edges(
+        "agent", _after_agent, {"tools": "tools", "check": "check", "handoff": "handoff"}
+    )
+    graph.add_conditional_edges(
+        "tools", _after_tools, {"agent": "agent", "handoff": "handoff", "end": END}
+    )
+    graph.add_conditional_edges("check", _after_check, {"agent": "agent", "end": END})
+    graph.add_edge("handoff", END)
+    return graph.compile()
+
+
+# each model call is at most three steps (agent, tools or check, back): room for all
+GRAPH_STEP_LIMIT = 4 * (MAX_TURNS + MAX_CORRECTIONS) + 4
+
+
 @traceable(run_type="chain", name="respond")
 def respond(question, history=None):
     """Answer one customer message. `history` is a list of (role, text) pairs,
@@ -403,87 +559,26 @@ def respond(question, history=None):
             continue
         contents.append(_text_content(gemini_role, text))
     contents.append(_text_content("user", question))
-
-    searched = False
-    topic = None
-    corrections = 0
-    # the texts the reply may take its numbers from (see invented_numbers)
-    documents = []
-    # only the search results, for AnswerResult.contexts
-    retrieved = []
     conversation = [question] + [text for _, text in (history or [])[-HISTORY_LIMIT:]]
 
     try:
         # read on every question, so an admin's change applies to the next one
         facts = store_facts()
-        documents += list(facts.values())
-        question_config = support_config(facts)
-        for _ in range(MAX_TURNS):
-            response = _generate(contents, question_config)
-
-            calls = response.function_calls
-            if not calls:
-                reply = (response.text or "").strip()
-                if not reply or "HANDOFF" in reply or repeats_instructions(reply):
-                    return handoff_result()
-                problem = None
-                # heuristic: a reply with numbers but no search is probably invented;
-                # not after an inquiry, where it is a promise ("within 24 hours")
-                if not searched and topic is None and any(ch.isdigit() for ch in reply):
-                    problem = NUMBERS_WITHOUT_SEARCH
-                # after a search, every number must come from what the bot was given:
-                # a "100% discount" that no document states is never sent
-                elif searched and topic is None:
-                    invented = invented_numbers(reply, documents, conversation)
-                    if invented:
-                        log.warning("invented numbers: %s", sorted(invented))
-                        problem = invented_numbers_note(invented)
-                if problem is None:
-                    return AnswerResult(reply, topic, contexts=tuple(retrieved))
-                if corrections >= MAX_CORRECTIONS:
-                    return error_result()
-                # one more chance: the model sees its reply and why it was not sent
-                corrections += 1
-                contents.append(_text_content("model", reply))
-                contents.append(_text_content("user", problem))
-                continue
-
-            if any(call.name == "transfer_to_human" for call in calls):
-                return handoff_result()
-
-            # keep the model's turn exactly as it came back
-            contents.append(response.candidates[0].content)
-
-            result_parts = []
-            for call in calls:
-                args = call.args or {}
-                if call.name in ("search_documents", "lookup_products"):
-                    searched = True
-                    run = _run_search if call.name == "search_documents" else _run_lookup
-                    result, found = run(args.get("query", ""))
-                    documents += found
-                    retrieved += found
-                elif call.name == "raise_admin_inquiry":
-                    asked = (args.get("topic") or "").strip()
-                    if not normalize_question(asked):
-                        return handoff_result()
-                    # one inquiry per message: the first topic is kept
-                    topic = topic or asked
-                    result = INQUIRY_RESULT
-                else:
-                    result = "Unknown tool."
-                result_parts.append(
-                    types.Part.from_function_response(
-                        name=call.name,
-                        response={"result": result},
-                    )
-                )
-
-            contents.append(types.Content(role="user", parts=result_parts))
-
-        # the model kept asking for tools without giving an answer
-        return handoff_result()
-
+        state = agent_graph().invoke(
+            {
+                "contents": contents,
+                "config": support_config(facts),
+                "conversation": conversation,
+                "documents": list(facts.values()),
+                "retrieved": [],
+                "searched": False,
+                "topic": None,
+                "corrections": 0,
+                "turns": 0,
+            },
+            {"recursion_limit": GRAPH_STEP_LIMIT},
+        )
+        return state["result"]
     except Exception as e:
         log.exception("Gemini error: %s", e)
         return error_result()

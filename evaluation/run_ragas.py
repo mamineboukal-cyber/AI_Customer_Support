@@ -189,13 +189,13 @@ def build_metrics():
         Faithfulness,
     )
 
-    from app.rag.answer import MODEL
+    from app.rag.answer import model_name
 
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         sys.exit("GEMINI_API_KEY is not set (put it in .env)")
     judge = llm_factory(
-        os.getenv("RAGAS_JUDGE_MODEL", MODEL),
+        os.getenv("RAGAS_JUDGE_MODEL", model_name()),
         provider="openai",
         client=OpenAI(api_key=key, base_url=GEMINI_OPENAI_URL),
         temperature=0,
