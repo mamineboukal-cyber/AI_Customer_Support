@@ -1,7 +1,7 @@
 import os
 import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
 from google import genai
@@ -291,6 +291,9 @@ class AnswerResult:
     # "normal", "handoff" or "error": decided where the reply is made, never by
     # comparing the reply's text (the handoff and error texts are editable settings)
     kind: str = "normal"
+    # the search results the reply was built from, in order. Read by the RAGAS
+    # evaluation (evaluation/run_ragas.py); left out of == so tests compare replies only
+    contexts: tuple[str, ...] = field(default=(), compare=False)
 
 
 def handoff_result():
@@ -320,6 +323,8 @@ def respond(question, history=None):
     topic = None
     # the texts the reply may take its numbers from (see invented_numbers)
     documents = []
+    # only the search results, for AnswerResult.contexts
+    retrieved = []
     conversation = [question] + [text for _, text in (history or [])[-HISTORY_LIMIT:]]
 
     try:
@@ -345,7 +350,7 @@ def respond(question, history=None):
                 if searched and topic is None and invented:
                     print("  [invented numbers]", sorted(invented))
                     return handoff_result()
-                return AnswerResult(reply, topic)
+                return AnswerResult(reply, topic, contexts=tuple(retrieved))
 
             if any(call.name == "transfer_to_human" for call in calls):
                 return handoff_result()
@@ -360,6 +365,7 @@ def respond(question, history=None):
                     searched = True
                     result, found = _run_search(args.get("query", ""))
                     documents += found
+                    retrieved += found
                 elif call.name == "raise_admin_inquiry":
                     asked = (args.get("topic") or "").strip()
                     if not normalize_question(asked):

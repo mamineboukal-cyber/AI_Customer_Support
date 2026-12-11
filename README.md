@@ -187,6 +187,51 @@ is scripted, so they run in CI with no Gemini call. They guard four protections 
 `tests/test_attacks_live.py` asks the real model the same attacks: `pytest -m live
 tests/test_attacks_live.py` (needs `GEMINI_API_KEY`, never in CI).
 
+## RAGAS evaluation
+
+`evaluation/dataset.json` holds 50 questions: the same 10 questions asked in English,
+Arabic, French, Darija in Arabic script and Darija in Latin script, so the scores of the
+languages can be compared. Each has a reference answer taken from
+`data/knowledge_base`. The 10 questions cover the bot's four routes: 6 answers from the
+documents, 2 things we do not sell or accept, 1 detail the documents do not record (an
+admin inquiry) and 1 complaint (a handoff).
+
+`evaluation/run_ragas.py` asks the real bot (`respond()`, which now returns the search
+results it used in `AnswerResult.contexts`) and grades the replies with
+[RAGAS](https://docs.ragas.io), using Gemini as the judge. It calls Gemini, so it never
+runs in CI; `tests/test_ragas_eval.py` checks the dataset and the runner without a model.
+
+```bash
+pip install -r requirements-eval.txt
+python -m evaluation.run_ragas answer   # ask the bot, save the replies
+python -m evaluation.run_ragas score    # grade them
+python -m evaluation.run_ragas          # both; --lang darija_latin or --limit 5 for a part
+```
+
+It needs `GEMINI_API_KEY` and the database with the documents ingested. Both steps save
+as they go and continue where they stopped, so a free-tier rate limit loses nothing;
+`--delay` sets the seconds between two questions (default 4). `RAGAS_JUDGE_MODEL`
+chooses the judge (default: the bot's own model; a stronger one grades better) and
+`RAGAS_EMBEDDING_MODEL` the embedding model (default `gemini-embedding-001`). Results
+go to `evaluation/results/` (not tracked), with the table in `summary.md`.
+
+Reading the table (every score is 0 to 1, higher is better):
+
+- **route**: replies that took the expected route (answer, inquiry or handoff). Checked
+  without a model, for all 50 questions.
+- **faithfulness**: the share of the reply's claims that the search results support. Low
+  means the bot added facts of its own.
+- **answer_relevancy**: how well the reply answers the question asked.
+- **context_precision**: whether the useful search results come first.
+- **context_recall**: how much of the reference answer the search results contain. Low
+  means the search missed the right document (often a language problem: the documents
+  are in English).
+- **factual_correctness**: how well the reply's claims match the reference answer.
+
+The five RAGAS scores grade the answer and not-offered questions only (40): an inquiry
+promise or the fixed handoff notice has no facts to grade. An LLM judge varies a little
+from run to run, so compare runs, not one score.
+
 ## Customer chat page (`frontend/`)
 
 A React page (Vite). `cd frontend && npm ci`, then `npm run dev` (port 5173; `/chat`

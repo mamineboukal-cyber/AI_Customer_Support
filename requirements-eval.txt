@@ -1,0 +1,4 @@
+-r requirements.txt
+# the RAGAS evaluation only (evaluation/run_ragas.py), never installed in CI
+ragas>=0.4.4,<0.5
+openai

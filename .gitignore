@@ -17,3 +17,6 @@ data/inbox/*
 !data/inbox/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+
+# RAGAS evaluation output: local runs, not tracked
+evaluation/results/

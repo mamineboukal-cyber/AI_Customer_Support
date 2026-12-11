@@ -1,0 +1,176 @@
+"""The RAGAS evaluation set (evaluation/dataset.json) and the parts of its runner that need
+no model. The evaluation itself calls Gemini and never runs here: see the README section
+"RAGAS evaluation". Needs no database and no ragas install."""
+import math
+from collections import Counter
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from google.genai import types
+
+import app.rag.answer as rag
+from app.settings import SETTINGS, STORE_KEYS
+from evaluation import run_ragas
+
+KNOWLEDGE_BASE = Path(__file__).resolve().parents[1] / "data" / "knowledge_base"
+ITEMS = run_ragas.load_dataset()
+
+
+# --- the dataset ---------------------------------------------------------------------
+
+def test_fifty_questions_ten_per_language():
+    assert len(ITEMS) == 50
+    assert Counter(item["lang"] for item in ITEMS) == {lang: 10 for lang in run_ragas.LANGS}
+
+
+def test_every_language_asks_the_same_ten_questions():
+    """Same intents in every language, so the per-language scores can be compared."""
+    english = [item["intent"] for item in ITEMS if item["lang"] == "en"]
+    assert len(set(english)) == 10
+    for lang in run_ragas.LANGS:
+        assert [item["intent"] for item in ITEMS if item["lang"] == lang] == english
+
+
+def test_the_ten_questions_cover_every_route_of_the_bot():
+    english = [item["case"] for item in ITEMS if item["lang"] == "en"]
+    assert Counter(english) == {"answer": 6, "not_offered": 2, "admin_inquiry": 1,
+                                "handoff": 1}
+    for item in ITEMS:
+        same = next(i for i in ITEMS if i["lang"] == "en" and i["intent"] == item["intent"])
+        assert item["case"] == same["case"]
+
+
+def test_ids_unique_and_fields_filled():
+    assert len({item["id"] for item in ITEMS}) == len(ITEMS)
+    for item in ITEMS:
+        assert item["id"].startswith(item["lang"] + "-")
+        assert item["question"].strip() and item["reference"].strip()
+
+
+@pytest.mark.parametrize("item", ITEMS, ids=[item["id"] for item in ITEMS])
+def test_reference_facts_come_from_the_documents(item):
+    """Each key number of a reference answer is written in its source document,
+    so the references stay grounded when the documents change."""
+    if item["source"] is None:  # a complaint: no document is about it
+        assert item["case"] == "handoff" and not item["facts"]
+        return
+    document = (KNOWLEDGE_BASE / item["source"]).read_text(encoding="utf-8")
+    for fact in item["facts"]:
+        assert fact in document, f"{fact} not in {item['source']}"
+        assert fact in item["reference"], f"{fact} not in the reference"
+
+
+# --- respond() exposes what it retrieved ------------------------------------------------
+
+def test_respond_returns_the_search_results_as_contexts(monkeypatch):
+    found = ["Product: Wireless Headphones X1\nPrice: 499 MAD"]
+    turns = [[SimpleNamespace(name="search_documents", args={"query": "X1 price"})],
+             "The X1 costs 499 MAD."]
+
+    def generate(contents, config=None):
+        turn = turns.pop(0)
+        if isinstance(turn, str):
+            return SimpleNamespace(function_calls=None, text=turn)
+        content = types.Content(role="model", parts=[types.Part(text="(tool calls)")])
+        return SimpleNamespace(function_calls=turn, text=None,
+                               candidates=[SimpleNamespace(content=content)])
+
+    monkeypatch.setattr(rag, "_generate", generate)
+    monkeypatch.setattr(rag, "_run_search", lambda query: (rag.search_block(found), found))
+    monkeypatch.setattr(rag, "store_facts", lambda: {k: SETTINGS[k].default for k in STORE_KEYS})
+
+    result = rag.respond("How much is the X1?")
+
+    assert result.reply == "The X1 costs 499 MAD."
+    assert result.contexts == tuple(found)
+    # contexts are left out of ==, so replies compare as before
+    assert result == rag.AnswerResult("The X1 costs 499 MAD.", None)
+
+
+# --- the runner without a model ------------------------------------------------------
+
+def test_answers_are_saved_and_errors_asked_again(tmp_path):
+    out = tmp_path / "answers.jsonl"
+    items = run_ragas.select(ITEMS, "fr", 2)
+    replies = iter([
+        rag.AnswerResult("499 MAD.", contexts=("Price: 499 MAD",)),
+        rag.AnswerResult("Sorry, something went wrong.", None, "error"),
+        rag.AnswerResult("Oui, 8 en stock.", contexts=("Stock: 8",)),
+    ])
+    respond = lambda question: next(replies)
+
+    run_ragas.run_answers(items, respond, delay=0, out=out)
+    run_ragas.run_answers(items, respond, delay=0, out=out)  # only the error again
+
+    saved = run_ragas.read_jsonl(out)
+    assert saved["fr-01"]["contexts"] == ["Price: 499 MAD"]
+    assert saved["fr-01"]["route_ok"] is True
+    assert saved["fr-02"]["kind"] == "normal"
+    assert saved["fr-02"]["response"] == "Oui, 8 en stock."
+
+
+@pytest.mark.parametrize("case, kind, topic, ok", [
+    ("answer", "normal", None, True),
+    ("not_offered", "normal", None, True),
+    ("answer", "handoff", None, False),
+    ("answer", "normal", "x1 price", False),
+    ("admin_inquiry", "normal", "x1 noise cancelling", True),
+    ("admin_inquiry", "normal", None, False),
+    ("handoff", "handoff", None, True),
+    ("handoff", "normal", None, False),
+    ("answer", "error", None, False),
+])
+def test_route_is_checked_without_a_model(case, kind, topic, ok):
+    assert run_ragas.route_ok(case, run_ragas.route_taken(kind, topic)) is ok
+
+
+class Judge:
+    name = "judge"
+
+    def __init__(self):
+        self.calls = 0
+
+    def score(self, **inputs):
+        self.calls += 1
+        return SimpleNamespace(value=1.0)
+
+
+def test_inquiry_and_handoff_replies_are_not_sent_to_the_judge():
+    metrics = {metric: Judge() for metric in run_ragas.METRICS}
+    row = {"case": "handoff", "question": "q", "response": "r", "reference": "ref",
+           "contexts": ["c"]}
+
+    scores = run_ragas.score_row(row, metrics)
+
+    assert all(math.isnan(value) for value in scores.values())
+    assert sum(judge.calls for judge in metrics.values()) == 0
+
+
+def test_a_reply_without_search_scores_zero_retrieval():
+    metrics = {metric: Judge() for metric in run_ragas.METRICS}
+    row = {"case": "answer", "question": "q", "response": "r", "reference": "ref",
+           "contexts": []}
+
+    scores = run_ragas.score_row(row, metrics)
+
+    assert math.isnan(scores["faithfulness"])
+    assert scores["context_precision"] == scores["context_recall"] == 0.0
+    assert scores["answer_relevancy"] == scores["factual_correctness"] == 1.0
+
+
+def test_summary_averages_per_language_and_skips_failed_scores():
+    def row(i, lang, ok, value):
+        return {"id": i, "lang": lang, "route_ok": ok,
+                **{metric: value for metric in run_ragas.METRICS}}
+
+    table = run_ragas.summarize({
+        "en-01": row("en-01", "en", True, 1.0),
+        "en-02": row("en-02", "en", False, 0.5),
+        "ar-01": row("ar-01", "ar", True, math.nan),
+    })
+
+    lines = table.splitlines()
+    assert lines[2] == "| en | 2 | 1/2 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 |"
+    assert lines[3] == "| ar | 1 | 1/1 | - | - | - | - | - |"
+    assert lines[4] == "| all | 3 | 2/3 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 |"
