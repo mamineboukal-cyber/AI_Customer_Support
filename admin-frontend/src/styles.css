@@ -2,7 +2,7 @@
    Design tokens: every colour, radius, shadow, spacing step and font size
    of the dashboard. Change the look here; the rules below only use these.
    Text colours were checked against WCAG AA (4.5:1 for text, 3:1 for
-   icons and control borders); see the README before changing them.
+   icons and control borders); see docs/reference.md ("Design tokens") before changing them.
    ===================================================================== */
 :root {
   /* palette */

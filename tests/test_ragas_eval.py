@@ -1,6 +1,6 @@
 """The RAGAS evaluation set (evaluation/dataset.json) and the parts of its runner that need
-no model. The evaluation itself calls Gemini and never runs here: see the README section
-"RAGAS evaluation". Needs no database and no ragas install."""
+no model. The evaluation itself calls Gemini and never runs here: see docs/reference.md,
+section "RAGAS evaluation". Needs no database and no ragas install."""
 import math
 from collections import Counter
 from pathlib import Path
