@@ -69,14 +69,14 @@ def test_skipped_file_is_moved(inbox, processed, db):
 def test_failure_halfway_stays_in_inbox_and_others_continue(
     inbox, processed, db, db2, monkeypatch
 ):
-    real_embedder = ingest.embedder
+    real_embedder = ingest.embed_passages
 
     def embedder_failing_on_broken(texts):
         if any("BROKEN" in t for t in texts):
             raise RuntimeError("embedding model crashed")
         return real_embedder(texts)
 
-    monkeypatch.setattr(ingest, "embedder", embedder_failing_on_broken)
+    monkeypatch.setattr(ingest, "embed_passages", embedder_failing_on_broken)
     put(inbox, "a_good.md", V1)
     put(inbox, "b_broken.md", "BROKEN document text")
     put(inbox, "c_good.md", OTHER)

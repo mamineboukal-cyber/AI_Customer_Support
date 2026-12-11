@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
-          key: ${{ runner.os }}-hf-bge-small-en-v1.5
+          key: ${{ runner.os }}-hf-multilingual-e5-small
 
       # The schema comes only from the Alembic migrations. The round trip proves every
       # downgrade works too, then the DB is rebuilt at head for the tests.

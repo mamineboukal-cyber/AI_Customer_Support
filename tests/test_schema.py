@@ -731,3 +731,61 @@ def test_0014_goes_down_and_up(db, migrate):
     assert db.execute("SELECT description, updated_at IS NOT NULL FROM products").fetchone() == (
         "", True)
     db.execute("TRUNCATE products")
+
+
+def test_0015_marks_the_old_vectors_with_the_old_model_and_goes_down_and_up(db, migrate):
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    migrate(command.downgrade, "0014_products")
+    assert _column(db, "document_chunks", "embedding_model") is None
+    _insert_document(db, "old", "b" * 64)
+    db.execute(
+        "INSERT INTO document_chunks (document_id, content, chunk_index, embedding) "
+        "SELECT id, 'with a vector', 0, array_fill(0.1, ARRAY[384])::vector FROM documents"
+    )
+    db.execute(
+        "INSERT INTO document_chunks (document_id, content, chunk_index) "
+        "SELECT id, 'no vector yet', 1 FROM documents"
+    )
+
+    migrate(command.upgrade, "0015_embedding_model")
+
+    rows = db.execute(
+        "SELECT content, embedding_model FROM document_chunks ORDER BY chunk_index"
+    ).fetchall()
+    assert rows == [("with a vector", "BAAI/bge-small-en-v1.5"), ("no vector yet", None)]
+    migrate(command.downgrade, "0014_products")
+    assert _column(db, "document_chunks", "embedding_model") is None
+    migrate(command.upgrade, "head")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+
+
+def test_reembedding_updates_the_chunks_of_another_model(db, monkeypatch):
+    from app.embeddings import embedding
+
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    _insert_document(db, "old", "c" * 64)
+    db.execute(
+        "INSERT INTO document_chunks (document_id, content, chunk_index, embedding, "
+        "embedding_model) SELECT id, 'old model', 0, array_fill(0.1, ARRAY[384])::vector, "
+        "'some/old-model' FROM documents"
+    )
+    db.execute(
+        "INSERT INTO document_chunks (document_id, content, chunk_index, embedding, "
+        "embedding_model) SELECT id, 'current', 1, array_fill(0.2, ARRAY[384])::vector, %s "
+        "FROM documents",
+        (embedding.MODEL_NAME,),
+    )
+    seen = []
+
+    def fake(texts):
+        seen.extend(texts)
+        return [[0.5] * 384 for _ in texts]
+
+    monkeypatch.setattr(embedding, "embed_passages", fake)
+    assert embedding.embed_chunks(db) == 1
+    assert seen == ["old model"]
+    assert db.execute(
+        "SELECT count(*) FROM document_chunks WHERE embedding_model = %s",
+        (embedding.MODEL_NAME,),
+    ).fetchone() == (2,)
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")

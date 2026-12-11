@@ -6,7 +6,7 @@ Embeddings: most tests use fake_embed below, a bag of words hashed into the 384
 dimensions and normalized, so cosine similarity is simply word overlap. That keeps
 them fast and exact (which chunk is closest is decided by shared words).
 test_real_model_finds_a_differently_worded_question uses the real embedding model
-(BAAI/bge-small-en-v1.5, already loaded by app.main) for a question that shares
+(EMBEDDING_MODEL, multilingual-e5-small by default) for a question that shares
 no words with the saved one."""
 import hashlib
 import re
@@ -16,6 +16,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import admin_data
+from app.embeddings.embedding import MODEL_NAME
 from app.main import app
 from app.rag import admin_answers, saved_answers
 from app.rag import search as search_module
@@ -46,7 +47,7 @@ def fake_embed(text):
 @pytest.fixture
 def fake_embeddings(monkeypatch):
     monkeypatch.setattr(saved_answers, "embed", fake_embed)
-    monkeypatch.setattr(search_module, "embedder", fake_embed)
+    monkeypatch.setattr(search_module, "embed_query", fake_embed)
 
 
 @pytest.fixture
@@ -91,9 +92,10 @@ def document(db, name, chunks, embed=fake_embed):
     ).fetchone()[0]
     for i, text in enumerate(chunks):
         db.execute(
-            "INSERT INTO document_chunks (document_id, content, chunk_index, embedding) "
-            "VALUES (%s, %s, %s, %s)",
-            (document_id, text, i, embed(text)),
+            "INSERT INTO document_chunks "
+            "(document_id, content, chunk_index, embedding, embedding_model) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (document_id, text, i, embed(text), MODEL_NAME),
         )
     return document_id
 
@@ -331,7 +333,7 @@ def test_ignored_question_answered_with_saving_becomes_resolved(memory_db, fake_
 def test_real_model_finds_a_differently_worded_question(memory_db, model):
     """The real embedding model: the customer's wording shares no word with the saved
     question, and the saved answer still comes first, ahead of the documents."""
-    from app.embeddings.embedding import embedder
+    from app.embeddings.embedding import embed_passages
 
     ledger_id = _ledger(memory_db, topic="loyalty program")
     _inquiry(memory_db, ledger_id, _conversation(memory_db, *ASKED))
@@ -343,7 +345,7 @@ def test_real_model_finds_a_differently_worded_question(memory_db, model):
         "Delivery takes 2 to 4 working days across Morocco. Delivery is free above 500 MAD.",
         "Payment: cash on delivery or credit/debit card.",
         "Returns are accepted within 7 days if the product is unused and in its box.",
-    ], embed=embedder)
+    ], embed=lambda text: embed_passages([text])[0])
 
     results = search_module.search("Do regular customers get rewards or points?")
 

@@ -17,6 +17,7 @@ row back to 'reviewed' (the status an answered question has without a saved answ
 record_inquiry() is not changed: a 'resolved' question still gets a waiting inquiry
 when the bot raises one, so nobody is left without an answer.
 """
+from app.embeddings.embedding import MODEL_NAME, embed_passages
 from app.rag.memory import _connect
 
 # The same limit as the longest store fact the bot is given (settings.store_about):
@@ -35,11 +36,8 @@ class SavedAnswerError(ValueError):
 
 
 def embed(text):
-    """The chunk's vector, from the documents' embedding model. Imported here, not at
-    the top: loading the model is slow and only needed when saving."""
-    from app.embeddings.embedding import embedder
-
-    return embedder(text)
+    """The chunk's vector, from the documents' embedding model (loaded on first use)."""
+    return embed_passages([text])[0]
 
 
 def clean(text):
@@ -74,11 +72,13 @@ def write(conn, ledger_id, question, answer):
         (answer, ledger_id),
     )
     conn.execute(
-        "INSERT INTO document_chunks (unanswered_question_id, content, chunk_index, embedding) "
-        "VALUES (%s, %s, 0, %s::vector) "
+        "INSERT INTO document_chunks "
+        "(unanswered_question_id, content, chunk_index, embedding, embedding_model) "
+        "VALUES (%s, %s, 0, %s::vector, %s) "
         "ON CONFLICT (unanswered_question_id) DO UPDATE "
-        "SET content = EXCLUDED.content, embedding = EXCLUDED.embedding, created_at = now()",
-        (ledger_id, chunk_text(question, answer), vector),
+        "SET content = EXCLUDED.content, embedding = EXCLUDED.embedding, "
+        "embedding_model = EXCLUDED.embedding_model, created_at = now()",
+        (ledger_id, chunk_text(question, answer), vector, MODEL_NAME),
     )
 
 

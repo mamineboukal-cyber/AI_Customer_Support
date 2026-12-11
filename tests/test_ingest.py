@@ -121,7 +121,7 @@ def _broken_embedder(_texts):
 
 
 def test_failure_on_new_file_leaves_nothing(tmp_path, db, db2, monkeypatch):
-    monkeypatch.setattr(ingest, "embedder", _broken_embedder)
+    monkeypatch.setattr(ingest, "embed_passages", _broken_embedder)
     path = write(tmp_path, "x1.md", V1)
 
     with pytest.raises(RuntimeError, match="embedding model crashed"):
@@ -137,7 +137,7 @@ def test_failure_on_update_keeps_previous_version(tmp_path, db, db2, monkeypatch
     before = document(db2, "x1")
     ids = chunk_ids(db2, "x1")
 
-    monkeypatch.setattr(ingest, "embedder", _broken_embedder)
+    monkeypatch.setattr(ingest, "embed_passages", _broken_embedder)
     write(tmp_path, "x1.md", V2)
     with pytest.raises(RuntimeError):
         ingest_file(path, db)
@@ -147,7 +147,7 @@ def test_failure_on_update_keeps_previous_version(tmp_path, db, db2, monkeypatch
 
 
 def test_connection_usable_after_failure(tmp_path, db, monkeypatch):
-    monkeypatch.setattr(ingest, "embedder", _broken_embedder)
+    monkeypatch.setattr(ingest, "embed_passages", _broken_embedder)
     with pytest.raises(RuntimeError):
         ingest_file(write(tmp_path, "x1.md", V1), db)
     monkeypatch.undo()

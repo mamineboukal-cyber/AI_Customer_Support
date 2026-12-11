@@ -349,7 +349,7 @@ def test_error_during_ingestion_rolls_back_and_cleans_inbox(inbox, db2, pdf, mon
     def broken_embedder(pieces):
         raise RuntimeError("model crashed")
 
-    monkeypatch.setattr(ingest, "embedder", broken_embedder)
+    monkeypatch.setattr(ingest, "embed_passages", broken_embedder)
 
     response = post("guide.pdf", pdf(V1))
 

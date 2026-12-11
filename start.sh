@@ -62,6 +62,9 @@ log "Applying database migrations..."
 log "Loading the product catalog (data/catalog/products.csv)..."
 "$PYTHON" -m app.catalog data/catalog/products.csv
 
+log "Embedding the chunks that need it (none, unless the embedding model changed)..."
+"$PYTHON" -m app.embeddings.embedding
+
 for app in frontend admin-frontend; do
   if [ ! -d "$app/node_modules" ]; then
     log "Installing $app packages (first run only)..."

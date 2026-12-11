@@ -2,7 +2,7 @@
 
 50 questions: the same 10 questions in English, Arabic, French, Darija in Arabic script
 and Darija in Latin script, each with a reference answer taken from the documents in
-data/knowledge_base. Comparing the languages shows where the bot is weaker.
+data/knowledge_base or the catalog in data/catalog. Comparing the languages shows where the bot is weaker.
 
 The 10 questions cover the bot's four routes ("case" in the dataset):
 - answer (6): the documents hold the answer.
@@ -18,6 +18,10 @@ Two steps, so a rate limit never loses work (both resume where they stopped):
     python -m evaluation.run_ragas answer   # ask the real bot (respond()), save replies
     python -m evaluation.run_ragas score    # grade the saved replies with RAGAS
     python -m evaluation.run_ragas          # both
+    python -m evaluation.run_ragas compare --before OLD/scores.jsonl   # before/after table
+
+evaluation/before_after.sh runs the whole comparison against the version before the
+eight review changes (commit bbc9a58), in its own folder and database.
 
 Needs GEMINI_API_KEY, the database with the documents ingested, and
 pip install -r requirements-eval.txt. Never runs in CI: it calls Gemini.
@@ -253,14 +257,47 @@ def summarize(scores):
     return "\n".join(lines)
 
 
+def _overall(scores):
+    """{metric: mean over every graded reply} plus the share of right routes."""
+    rows = list(scores.values())
+    result = {"route": sum(r["route_ok"] for r in rows) / len(rows) if rows else math.nan}
+    for metric in METRICS:
+        result[metric] = _mean([r[metric] for r in rows])
+    return result
+
+
+def compare(before, after):
+    """A markdown table: each metric over all languages, before, after and the change."""
+    old, new = _overall(before), _overall(after)
+    lines = ["| metric | before | after | change |", "|---|---|---|---|"]
+    for metric in ("route",) + METRICS:
+        a, b = old[metric], new[metric]
+        cells = ["-" if math.isnan(v) else f"{v:.2f}" for v in (a, b)]
+        change = "-" if math.isnan(a) or math.isnan(b) else f"{b - a:+.2f}"
+        lines.append(f"| {metric} | {cells[0]} | {cells[1]} | {change} |")
+    return "\n".join(lines)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("step", nargs="?", choices=("answer", "score", "all"), default="all")
+    parser.add_argument("step", nargs="?", choices=("answer", "score", "all", "compare"),
+                        default="all")
+    parser.add_argument("--before", type=Path,
+                        help="compare: the scores.jsonl of the earlier version")
     parser.add_argument("--lang", choices=LANGS, help="only this language")
     parser.add_argument("--limit", type=int, help="only the first N questions")
     parser.add_argument("--delay", type=float, default=4.0,
                         help="seconds between two questions (free tier: keep a few)")
     args = parser.parse_args(argv)
+
+    if args.step == "compare":
+        if not args.before:
+            parser.error("compare needs --before path/to/scores.jsonl")
+        table = compare(read_jsonl(args.before), read_jsonl(SCORES))
+        out = RESULTS / "before_after.md"
+        out.write_text(table + "\n", encoding="utf-8")
+        print(table + f"\n\nsaved: {out.relative_to(HERE.parent)}")
+        return
 
     from dotenv import load_dotenv
     load_dotenv()

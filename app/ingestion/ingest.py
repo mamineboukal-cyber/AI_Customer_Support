@@ -6,7 +6,7 @@ from typing import Literal
 
 import psycopg
 
-from app.embeddings.embedding import embedder, get_conn
+from app.embeddings.embedding import MODEL_NAME, embed_passages, get_conn
 from app.ingestion.chunk_documents import split_text
 from app.ingestion.loaders import load_text
 
@@ -84,12 +84,14 @@ def ingest_file(
 
         conn.execute("DELETE FROM document_chunks WHERE document_id = %s", (document_id,))
         pieces = split_text(text)
-        vectors = embedder(pieces)
+        vectors = embed_passages(pieces)
         with conn.cursor() as cur:
             cur.executemany(
-                "INSERT INTO document_chunks (document_id, content, chunk_index, embedding) "
-                "VALUES (%s, %s, %s, %s)",
-                [(document_id, piece, i, vectors[i]) for i, piece in enumerate(pieces)],
+                "INSERT INTO document_chunks "
+                "(document_id, content, chunk_index, embedding, embedding_model) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                [(document_id, piece, i, vectors[i], MODEL_NAME)
+                 for i, piece in enumerate(pieces)],
             )
 
     return "updated" if existing else "created"
