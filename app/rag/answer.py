@@ -17,6 +17,7 @@ from app.rag.memory import (
 )
 from app.rag.search import search
 from app.settings import store_block, store_facts, ui_text
+from app.tracing import as_documents, traceable, wrap_gemini
 
 load_dotenv()
 
@@ -145,10 +146,10 @@ def get_client():
     # created on first use, so importing this module needs no API key
     global _client
     if _client is None:
-        _client = genai.Client(
+        _client = wrap_gemini(genai.Client(
             api_key=os.getenv("GEMINI_API_KEY"),
             http_options=types.HttpOptions(timeout=15000),
-        )
+        ))
     return _client
 
 
@@ -169,10 +170,16 @@ def search_block(texts):
     )
 
 
+@traceable(run_type="retriever", name="search_documents")
+def _retrieve(query):
+    """The chunks found for one query, with their distance (a retriever run in traces)."""
+    return as_documents(search(query))
+
+
 def _run_search(query):
     """Returns (the tool result for the model, the raw texts found)."""
     print("  [search]", query)
-    texts = [text for text, distance in search(query)]
+    texts = [doc["page_content"] for doc in _retrieve(query)]
     return search_block(texts), texts
 
 
@@ -306,6 +313,7 @@ def error_result():
     return AnswerResult(ui_text("error_message"), None, "error")
 
 
+@traceable(run_type="chain", name="respond")
 def respond(question, history=None):
     """Answer one customer message. `history` is a list of (role, text) pairs,
     role being "user" or "assistant". Returns an AnswerResult. Reads the store facts

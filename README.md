@@ -232,6 +232,31 @@ The five RAGAS scores grade the answer and not-offered questions only (40): an i
 promise or the fixed handoff notice has no facts to grade. An LLM judge varies a little
 from run to run, so compare runs, not one score.
 
+## Tracing (LangSmith)
+
+With tracing on, every customer message becomes one trace in
+[LangSmith](https://smith.langchain.com): the `respond` run, inside it each
+`search_documents` run with the chunks found and their distance, and each Gemini call
+with its tool calls, tokens and time. RAGAS gives the score; the trace shows why a reply
+went wrong (for example a Darija question whose search found the shipping document
+instead of the products).
+
+It is off by default. To turn it on, fill these in `.env` (a LangSmith account and API
+key are needed) and restart the API:
+
+```bash
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=lsv2_...
+LANGSMITH_PROJECT=moroccotech-support
+```
+
+The code is in `app/tracing.py` (`traceable` on `respond()` and the search, and the
+Gemini client wrapped with `wrap_gemini`). When it is off nothing is sent, which is why
+tests and CI need no key. When it is on, customers' messages and the bot's replies are
+stored in LangSmith: keep it off for real customers unless that is acceptable. If
+LangSmith cannot be reached, the bot still answers; only the trace is lost. A RAGAS run
+with tracing on traces the 50 answers too, so each score can be checked against its trace.
+
 ## Customer chat page (`frontend/`)
 
 A React page (Vite). `cd frontend && npm ci`, then `npm run dev` (port 5173; `/chat`
