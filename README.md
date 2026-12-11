@@ -4,6 +4,18 @@
 
 RAG customer-support bot for MoroccoTech (Postgres + pgvector retrieval, Gemini generation).
 
+## Run everything with one command
+
+```
+./start.sh
+```
+
+It starts the database (Docker), runs `alembic upgrade head`, then starts the API
+(http://127.0.0.1:8000), the chat page (http://localhost:5173) and the admin dashboard
+(http://localhost:5174). It installs the npm packages on the first run and uses `.venv`
+or `venv` when one exists. Ctrl+C stops everything, the database included. It needs a
+filled-in `.env` (see `.env.example`). On Windows, run it from Git Bash or WSL.
+
 ## Settings
 
 One `settings` table (migration 0008) holds two kinds of values. Uploading or deleting
