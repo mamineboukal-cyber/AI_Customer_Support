@@ -421,6 +421,24 @@ def return_conversation_to_bot(conversation_id: str):
     return done if done is not None else not_found
 
 
+@conversations.post("/conversations/{conversation_id}/inquiries/{inquiry_id}/mark-answered")
+def mark_inquiry_answered(conversation_id: str, inquiry_id: str):
+    """The team answered this inquiry in the conversation: its latest team message becomes
+    the inquiry's answer and the inquiry is delivered. 409 when it is not waiting or the
+    team has not replied since it was raised."""
+    not_found = _error(404, f"inquiry {inquiry_id} not found in conversation {conversation_id}")
+    cid, iid = _conversation_id(conversation_id), _conversation_id(inquiry_id)
+    if cid is None or iid is None:
+        return not_found
+    try:
+        done = admin_conversations.mark_inquiry_answered(cid, iid)
+    except admin_conversations.MarkAnsweredError as e:
+        return _error(409, str(e))
+    except Exception as e:
+        return _error(500, f"could not mark the inquiry answered: {type(e).__name__}: {e}")
+    return done if done is not None else not_found
+
+
 router.include_router(conversations)
 
 

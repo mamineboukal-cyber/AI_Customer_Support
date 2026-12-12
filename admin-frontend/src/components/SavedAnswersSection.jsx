@@ -56,7 +56,7 @@ export default function SavedAnswersSection() {
                     {a.question}
                   </Link>
                 </td>
-                <td className="saved-answers__answer pre">{a.answer}</td>
+                <td className="saved-answers__answer pre" dir="auto">{a.answer}</td>
                 <td>{formatDate(a.updated_at)}</td>
                 <td className="actions">
                   <SavedAnswerActions answer={a} onChanged={changed} labelled />

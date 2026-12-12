@@ -28,6 +28,10 @@ def stats(now: datetime | None = None) -> dict:
                        d AT TIME ZONE %(tz)s AS start,
                        (d + interval '1 day') AT TIME ZONE %(tz)s AS stop
                 FROM local_day
+            ), waiting_on_open AS (
+                -- an ignored question needs no attention: the admin decided not to
+                -- answer it (its inquiries stay as they are, see admin_answers.TRANSITIONS)
+                SELECT id FROM unanswered_questions WHERE status <> 'ignored'
             ), today AS (
                 SELECT m.conversation_id, m.role, m.reply_kind
                 FROM messages m, bounds b
@@ -35,15 +39,17 @@ def stats(now: datetime | None = None) -> dict:
             )
             SELECT
                 (SELECT day FROM bounds),
-                (SELECT count(*) FROM admin_inquiries WHERE status = 'waiting'),
+                (SELECT count(*) FROM admin_inquiries i, waiting_on_open w
+                 WHERE i.status = 'waiting' AND i.unanswered_question_id = w.id),
                 (SELECT count(DISTINCT conversation_id) FROM today),
                 (SELECT count(*) FROM today WHERE role = 'assistant' AND reply_kind = 'handoff'),
                 (SELECT count(*) FROM today WHERE role = 'assistant' AND reply_kind = 'inquiry'),
                 (SELECT count(*) FROM documents),
                 (SELECT count(*) FROM today WHERE role IN ('user', 'assistant')),
                 (SELECT count(*) FROM today WHERE role = 'assistant' AND reply_kind = 'error'),
-                (SELECT count(*) FROM admin_inquiries i, bounds b
-                 WHERE i.status = 'waiting' AND i.created_at >= b.start AND i.created_at < b.stop),
+                (SELECT count(*) FROM admin_inquiries i, waiting_on_open w, bounds b
+                 WHERE i.status = 'waiting' AND i.unanswered_question_id = w.id
+                   AND i.created_at >= b.start AND i.created_at < b.stop),
                 (SELECT count(*) FILTER (WHERE rating = 1) FROM messages
                  WHERE rating IS NOT NULL
                    AND rated_at > coalesce(%(now)s::timestamptz, now()) - make_interval(days => %(days)s)),

@@ -56,6 +56,7 @@ export default function AnswerForm({ question, onDone }) {
           <p className="muted small">{T.answerHint}</p>
           <textarea
             id={fieldId}
+            dir="auto"
             rows={4}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -114,7 +115,7 @@ export default function AnswerForm({ question, onDone }) {
                   {T.conversationLink(r.conversation_id)}
                 </Link>{" "}
                 <Badge tone={TONES[r.status] ?? "neutral"}>{T.resultStatus[r.status] ?? r.status}</Badge>
-                {r.reply && <p className="small"><strong>{T.resultReply}:</strong> <span className="pre">{r.reply}</span></p>}
+                {r.reply && <p className="small"><strong>{T.resultReply}:</strong> <span className="pre" dir="auto">{r.reply}</span></p>}
                 {r.reason && <p className="small"><strong>{T.resultReason}:</strong> {r.reason}</p>}
               </li>
             ))}

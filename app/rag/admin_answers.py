@@ -39,6 +39,7 @@ from google.genai import types
 
 from app.rag import saved_answers
 from app.rag.memory import HISTORY_LIMIT, _connect, get_history
+from app.rag.plain_text import plain_text
 
 REPLY_INSTRUCTION = """You write one message from MoroccoTech's customer support (an electronics store in Morocco) to a customer.
 Earlier the customer asked something we could not answer, and we promised to come back. A store admin has now given the answer.
@@ -46,6 +47,7 @@ Earlier the customer asked something we could not answer, and we promised to com
 Write the reply:
 - In the language the customer used in the conversation (English, French, Arabic or Darija, including Darija in Latin letters).
 - Short and natural, continuing the conversation.
+- Plain text only: no markdown (no ** for bold, no # headings).
 - Use ONLY the information in the admin answer. Do not add any price, number, delay, condition, policy or other fact that is not in the admin answer. Do not guess.
 - If the admin answer does not answer what the customer asked, set covered to false and leave reply empty.
 """
@@ -148,7 +150,7 @@ def compose_reply(history, topic, admin_answer):
         raise ValueError(f"the model did not return JSON: {response.text!r}") from e
     if not data.get("covered"):
         return None
-    reply = (data.get("reply") or "").strip()
+    reply = plain_text((data.get("reply") or "").strip())
     if not reply:
         raise ValueError("the model returned an empty reply")
     added = set(_NUMBER.findall(reply)) - set(_NUMBER.findall(admin_answer))
@@ -295,9 +297,10 @@ def _question(row):
 
 
 def list_questions(include_all=False):
-    """One entry per ledger question: those with at least one waiting conversation,
-    or every one with include_all. Most waiting conversations first, then the
-    question whose earliest waiting customer has waited longest.
+    """One entry per ledger question: those with at least one waiting conversation
+    (an ignored question never: the admin decided not to answer it), or every one with
+    include_all. Most waiting conversations first, then the question whose earliest
+    waiting customer has waited longest.
 
     first_asked is when the ledger row was created (the first customer); last_asked is
     the newest inquiry. A customer who asks an ignored question gets no inquiry (see
@@ -308,7 +311,8 @@ def list_questions(include_all=False):
             "FROM unanswered_questions q "
             "LEFT JOIN admin_inquiries i ON i.unanswered_question_id = q.id "
             "GROUP BY q.id "
-            "HAVING %(all)s OR count(i.id) FILTER (WHERE i.status = 'waiting') > 0 "
+            "HAVING %(all)s OR (q.status <> 'ignored' "
+            "                   AND count(i.id) FILTER (WHERE i.status = 'waiting') > 0) "
             "ORDER BY waiting DESC, "
             "  coalesce(min(i.created_at) FILTER (WHERE i.status = 'waiting'), q.created_at), "
             "  q.id",

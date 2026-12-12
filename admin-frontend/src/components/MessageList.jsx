@@ -75,7 +75,7 @@ export default function MessageList({ messages, triggeredLabel, showAdminNote = 
                 )}
                 <time dateTime={m.created_at}>{formatDate(m.created_at)}</time>
               </div>
-              <p className="message__text">{m.text}</p>
+              <p className="message__text" dir="auto">{m.text}</p>
               {Array.isArray(m.sources) && m.sources.length > 0 && <Sources sources={m.sources} />}
             </li>
           );

@@ -45,7 +45,7 @@ export default function ConversationsByMode({ mode, page, pageSize, pageTo }) {
                   <Link to={`/conversations/${c.id}`}>{T.conversationLink(c.id)}</Link>
                   <span className="mode-inline"><ModeBadge mode={c.mode} /></span>
                 </td>
-                <td>{c.preview ?? <span className="muted">{T.noPreview}</span>}</td>
+                <td dir="auto">{c.preview ?? <span className="muted">{T.noPreview}</span>}</td>
                 <td className="num">{formatNumber(c.messages)}</td>
                 <td>{formatDate(c.last_message_at)}</td>
               </tr>
