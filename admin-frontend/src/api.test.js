@@ -3,7 +3,6 @@ import {
   ApiError,
   answerInquiry,
   deleteDocument,
-  generateReport,
   getConversation,
   getInquiry,
   getReport,
@@ -185,30 +184,19 @@ describe("settings", () => {
 });
 
 describe("reports", () => {
-  const REPORT = { id: 4, created_at: "2026-12-08T09:00:00+00:00", week_start: "2026-11-30", week_end: "2026-12-06", time_zone: "Africa/Casablanca", totals: {}, inquiries_per_day: [], groups: [] };
+  const REPORT = { id: 4, created_at: "2026-12-07T09:00:00+00:00", week_start: "2026-11-30", week_end: "2026-12-06", time_zone: "Africa/Casablanca", totals: {}, comparison: [], inquiries_per_day: [], top_gaps: [], improved: [] };
 
   it("lists the reports and reads one", async () => {
-    mockFetch(200, { reports: [{ id: 4, week_start: "2026-11-30", week_end: "2026-12-06", created_at: "x", groups: 2, inquiries: 5 }, { id: "x" }] });
+    mockFetch(200, { reports: [{ id: 4, week_start: "2026-11-30", week_end: "2026-12-06", created_at: "x", conversations: 2, handoffs: 0, satisfaction: null, top_gap: null }, { id: "x" }] });
     expect(await listReports()).toHaveLength(1);
     const fetch = mockFetch(200, REPORT);
     expect((await getReport(4)).week_start).toBe("2026-11-30");
     expect(fetch).toHaveBeenCalledWith("/admin/reports/4", undefined);
   });
 
-  it("generates with the API's body: week_start only when chosen, replace always", async () => {
-    let fetch = mockFetch(200, REPORT);
-    await generateReport();
-    expect(fetch.mock.calls[0][0]).toBe("/admin/reports/weekly");
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ replace: false });
-
-    fetch = mockFetch(200, REPORT);
-    await generateReport({ weekStart: "2026-11-23", replace: true });
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ week_start: "2026-11-23", replace: true });
-  });
-
-  it("keeps the 409 text and status", async () => {
-    mockFetch(409, { detail: "a report for the week of 2026-11-30 already exists" });
-    await expect(generateReport()).rejects.toMatchObject({ status: 409, message: "a report for the week of 2026-11-30 already exists" });
+  it("refuses a report without the summary's parts", async () => {
+    mockFetch(200, { ...REPORT, top_gaps: undefined });
+    await expect(getReport(4)).rejects.toThrow();
   });
 });
 

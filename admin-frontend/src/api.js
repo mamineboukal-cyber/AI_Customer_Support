@@ -332,15 +332,19 @@ export async function updateSettings(changes) {
 }
 
 // --- weekly reports (app.reports) ---
-// A week is Monday to Sunday in Africa/Casablanca. The model only groups the week's
-// questions into themes; every number is counted by the server's code.
-// GET /admin/reports -> {reports: [{id, week_start, week_end, created_at, groups, inquiries}]}
-//   newest week first
-// GET /admin/reports/{id} and POST /admin/reports/weekly -> {id, created_at, week_start,
-//   week_end, time_zone, totals: {conversations, messages, handoffs, errors, inquiries,
-//   questions, customers_waiting}, inquiries_per_day: [{date, inquiries}] (7 days),
-//   groups: [{theme, questions, inquiries, customers_waiting,
-//   items: [{id (ledger question), topic, inquiries}]}] ("Other" last)}
+// A week is Monday to Sunday in Africa/Casablanca; the server makes the report of the
+// last finished week on its own and counts every number.
+// GET /admin/reports -> {reports: [{id, week_start, week_end, created_at, conversations,
+//   handoffs, satisfaction (0-1 or null), top_gap (topic or null)}]}, newest week first;
+//   the figures are null for a report in an older format (rebuilt when opened).
+// GET /admin/reports/{id} -> {id, created_at, week_start, week_end, previous_week_start,
+//   time_zone, totals, previous_totals: {conversations, messages, handoffs, errors,
+//   inquiries, ratings_up, ratings_down, satisfaction}, comparison: [{metric
+//   (conversations|handoffs|satisfaction), this_week, previous_week, change, trend
+//   (up|down|same|null), better (true|false|null)}], inquiries_per_day: [{date, inquiries}],
+//   top_gaps: [{topic, count, conversations, reasons, ledger_ids, questions, suggestion
+//   (answer_inquiry|fix_document|add_document)}], improved: [{topic, previous_count,
+//   saved_answer}], gaps_total, grouping}
 
 function isReport(r) {
   return (
@@ -348,8 +352,10 @@ function isReport(r) {
     typeof r.week_start === "string" &&
     r.totals !== null &&
     typeof r.totals === "object" &&
+    Array.isArray(r.comparison) &&
     Array.isArray(r.inquiries_per_day) &&
-    Array.isArray(r.groups)
+    Array.isArray(r.top_gaps) &&
+    Array.isArray(r.improved)
   );
 }
 
@@ -361,33 +367,6 @@ export async function listReports() {
 
 export async function getReport(id) {
   const data = await request(`/admin/reports/${encodeURIComponent(id)}`);
-  if (!isReport(data)) throw unexpected();
-  return data;
-}
-
-// GET /admin/reports/weeks?count=N -> {weeks: [{week_start, week_end, has_report, report_id}]},
-// newest first, starting at the last finished week. Returns null when the server has no
-// such route (404, an older server): the caller then works the weeks out itself.
-export async function listReportWeeks(count = 12) {
-  let data;
-  try {
-    data = await request(`/admin/reports/weeks?count=${encodeURIComponent(count)}`);
-  } catch (e) {
-    if (e.status === 404) return null;
-    throw e;
-  }
-  if (!Array.isArray(data?.weeks)) throw unexpected();
-  return data.weeks.filter((w) => typeof w?.week_start === "string" && typeof w.week_end === "string");
-}
-
-// POST /admin/reports/weekly {week_start?: "YYYY-MM-DD" (a Monday of a finished week;
-// omitted: the last finished week), replace}. Calls the model once and saves the report.
-// 409: that week has a report and replace is false; 422: not a Monday or not over;
-// 502: the model's grouping was unusable. Nothing is saved on those three.
-export async function generateReport({ weekStart = null, replace = false } = {}) {
-  const body = { replace };
-  if (weekStart) body.week_start = weekStart;
-  const data = await sendJson("/admin/reports/weekly", "POST", body);
   if (!isReport(data)) throw unexpected();
   return data;
 }

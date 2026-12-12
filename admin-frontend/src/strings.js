@@ -439,76 +439,68 @@ const STRINGS = {
 
   reports: {
     intro:
-      "A weekly report groups the questions the bot could not answer in one week (Monday to Sunday, Casablanca time) into themes.",
-    honesty:
-      "The AI model only groups the questions into themes. Every number is counted by the server's code.",
-    listTitle: "Saved reports",
+      "Every Monday the dashboard makes a summary of the week that just ended (Monday to Sunday, Casablanca time): how it went compared with the week before, and what to add to the knowledge base.",
+    honesty: "Every number is counted by the server's code; no AI model writes the report.",
+    listTitle: "Weekly reports",
     colWeek: "Week",
-    colThemes: "Themes",
-    colInquiries: "Inquiries",
-    colCreated: "Created",
+    colConversations: "Conversations",
+    colHandoffs: "Handoffs",
+    colSatisfaction: "Satisfaction",
+    colTopGap: "Top gap",
     count: (n) => (n === 1 ? "1 report" : `${n} reports`),
     loading: "Loading reports…",
     loadError: (reason) => `Could not load the reports: ${reason}`,
     emptyTitle: "No report yet",
-    emptyText:
-      "A weekly report shows how busy the chat was and which themes customers asked about that the bot could not answer, so you know which documents to add. Generate the first one with the button above.",
+    emptyText: "The first weekly summary appears here once a full week, Monday to Sunday, has passed.",
     weekLink: (range) => `Week of ${range}`,
+    oldFormat: "Opens to update",
 
     back: "All reports",
     detailTitle: (range) => `Week of ${range}`,
     detailLoading: "Loading the report…",
     detailError: (reason) => `Could not load the report: ${reason}`,
     weekSpan: (from, to, zone) => `${from} to ${to}, Casablanca time (${zone}).`,
-    created: (date) => `Created ${date}.`,
-    totalsTitle: "The week in numbers",
+    created: (date) => `Made ${date}.`,
+
+    comparisonTitle: "Compared with the week before",
+    metrics: { conversations: "Conversations", handoffs: "Handoffs", satisfaction: "Satisfaction" },
+    noRatings: "No ratings",
+    change: { up: (d) => `Up ${d} from the week before`, down: (d) => `Down ${d} from the week before`, same: "Same as the week before" },
+    noComparison: "Nothing to compare with the week before",
+    points: (n) => `${n} ${n === 1 ? "point" : "points"}`,
+    previous: (value) => `Week before: ${value}`,
+    comparisonHelp:
+      "Satisfaction: the share of thumbs up among the ratings customers gave the bot's replies that week. Fewer handoffs and a higher satisfaction are good news (green).",
+
+    gapsTitle: "Top knowledge gaps",
+    gapCounts: (n, c) => `${n} ${n === 1 ? "time" : "times"} · ${c} ${c === 1 ? "conversation" : "conversations"}`,
+    suggestions: {
+      answer_inquiry: "Customers are waiting for an answer: answer the question in Inquiries and save it to the knowledge base, so the bot can answer it next time.",
+      fix_document: "Customers rated the bot's answer down: correct or complete the document that covers this topic.",
+      add_document: "The bot handed these customers to the team: if it is a store question, add the answer to the knowledge base.",
+    },
+    openQuestion: "Open the question",
+    noGaps: "No knowledge gap this week: the bot answered every question.",
+    allGaps: "All knowledge gaps",
+
+    improvedTitle: "What improved",
+    improvedSaved: (n) => `Answered and saved to the knowledge base · ${n} ${n === 1 ? "time" : "times"} the week before`,
+    improvedQuiet: (n) => `No customer ran into it this week · ${n} ${n === 1 ? "time" : "times"} the week before`,
+    noImproved: "None of the week before's gaps has gone away yet.",
+
+    totalsTitle: "More numbers",
     totals: {
-      conversations: "Conversations",
       messages: "Messages",
-      handoffs: "Handoffs",
       errors: "Errors",
       inquiries: "Inquiries",
-      questions: "Questions",
-      customers_waiting: "Customers waiting",
+      ratings_up: "Thumbs up",
+      ratings_down: "Thumbs down",
     },
-    totalsHelp:
-      "Conversations: those with at least one message that week. Inquiries: customer questions the bot promised to come back to. Questions: different questions among them. Customers waiting: still waiting when the report was created.",
     chartTitle: "Inquiries per day",
     chartLabel: (total) => `Bar chart of inquiries per day, ${total} in the week.`,
     chartDay: "Day",
     chartValue: "Inquiries",
     chartTip: (day, n) => `${day}: ${n} ${n === 1 ? "inquiry" : "inquiries"}`,
-    themesTitle: (n) => `Themes (${n})`,
-    noThemes: "No question went unanswered this week, so there are no themes.",
-    themeCounts: (q, i, w) =>
-      `${q} ${q === 1 ? "question" : "questions"} · ${i} ${i === 1 ? "inquiry" : "inquiries"} · ${w} ${w === 1 ? "customer" : "customers"} waiting`,
-    itemInquiries: (n) => (n === 1 ? "1 inquiry" : `${n} inquiries`),
-
-    generateTitle: "Generate a report",
-    generateHint:
-      "Only finished weeks can be reported, one report per week. Generating calls the AI model once and saves the report.",
-    weekLabel: "Week",
-    lastWeekOption: (range) => `Last finished week (${range})`,
-    weekOption: (range) => range,
-    hasReport: "report saved",
-    generate: "Generate report",
-    confirmTitle: "Generate the report?",
-    confirmWeek: (label) => `Week: ${label}.`,
-    confirmText:
-      "This calls the AI model once to group the week's unanswered questions into themes, then saves a report. Every number is counted by the server's code. It can take a while.",
-    confirmGenerate: "Generate",
-    working: "Generating the report… the AI model is grouping the questions, this can take a while.",
-    workingShort: "Generating…",
-    generated: (range) => `Report saved for the week of ${range}.`,
-    openReport: "Open the report",
-    exists: (reason) => `${reason}.`,
-    replace: "Replace it",
-    replaceNamed: (range) => `Replace the report of ${range}?`,
-    replaceText:
-      "The report already saved for this week will be overwritten by a new one. This calls the AI model again and can take a while.",
-    confirmReplace: "Replace",
-    failed: (reason) => `The report was not generated: ${reason}`,
-    nothingSaved: "Nothing was saved.",
   },
 
   home: {
@@ -572,14 +564,14 @@ const STRINGS = {
     reportLoading: "Loading the latest report…",
     reportError: (reason) => `Could not load the latest report: ${reason}`,
     reportWeek: (range) => `Week of ${range}`,
-    reportSummary: (inquiries, themes) =>
-      `${inquiries} ${inquiries === 1 ? "inquiry" : "inquiries"} in ${themes} ${themes === 1 ? "theme" : "themes"}.`,
-    reportTopThemes: "Top themes",
-    reportNoThemes: "No question went unanswered that week.",
+    reportSummary: (conversations, satisfaction) =>
+      `${conversations} ${conversations === 1 ? "conversation" : "conversations"} · satisfaction ${satisfaction}.`,
+    reportTopGaps: "Top knowledge gaps",
+    reportNoGaps: "No knowledge gap that week.",
     reportOpen: "Open the report",
-    reportEmpty: "No report yet. A weekly report groups the questions the bot could not answer into themes.",
-    reportGenerate: "Generate one in Reports",
-    themeInquiries: (n) => (n === 1 ? "1 inquiry" : `${n} inquiries`),
+    reportEmpty: "No report yet. The first weekly summary appears once a full week has passed.",
+    reportAll: "Go to Reports",
+    gapTimes: (n) => (n === 1 ? "1 time" : `${n} times`),
   },
 
   gaps: {
