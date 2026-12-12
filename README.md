@@ -22,7 +22,15 @@ and read weekly reports.
 - **Measured**: a 50-question RAGAS set in five languages, an embedding benchmark,
   attack tests (prompt injection, poisoned documents, data leaks) and LangSmith tracing.
 - **Production basics**: admin sign-in (JWT), rate limits, a deadline per reply,
-  personal details masked before the model, Docker Compose, CI with 1,000+ tests.
+  personal details masked before the model, Docker Compose, CI running 1,042 Python
+  tests and 295 React tests (see [Tests and CI](#tests-and-ci) for how they are counted).
+
+## Demo
+
+<!-- TODO(demo): record the GIF, save it as docs/demo.gif, then replace this comment with
+![The chat page answering in Darija, then the admin dashboard](docs/demo.gif) -->
+_TODO: a short recording of the chat page and the dashboard goes here (docs/demo.gif)._
+Until then, `docker compose up --build` and the two pages below show it live.
 
 ## Architecture
 
@@ -90,8 +98,12 @@ flowchart TD
 `evaluation/embedding_benchmark.py` embeds the dataset questions whose answer is in a
 knowledge-base document and checks whether the right document's chunk comes first
 (hit@1) or in the first three (hit@3). Same questions in five languages, against the
-English documents. These scores were measured on the previous, smaller knowledge base
-(6 documents); the model choice still holds, the numbers will move with the new one:
+English documents.
+
+**Measured on an earlier knowledge base** (6 documents, before the current 22): the
+model choice still holds, the numbers will move with the current documents. Not re-run
+for this README: a full run took longer than a few minutes here (more than 5 minutes,
+the first time with a model download).
 
 | model | en | ar | fr | darija (Arabic letters) | darija (Latin letters) | all |
 |---|---|---|---|---|---|---|
@@ -270,6 +282,14 @@ Postgres + pgvector (with the real embedding model for the retrieval tests), the
 migrations down and up again, both React apps' tests and builds, and the three Docker
 images. The model is scripted in the tests, so CI needs no API key;
 `pytest -m live` runs the attack tests against the real Gemini.
+
+How many (2026-12-12, this branch):
+
+- Python: `pytest --collect-only -q` reports `1042/1093 tests collected (51
+  deselected)`. CI runs the 1,042; the 51 deselected are the `live` tests
+  (`pytest.ini` excludes them), which call the real Gemini and never run in CI. A
+  parametrized test counts once per parameter set, as pytest counts it.
+- React: `npx vitest run` reports 179 tests in `admin-frontend` and 116 in `frontend`.
 
 ## More
 
