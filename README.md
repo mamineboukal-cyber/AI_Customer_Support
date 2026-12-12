@@ -193,7 +193,8 @@ The full list is in `.env.example`.
 - **Hybrid search with RRF.** Vectors find the same meaning in other words or another
   language; keywords find exact words vectors blur ("H2", "PayPal", a city). Reciprocal
   Rank Fusion merges the two rankings without tuning how a cosine distance compares
-  with a text rank.
+  with a text rank. Words found in more than half of the chunks ("the", "and") are left
+  out of the keyword query, so the same rule works in every language.
 - **Chunks follow the headings.** A chunk never mixes two topics, starts with its heading
   path ("Returns > Refunds"), and stays under 500 characters, the embedding model's
   128-token window.
