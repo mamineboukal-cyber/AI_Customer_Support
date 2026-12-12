@@ -287,6 +287,21 @@ def numbers(text):
     return {str(int(n)) for n in _NUMBER.findall(text or "")}
 
 
+# Darija in Latin letters writes some Arabic sounds with digits: "n9der", "3lach",
+# "m3a", "7ta". Such a digit is a letter, not a number: one digit (no digit next to
+# it) with letters on both sides, or with two or more letters on one side. "24h",
+# "5G", "3 days" and "499" stay numbers.
+_LETTER = r"[^\W\d_]"
+_ARABIZI_DIGIT = re.compile(
+    rf"(?<!\d)(?:(?<={_LETTER}{{2}})\d(?!\d)|\d(?={_LETTER}{{2}})|(?<={_LETTER})\d(?={_LETTER}))(?!\d)"
+)
+
+
+def without_arabizi(text):
+    """The text with the digits that Darija in Latin letters uses as letters removed."""
+    return _ARABIZI_DIGIT.sub("", text or "")
+
+
 def amounts(text):
     """The numbers of the prices and percentages in the text."""
     found = set()
@@ -302,6 +317,7 @@ def invented_numbers(reply, documents, conversation):
     of days) may also come from the conversation or the question."""
     trusted = set().union(*map(numbers, documents))
     known = trusted.union(*map(numbers, conversation))
+    reply = without_arabizi(reply)
     return (amounts(reply) - trusted) | (numbers(reply) - known)
 
 
@@ -549,7 +565,7 @@ def _check(state):
     problem = None
     # heuristic: a reply with numbers but no search is probably invented;
     # not after an inquiry, where it is a promise ("within 24 hours")
-    if not searched and topic is None and any(ch.isdigit() for ch in reply):
+    if not searched and topic is None and any(ch.isdigit() for ch in without_arabizi(reply)):
         problem = NUMBERS_WITHOUT_SEARCH
     # after a search, every number must come from what the bot was given:
     # a "100% discount" that no document states is never sent
