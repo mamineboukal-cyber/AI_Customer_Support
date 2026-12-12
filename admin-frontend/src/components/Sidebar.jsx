@@ -33,10 +33,14 @@ function useWaitingCount() {
   return count;
 }
 
-export default function Sidebar({ collapsed, onToggle }) {
+// `open`: the menu is shown on a narrow screen (styles.css); ignored on wide ones.
+export default function Sidebar({ collapsed, onToggle, open = false }) {
   const waiting = useWaitingCount();
   return (
-    <aside className={`sidebar${collapsed ? " sidebar--collapsed" : ""}`}>
+    <aside
+      id="sidebar"
+      className={`sidebar${collapsed ? " sidebar--collapsed" : ""}${open ? " sidebar--open" : ""}`}
+    >
       <div className="sidebar__brand">
         <span className="sidebar__logo" aria-hidden="true">M</span>
         <span className="sidebar__brand-text">

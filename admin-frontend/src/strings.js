@@ -25,6 +25,7 @@ const STRINGS = {
   topbar: {
     initial: "A",
     accountLabel: "Signed-in admin",
+    menu: "Open menu",
     signOut: "Sign out",
   },
 
@@ -187,6 +188,10 @@ const STRINGS = {
     detailError: (reason) => `Could not load the question: ${reason}`,
     question: "Question",
     waitingCount: (n) => (n === 0 ? "No customer waiting" : n === 1 ? "1 customer waiting" : `${n} customers waiting`),
+    // an ignored question needs no attention: its customers are not counted as waiting
+    // on Home or in the waiting list (set it back to pending to answer them)
+    waitingIgnored: (n) =>
+      `${n === 1 ? "1 customer was" : `${n} customers were`} waiting when it was ignored: not counted as waiting. Set it back to pending to answer them.`,
     askedIn: (n, listed) => `Asked in ${n} ${n === 1 ? "conversation" : "conversations"} (${listed} listed below)`,
     reviewedOn: (date) => `Reviewed or ignored ${date}`,
     factApproved: "Approved answer",
@@ -359,6 +364,12 @@ const STRINGS = {
         ? `Returned to the bot (it was: ${STRINGS.conversations.modes[previous] ?? previous}). It will answer the customer's next message.`
         : "Nothing changed: the conversation was already with the bot.",
     returnError: (reason) => `Not returned: ${reason}`,
+    markAnswered: "Mark as answered",
+    marking: "Marking…",
+    markHelp: "You answered this question in the chat: your latest message here becomes its answer, and the customer no longer counts as waiting.",
+    markNeedsReply: "Reply to the customer first, then mark it answered.",
+    markDone: (topic) => `Marked as answered: "${topic}". Your latest message is recorded as its answer.`,
+    markError: (reason) => `Not marked: ${reason}`,
   },
 
   settings: {

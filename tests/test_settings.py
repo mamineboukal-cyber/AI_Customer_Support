@@ -22,7 +22,7 @@ MIGRATION = VERSIONS / "0008_settings.py"
 # later revisions that add a settings row (each with its own DEFAULTS list)
 LATER_MIGRATIONS = [VERSIONS / "0013_conversation_mode.py"]
 # later revisions that change a default (each with its own UPDATED_DEFAULTS list)
-UPDATING_MIGRATIONS = [VERSIONS / "0018_store_about.py"]
+UPDATING_MIGRATIONS = [VERSIONS / "0018_store_about.py", VERSIONS / "0019_handoff_notice_text.py"]
 NEW_HOURS = "Every day from 07:15 to 23:45, Sunday included"
 
 
@@ -95,6 +95,28 @@ def test_0018_changes_the_store_description_only_while_it_is_the_old_default(db,
     migrate(command.upgrade, "0018_store_about")
     assert values(db)["store_about"] == "Written by the admin."
     db.execute("UPDATE settings SET value = %s WHERE key = 'store_about'", (m.NEW,))
+
+
+def test_the_handoff_notice_says_the_team_has_the_conversation():
+    # a handoff puts the conversation in waiting_human: the bot is silent afterwards, so
+    # the reply must not invite the customer to ask the bot something else
+    text = SETTINGS["handoff_notice"].default
+    assert "support team" in text
+    assert "ask me something else" not in text
+
+
+def test_0019_changes_the_handoff_notice_only_while_it_is_the_old_default(db, migrate):
+    m = _module(UPDATING_MIGRATIONS[1])
+    migrate(command.downgrade, "0018_store_about")
+    assert values(db)["handoff_notice"] == m.OLD
+    migrate(command.upgrade, "0019_handoff_notice_text")
+    assert values(db)["handoff_notice"] == m.NEW
+
+    db.execute("UPDATE settings SET value = 'Written by the admin.' WHERE key = 'handoff_notice'")
+    migrate(command.downgrade, "0018_store_about")
+    migrate(command.upgrade, "0019_handoff_notice_text")
+    assert values(db)["handoff_notice"] == "Written by the admin."
+    db.execute("UPDATE settings SET value = %s WHERE key = 'handoff_notice'", (m.NEW,))
 
 
 def test_the_key_set_and_the_kinds():

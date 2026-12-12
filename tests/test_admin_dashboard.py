@@ -399,3 +399,18 @@ def test_messages_errors_and_new_waiting_today(memory_db):
 def test_the_new_counts_are_zero_on_an_empty_database(memory_db):
     body = client.get("/admin/stats").json()
     assert (body["messages_today"], body["errors_today"], body["new_waiting_today"]) == (0, 0, 0)
+
+
+def test_inquiries_under_an_ignored_question_are_not_counted_as_waiting(memory_db):
+    db = memory_db
+    now = at("2026-07-15 12:00")
+    inquiry(db, "waiting", "kept")
+    inquiry(db, "waiting", "ignored later")
+    db.execute("UPDATE admin_inquiries SET created_at = %s", (at("2026-07-15 10:00"),))
+    db.execute("UPDATE unanswered_questions SET status = 'ignored' WHERE question = 'ignored later'")
+
+    result = stats(now)
+
+    # the admin decided not to answer it: it no longer needs attention
+    assert result["waiting_inquiries"] == 1
+    assert result["new_waiting_today"] == 1

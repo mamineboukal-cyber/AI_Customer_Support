@@ -348,3 +348,12 @@ def test_cli_answer_prints_the_replies(two_waiting, model, capsys):
 def test_cli_answer_error_exits_nonzero(two_waiting, model, capsys):
     assert admin.main(["answer", "999", ADMIN_ANSWER]) == 2
     assert "does not exist" in capsys.readouterr().err
+
+
+def test_the_reply_written_from_an_admin_answer_is_plain_text(model):
+    model(reply("Yes: **10% off** for members."))
+
+    text = admin_answers.compose_reply([("user", "loyalty program?")], "loyalty program",
+                                       "Members get 10% off.")
+
+    assert text == "Yes: 10% off for members."

@@ -300,6 +300,18 @@ export async function sendAdminMessage(id, text) {
   return data;
 }
 
+// POST /admin/conversations/{id}/inquiries/{inquiryId}/mark-answered
+//   -> {inquiry_id, status: "delivered", admin_answer}. 409 {detail} when the inquiry is
+//   not waiting or the team has not replied since it was raised; 404 when unknown.
+export async function markInquiryAnswered(id, inquiryId) {
+  const data = await sendJson(
+    `/admin/conversations/${encodeURIComponent(id)}/inquiries/${encodeURIComponent(inquiryId)}/mark-answered`,
+    "POST",
+  );
+  if (data?.status !== "delivered") throw unexpected();
+  return data;
+}
+
 // POST /admin/conversations/{id}/return-to-bot -> {conversation_id, previous_mode, mode: "bot", changed}
 export async function returnToBot(id) {
   const data = await sendJson(`/admin/conversations/${encodeURIComponent(id)}/return-to-bot`, "POST");

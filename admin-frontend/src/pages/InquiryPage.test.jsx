@@ -46,6 +46,14 @@ describe("inquiry detail", () => {
     expect(await screen.findByText("Asked in 5 conversations (2 listed below)")).toBeInTheDocument();
   });
 
+  it("an ignored question says its waiting customers no longer count as waiting", async () => {
+    server({ [DETAIL]: [json(200, { ...QUESTION, status: "ignored" })] });
+    renderRoute("/inquiries/7");
+    const summary = await screen.findByRole("region", { name: "Question" });
+    expect(within(summary).getByText(/1 customer was waiting when it was ignored/)).toBeInTheDocument();
+    expect(within(summary).queryByText("1 customer waiting")).not.toBeInTheDocument();
+  });
+
   it("one header line per customer: short visitor with the full id as a tooltip, conversation, date once, status", async () => {
     server({ [DETAIL]: [json(200, QUESTION)] });
     renderRoute("/inquiries/7");

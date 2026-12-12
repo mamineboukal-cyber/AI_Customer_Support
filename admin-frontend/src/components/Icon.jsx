@@ -9,6 +9,7 @@ const PATHS = {
   reports: "M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3",
   collapse: "M15 6l-6 6 6 6",
   expand: "M9 6l6 6-6 6",
+  menu: "M4 6h16M4 12h16M4 18h16",
   upload: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4",
   handoff: "M15 3h6v6M21 3l-8 8M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",

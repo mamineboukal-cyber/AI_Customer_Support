@@ -298,9 +298,10 @@ def test_a_whole_conversation_in_order_with_its_inquiries(memory_db):
     ids = [m["id"] for m in body["messages"]]
     assert ids == sorted(ids)
     assert datetime.fromisoformat(body["messages"][2]["created_at"]) == T0 + 2 * MINUTE
-    assert body["inquiries"] == [
-        {"inquiry_id": inquiry, "ledger_id": ledger, "topic": "loyalty program", "status": "waiting"}
-    ]
+    (got,) = body["inquiries"]
+    assert datetime.fromisoformat(got.pop("created_at"))  # when it was raised
+    assert got == {"inquiry_id": inquiry, "ledger_id": ledger, "topic": "loyalty program",
+                   "status": "waiting"}
 
 
 def test_a_conversation_without_inquiries_or_messages_or_visitor(memory_db):

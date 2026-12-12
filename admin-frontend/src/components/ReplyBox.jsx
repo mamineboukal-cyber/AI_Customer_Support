@@ -44,7 +44,7 @@ export default function ReplyBox({ conversationId, onSent }) {
       <label htmlFor={fieldId} className="field__label">{T.replyLabel}</label>
       <p className="muted small">{T.replyHint}</p>
       <div className="reply-field">
-        <textarea id={fieldId} rows={3} value={text} onChange={(e) => setText(e.target.value)} disabled={sending} />
+        <textarea dir="auto" id={fieldId} rows={3} value={text} onChange={(e) => setText(e.target.value)} disabled={sending} />
         <div className="field__foot">
         <span className={over ? "counter counter--over" : "counter"} aria-live="polite">
           {T.replyCounter(n, REPLY_MAX_LENGTH)}

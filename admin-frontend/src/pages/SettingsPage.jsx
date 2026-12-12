@@ -90,6 +90,7 @@ function Field({ setting, value, onChange, disabled, changed, error }) {
         <Input
           ref={ref}
           id={id}
+          dir="auto"
           type={Input === "input" ? "text" : undefined}
           rows={field?.multiline ? (field.rows ?? 2) : undefined}
           value={value}

@@ -292,7 +292,8 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   font-size: var(--fs-sm); color: var(--c-text-2); font-weight: 600; line-height: 1.3;
 }
 /* a card with a table scrolls sideways instead of overflowing on narrow screens */
-.card:has(> .table) { overflow-x: auto; }
+/* (relative: the table's visually hidden texts stay inside the scrolling card) */
+.card:has(> .table) { overflow-x: auto; position: relative; }
 .table td:first-child { min-width: 12em; }
 .table tbody tr { transition: background-color 0.1s; }
 .table tbody tr:hover { background: var(--c-surface-2); }
@@ -722,6 +723,54 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   font-size: var(--fs-sm, 0.8rem); font-weight: 600; text-align: center;
 }
 .sidebar--collapsed .sidebar__count { margin-inline-start: 0; }
+
+/* --- narrow screens (phones): the sidebar becomes a menu over the page --- */
+.topbar__menu, .sidebar-backdrop { display: none; }
+@media (max-width: 767px) {
+  .sidebar,
+  .sidebar--collapsed {
+    position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 30;
+    width: min(var(--sidebar-w), 85vw); height: auto;
+    transform: translateX(-100%);
+    visibility: hidden; /* out of the tab order while closed */
+    transition: transform 0.2s, visibility 0s 0.2s;
+  }
+  [dir="rtl"] .sidebar { transform: translateX(100%); }
+  .sidebar.sidebar--open { transform: none; visibility: visible; transition: transform 0.2s; }
+  /* the menu always shows the labels: "Collapse" is a wide-screen feature */
+  .sidebar--collapsed .sidebar__label,
+  .sidebar--collapsed .sidebar__brand-text { display: inline; }
+  .sidebar--collapsed .sidebar__count { margin-inline-start: auto; }
+  .sidebar__toggle { display: none; }
+  .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(13 27 54 / 0.45); }
+
+  .topbar__menu {
+    display: grid; place-items: center; flex-shrink: 0;
+    width: 40px; height: 40px; margin-inline-start: calc(-1 * var(--space-2));
+    border: 0; border-radius: var(--radius-md); background: none; color: var(--c-text);
+  }
+  .topbar__menu:hover { background: var(--c-surface-2); }
+  .topbar__menu:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
+  .topbar { justify-content: flex-start; gap: var(--space-2); }
+  .topbar__title { flex: 1; }
+  .page, .topbar { padding-inline: var(--space-4); }
+  .page { padding-block-start: var(--space-5); }
+
+  /* Home: the drawing makes room for the text; numbers two per row; cards one per row */
+  .banner { padding: var(--space-5); margin-bottom: var(--space-5); }
+  .banner__art { display: none; }
+  .banner__title { font-size: 1.4rem; }
+  .stats--home { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .stats--home > .stat,
+  .stats--home > .stat:nth-child(-n + 2) { grid-column: auto; }
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .home-grid > :last-child .row-list { grid-template-columns: minmax(0, 1fr); }
+
+  /* selects never wider than the screen */
+  .toolbar select { max-width: 100%; }
+  .toolbar-label, .toolbar-label select { width: 100%; min-width: 0; }
+  .table td:first-child { min-width: 9em; }
+}
 
 a.stat--link { color: inherit; text-decoration: none; }
 a.stat--link:hover { border-color: var(--c-text-2); }

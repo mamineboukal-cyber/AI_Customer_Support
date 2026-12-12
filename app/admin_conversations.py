@@ -155,7 +155,7 @@ def conversation_detail(conversation_id: int):
             conn, [m[0] for m in messages if m[1] == "assistant" and not m[5]]
         )
         inquiries = conn.execute(
-            "SELECT i.id, q.id, q.question, i.status FROM admin_inquiries i "
+            "SELECT i.id, q.id, q.question, i.status, i.created_at FROM admin_inquiries i "
             "JOIN unanswered_questions q ON q.id = i.unanswered_question_id "
             "WHERE i.conversation_id = %s ORDER BY i.created_at, i.id",
             (conversation_id,),
@@ -176,8 +176,9 @@ def conversation_detail(conversation_id: int):
             for mid, role, text, at, kind, by_admin, rating in messages
         ],
         "inquiries": [
-            {"inquiry_id": iid, "ledger_id": lid, "topic": topic, "status": status}
-            for iid, lid, topic, status in inquiries
+            {"inquiry_id": iid, "ledger_id": lid, "topic": topic, "status": status,
+             "created_at": at}
+            for iid, lid, topic, status, at in inquiries
         ],
     }
 
@@ -253,6 +254,55 @@ def add_admin_message(conversation_id: int, text: str):
         "mode": "human",
         "previous_mode": previous,
     }
+
+
+class MarkAnsweredError(ValueError):
+    """The inquiry cannot be marked answered; nothing was written. `reason`:
+    not_waiting (already answered or delivered) or no_team_reply."""
+
+    def __init__(self, message, reason):
+        super().__init__(message)
+        self.reason = reason
+
+
+INQUIRY_ID_MAX = 2**63 - 1  # admin_inquiries.id is a bigint
+
+
+def mark_inquiry_answered(conversation_id: int, inquiry_id: int):
+    """A team member answered the customer's question directly in the conversation:
+    record the team's latest message there (sent after the inquiry was raised) as the
+    inquiry's answer, and mark it delivered, so it no longer waits. The ledger question
+    is not changed: other customers may still wait on it. Returns {"inquiry_id",
+    "status", "admin_answer"}, None for an unknown inquiry or one of another
+    conversation; raises MarkAnsweredError (nothing written) otherwise."""
+    if not (0 < conversation_id <= CONVERSATION_ID_MAX and 0 < inquiry_id <= INQUIRY_ID_MAX):
+        return None
+    with _connect() as conn:
+        found = conn.execute(
+            "SELECT status, created_at FROM admin_inquiries "
+            "WHERE id = %s AND conversation_id = %s FOR UPDATE",
+            (inquiry_id, conversation_id),
+        ).fetchone()
+        if found is None:
+            return None
+        status, raised_at = found
+        if status != "waiting":
+            raise MarkAnsweredError(f"inquiry {inquiry_id} is already {status}", "not_waiting")
+        reply = conn.execute(
+            "SELECT content FROM messages WHERE conversation_id = %s AND by_admin "
+            "AND role = 'assistant' AND created_at > %s ORDER BY id DESC LIMIT 1",
+            (conversation_id, raised_at),
+        ).fetchone()
+        if reply is None:
+            raise MarkAnsweredError(
+                "no team reply in this conversation since the question was asked: "
+                "reply to the customer first", "no_team_reply")
+        conn.execute(
+            "UPDATE admin_inquiries SET status = 'delivered', admin_answer = %s, "
+            "answered_at = now(), delivered_at = now(), delivery_error = NULL WHERE id = %s",
+            (reply[0], inquiry_id),
+        )
+    return {"inquiry_id": inquiry_id, "status": "delivered", "admin_answer": reply[0]}
 
 
 def return_to_bot(conversation_id: int):

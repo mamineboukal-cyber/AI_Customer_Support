@@ -11,6 +11,7 @@ import Badge from "../components/Badge";
 import ModeBadge from "../components/ModeBadge";
 import ReplyBox from "../components/ReplyBox";
 import ReturnToBot from "../components/ReturnToBot";
+import MarkAnswered from "../components/MarkAnswered";
 import useLiveRefresh from "../useLiveRefresh";
 
 const T = STRINGS.conversations;
@@ -54,7 +55,7 @@ export default function ConversationPage() {
             {c.mode && <ReturnToBot conversationId={c.id} showButton={c.mode !== "bot"} onDone={refresh} />}
           </section>
 
-          <section className="card" aria-labelledby="inquiries-title">
+          <section className="card" aria-labelledby="inquiries-title" role="region">
             <h2 className="card__title" id="inquiries-title">{T.inquiriesTitle}</h2>
             {c.inquiries.length === 0 ? (
               <p className="muted">{T.noInquiries}</p>
@@ -64,6 +65,10 @@ export default function ConversationPage() {
                   <li key={i.inquiry_id}>
                     <Link className="link" to={`/inquiries/${i.ledger_id}`}>{i.topic}</Link>{" "}
                     <Badge tone={TONES[i.status] ?? "neutral"}>{I.inquiryStatus[i.status] ?? i.status}</Badge>
+                    {/* an older server sends no created_at: then the action is not offered */}
+                    {i.created_at && (
+                      <MarkAnswered conversationId={c.id} inquiry={i} messages={c.messages} onDone={refresh} />
+                    )}
                   </li>
                 ))}
               </ul>

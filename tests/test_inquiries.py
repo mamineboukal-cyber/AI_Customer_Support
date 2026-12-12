@@ -336,3 +336,16 @@ def test_polite_reply_without_tools_is_kept(model):
     model("Hello! How can I help you today?")
 
     assert rag.respond("hello") == rag.AnswerResult("Hello! How can I help you today?", None)
+
+
+def test_the_bot_reply_is_plain_text(model):
+    model([call("search_documents", query="x1 price")],
+          "The **Wireless Headphones X1** cost 499 MAD.")
+
+    result = rag.respond("How much is the X1?")
+
+    assert result.reply == "The Wireless Headphones X1 cost 499 MAD."
+
+
+def test_the_rules_ask_for_plain_text():
+    assert "plain text" in rag.SYSTEM_PROMPT and "markdown" in rag.SYSTEM_PROMPT.lower()

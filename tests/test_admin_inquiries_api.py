@@ -418,8 +418,10 @@ def test_ignoring_keeps_waiting_inquiries_and_stops_new_ones(memory_db, model):
     inquiry(db, ledger_id, T0, conversation=already)
     patch(ledger_id, "ignored")
 
-    # The conversation already waiting stays waiting, and can still be answered.
-    assert client.get("/admin/inquiries").json()["questions"][0]["waiting"] == 1
+    # The conversation already waiting stays waiting, and can still be answered; the
+    # question just no longer shows among those that need attention.
+    assert client.get("/admin/inquiries").json()["questions"] == []
+    assert client.get("/admin/inquiries?status=all").json()["questions"][0]["waiting"] == 1
     # A new customer asking the same thing: no inquiry, no frequency (the bot hands off).
     newcomer = _conversation(db, ("user", "loyalty program?"))
     assert record_inquiry(newcomer, "Loyalty program") is False
@@ -477,3 +479,18 @@ def test_retry_with_nothing_to_retry_is_409(waiting2, model):
 def test_retry_unknown_id_is_404(memory_db):
     assert client.post("/admin/inquiries/999999/requeue").status_code == 404
     assert client.post("/admin/inquiries/abc/requeue").status_code == 404
+
+
+def test_an_ignored_question_is_not_listed_as_waiting(memory_db):
+    db = memory_db
+    kept = ledger(db, "loyalty program", T0)
+    inquiry(db, kept, T0 + timedelta(hours=1))
+    ignored = ledger(db, "store in rabat", T0, status="ignored")
+    inquiry(db, ignored, T0 + timedelta(hours=2))
+
+    waiting = client.get("/admin/inquiries").json()["questions"]
+    everything = client.get("/admin/inquiries?status=all").json()["questions"]
+
+    assert [q["id"] for q in waiting] == [kept]
+    # still there with "all", and its customer still counted on the question itself
+    assert {q["id"]: (q["status"], q["waiting"]) for q in everything}[ignored] == ("ignored", 1)

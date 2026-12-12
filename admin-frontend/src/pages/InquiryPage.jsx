@@ -42,7 +42,11 @@ export default function InquiryPage() {
               <span className="muted small">{T.statusHelp[q.status]}</span>
             </div>
             <ul className="summary__facts">
-              <li><strong>{T.waitingCount(q.waiting)}</strong></li>
+              <li>
+                <strong>
+                  {q.status === "ignored" && q.waiting > 0 ? T.waitingIgnored(q.waiting) : T.waitingCount(q.waiting)}
+                </strong>
+              </li>
               {q.frequency !== q.inquiries.length && <li>{T.askedIn(q.frequency, q.inquiries.length)}</li>}
               {q.reviewed_at && <li>{T.reviewedOn(formatDate(q.reviewed_at))}</li>}
             </ul>

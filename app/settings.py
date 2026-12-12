@@ -3,7 +3,8 @@ that the bot is given on every question ("store").
 
 The set of keys is fixed here: admins change values, they never add or remove keys.
 Migration 0008 creates the table and seeds these same defaults, 0013 adds
-waiting_human_notice (a test checks that the migrations and this file agree). Document uploads and deletes never touch this table.
+waiting_human_notice, 0019 changes the handoff_notice default (a test checks that the
+migrations and this file agree). Document uploads and deletes never touch this table.
 """
 import json
 import logging
@@ -29,9 +30,10 @@ SETTINGS = {
     # ui: shown on the customer chat page
     "bot_name": Setting("ui", 40, "Zelli"),
     "welcome_message": Setting("ui", 300, "Hi! I'm Zelli, how can I help you today?"),
+    # a handoff hands the conversation to the team (migration 0019 changed this default)
     "handoff_notice": Setting(
         "ui", 300,
-        "Sorry, I could not answer that. You can ask me something else, or start a new chat.",
+        "Sorry, I can't help with that here. I've passed your conversation to our support team.",
     ),
     "error_message": Setting(
         "ui", 300,

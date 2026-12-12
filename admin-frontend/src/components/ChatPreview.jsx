@@ -3,7 +3,7 @@ import STRINGS from "../strings";
 const T = STRINGS.settings;
 
 function Bubble({ children }) {
-  return <p className="chat-mock__bubble">{children}</p>;
+  return <p className="chat-mock__bubble" dir="auto">{children}</p>;
 }
 
 // A small drawing of the customer chat page with the texts as they are in the

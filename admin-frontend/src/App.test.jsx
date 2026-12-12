@@ -51,7 +51,35 @@ describe("App shell", () => {
     expect(bar.getByRole("heading", { level: 1, name: "Documents" })).toBeInTheDocument();
     expect(bar.getByRole("img", { name: "Signed-in admin" })).toHaveTextContent("A");
     expect(bar.queryByRole("searchbox")).not.toBeInTheDocument();
-    expect(bar.getAllByRole("button").map((b) => b.textContent)).toEqual(["Sign out"]);
+    // the menu button (shown on narrow screens only, by CSS), then Sign out
+    expect(bar.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent))
+      .toEqual(["Open menu", "Sign out"]);
+  });
+
+  it("opens the menu from the top bar and closes it on navigation", async () => {
+    renderAt("/");
+    const menu = screen.getByRole("button", { name: "Open menu" });
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    expect(menu).toHaveAttribute("aria-controls", "sidebar");
+    await userEvent.click(menu);
+    expect(menu).toHaveAttribute("aria-expanded", "true");
+    expect(document.querySelector("#sidebar")).toHaveClass("sidebar--open");
+    await userEvent.click(nav().getByRole("link", { name: "Settings" }));
+    expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    expect(document.querySelector("#sidebar")).not.toHaveClass("sidebar--open");
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes the menu on Escape and on a click outside it", async () => {
+    renderAt("/");
+    const menu = screen.getByRole("button", { name: "Open menu" });
+    await userEvent.click(menu);
+    await userEvent.keyboard("{Escape}");
+    expect(document.querySelector("#sidebar")).not.toHaveClass("sidebar--open");
+    await userEvent.click(menu);
+    await userEvent.click(document.querySelector(".sidebar-backdrop"));
+    expect(document.querySelector("#sidebar")).not.toHaveClass("sidebar--open");
+    expect(document.querySelector(".sidebar-backdrop")).not.toBeInTheDocument();
   });
 
   it("collapses and expands the sidebar", async () => {

@@ -24,7 +24,7 @@ const STRINGS = {
 
   // The server sends its own handoff and error replies (editable in the admin
   // settings); these are only the page's fallbacks when GET /settings fails.
-  handoffNotice: "Sorry, I could not answer that. You can ask me something else, or start a new chat.",
+  handoffNotice: "Sorry, I can't help with that here. I've passed your conversation to our support team.",
 
   // 👍 / 👎 under each bot reply
   rateLabel: "Was this answer helpful?",

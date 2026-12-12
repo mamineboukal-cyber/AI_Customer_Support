@@ -221,3 +221,90 @@ def test_mode_in_visitor_conversations_and_detail(memory_db):
     assert {c["id"]: c["mode"] for c in got} == {live: "human", dead: "bot"}
     assert client.get(f"/admin/conversations/{live}").json()["mode"] == "human"
     assert client.get(f"/admin/conversations/{dead}").json()["mode"] == "bot"
+
+
+# ---------------------------------------------------------------- mark an inquiry answered
+
+def waiting_inquiry(db, cid, created_at):
+    ledger_id = db.execute(
+        "INSERT INTO unanswered_questions (question, normalized_question) "
+        "VALUES ('x1 battery life', 'x1 battery life') RETURNING id").fetchone()[0]
+    return ledger_id, db.execute(
+        "INSERT INTO admin_inquiries (unanswered_question_id, conversation_id, created_at) "
+        "VALUES (%s, %s, %s) RETURNING id", (ledger_id, cid, created_at)).fetchone()[0]
+
+
+def team_message(db, cid, text, created_at):
+    db.execute("INSERT INTO messages (conversation_id, role, content, reply_kind, by_admin, "
+               "created_at) VALUES (%s, 'assistant', %s, 'normal', true, %s)",
+               (cid, text, created_at))
+
+
+def inquiry_row(db, inquiry_id):
+    return db.execute("SELECT status, admin_answer, answered_at IS NOT NULL, "
+                      "delivered_at IS NOT NULL FROM admin_inquiries WHERE id = %s",
+                      (inquiry_id,)).fetchone()
+
+
+def mark(cid, inquiry_id):
+    return client.post(f"/admin/conversations/{cid}/inquiries/{inquiry_id}/mark-answered")
+
+
+def test_mark_answered_records_the_teams_latest_reply(memory_db):
+    t = now() - timedelta(hours=1)
+    cid = conv(memory_db, "human", t, start=t - EPS)
+    ledger_id, iid = waiting_inquiry(memory_db, cid, t)
+    team_message(memory_db, cid, "About 20 hours.", t + EPS)
+    team_message(memory_db, cid, "About 20 hours, sorry: 18.", t + 2 * EPS)
+
+    r = mark(cid, iid)
+
+    assert r.status_code == 200, r.text
+    assert r.json() == {"inquiry_id": iid, "status": "delivered",
+                        "admin_answer": "About 20 hours, sorry: 18."}
+    assert inquiry_row(memory_db, iid) == ("delivered", "About 20 hours, sorry: 18.", True, True)
+    # the question itself is unchanged: other customers may still wait on it
+    assert memory_db.execute("SELECT status FROM unanswered_questions WHERE id = %s",
+                             (ledger_id,)).fetchone() == ("pending",)
+    detail = client.get(f"/admin/conversations/{cid}").json()
+    assert [(i["inquiry_id"], i["status"]) for i in detail["inquiries"]] == [(iid, "delivered")]
+
+
+def test_mark_answered_needs_a_team_reply_after_the_inquiry(memory_db):
+    t = now() - timedelta(hours=1)
+    cid = conv(memory_db, "human", t, start=t - 2 * EPS)
+    team_message(memory_db, cid, "An older team message", t - EPS)
+    _, iid = waiting_inquiry(memory_db, cid, t)
+
+    r = mark(cid, iid)
+
+    assert r.status_code == 409
+    assert "reply" in r.json()["detail"]
+    assert inquiry_row(memory_db, iid) == ("waiting", None, False, False)
+
+
+def test_mark_answered_only_once_and_only_in_its_own_conversation(memory_db):
+    t = now() - timedelta(hours=1)
+    cid = conv(memory_db, "human", t, start=t - EPS)
+    other = conv(memory_db)
+    _, iid = waiting_inquiry(memory_db, cid, t)
+    team_message(memory_db, cid, "Done.", t + EPS)
+
+    assert mark(other, iid).status_code == 404
+    assert mark(cid, 999999).status_code == 404
+    assert mark("abc", iid).status_code == 404
+    assert mark(cid, "abc").status_code == 404
+    assert mark(cid, iid).status_code == 200
+    again = mark(cid, iid)
+    assert again.status_code == 409 and isinstance(again.json()["detail"], str)
+
+
+def test_detail_gives_each_inquiry_its_time(memory_db):
+    t = now() - timedelta(hours=1)
+    cid = conv(memory_db, start=t - EPS)
+    _, iid = waiting_inquiry(memory_db, cid, t)
+
+    (got,) = client.get(f"/admin/conversations/{cid}").json()["inquiries"]
+
+    assert got["inquiry_id"] == iid
+    assert datetime.fromisoformat(got["created_at"]) == t

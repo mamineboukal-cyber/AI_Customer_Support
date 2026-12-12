@@ -67,7 +67,7 @@ export function EditSavedAnswerDialog({ answer, onCancel, onDone }) {
       <p className="muted">{S.editQuestion(answer.question)}</p>
       <div className="field">
         <label htmlFor={fieldId} className="field__label">{S.editField}</label>
-        <textarea id={fieldId} rows={5} value={text} onChange={(e) => setText(e.target.value)} disabled={busy} />
+        <textarea dir="auto" id={fieldId} rows={5} value={text} onChange={(e) => setText(e.target.value)} disabled={busy} />
         <div className="field__foot"><SavedAnswerCounter text={text} /></div>
       </div>
       <p>{S.editText}</p>
@@ -93,7 +93,7 @@ export function RemoveSavedAnswerDialog({ answer, onCancel, onDone }) {
       onCancel={onCancel}
     >
       <p>{S.removeText(answer.question)}</p>
-      <blockquote className="topic pre">{answer.answer}</blockquote>
+      <blockquote className="topic pre" dir="auto">{answer.answer}</blockquote>
       {error && <Notice kind="error">{error}</Notice>}
     </ConfirmDialog>
   );
