@@ -22,7 +22,7 @@ and read weekly reports.
 - **Measured**: a 50-question RAGAS set in five languages, an embedding benchmark,
   attack tests (prompt injection, poisoned documents, data leaks) and LangSmith tracing.
 - **Production basics**: admin sign-in (JWT), rate limits, a deadline per reply,
-  personal details masked before the model, Docker Compose, CI with 900+ tests.
+  personal details masked before the model, Docker Compose, CI with 1,000+ tests.
 
 ## Architecture
 
@@ -90,7 +90,8 @@ flowchart TD
 `evaluation/embedding_benchmark.py` embeds the dataset questions whose answer is in a
 knowledge-base document and checks whether the right document's chunk comes first
 (hit@1) or in the first three (hit@3). Same questions in five languages, against the
-English documents:
+English documents. These scores were measured on the previous, smaller knowledge base
+(6 documents); the model choice still holds, the numbers will move with the new one:
 
 | model | en | ar | fr | darija (Arabic letters) | darija (Latin letters) | all |
 |---|---|---|---|---|---|---|
@@ -102,27 +103,30 @@ Each cell is hit@1 / hit@3 (20 questions, 4 per language). It is a small set: it
 between models, it is not a published score. Run it with
 `python -m evaluation.embedding_benchmark` (no API key needed).
 
-### RAGAS, before and after the redesign
+### RAGAS
 
-`evaluation/dataset.json`: 50 questions (10 questions in five languages) covering the
-four routes: answer from the documents, not something we sell, a detail the documents
-do not record (inquiry), a complaint (handoff). `evaluation/run_ragas.py` asks the real
-bot and grades it with [RAGAS](https://docs.ragas.io), Gemini being the judge.
+`evaluation/dataset.json`: 50 questions (10 questions in five languages) about the
+current knowledge base and catalog, covering the four routes: answer from the documents
+or the catalog, not something we sell, a detail the documents do not record (inquiry), a
+complaint (handoff). `evaluation/run_ragas.py` asks the real bot and grades it with
+[RAGAS](https://docs.ragas.io), a Gemini model being the judge whatever model the bot
+uses. With the database migrated, the catalog loaded and the documents ingested:
 
-`./evaluation/before_after.sh` runs the bot as it was before the redesign (commit
-`bbc9a58`, in its own worktree and database) and as it is now, on the same questions,
-and writes the table below to `evaluation/results/before_after.md`:
+```bash
+pip install -r requirements-eval.txt
+GEMINI_API_KEY=... python -m evaluation.run_ragas   # resumable; the table goes to evaluation/results/summary.md
+```
 
-| metric | before | after |
-|---|---|---|
-| route (expected answer, inquiry or handoff) | to run | to run |
-| faithfulness | to run | to run |
-| answer_relevancy | to run | to run |
-| context_precision | to run | to run |
-| context_recall | to run | to run |
-| factual_correctness | to run | to run |
+| metric | score |
+|---|---|
+| route (expected answer, inquiry or handoff) | to run |
+| faithfulness | to run |
+| answer_relevancy | to run |
+| context_precision | to run |
+| context_recall | to run |
+| factual_correctness | to run |
 
-It needs `GEMINI_API_KEY` (about 400 Gemini calls, resumable), so it never runs in CI.
+It makes a few hundred model calls, so it never runs in CI.
 What each metric means: [docs/reference.md](docs/reference.md#ragas-evaluation).
 
 ## Run it
@@ -160,7 +164,7 @@ python -m app.catalog                       # reload the products from data/cata
 python -m app.ingestion.ingest refresh      # re-chunk and re-embed what changed
 python -m app.embeddings.embedding          # re-embed after changing EMBEDDING_MODEL
 python -m evaluation.embedding_benchmark    # compare embedding models
-./evaluation/before_after.sh                # RAGAS before/after (needs GEMINI_API_KEY)
+python -m evaluation.run_ragas              # RAGAS (needs GEMINI_API_KEY)
 pytest                                      # the Python tests (needs the database)
 ruff check .
 ```
@@ -187,7 +191,7 @@ The full list is in `.env.example`.
   they are rows (`products`, loaded from a CSV) read by a lookup tool. Embeddings are for
   text written in sentences: delivery, returns, warranty, payment.
 - **Hybrid search with RRF.** Vectors find the same meaning in other words or another
-  language; keywords find exact words vectors blur ("X1", "PayPal", a city). Reciprocal
+  language; keywords find exact words vectors blur ("H2", "PayPal", a city). Reciprocal
   Rank Fusion merges the two rankings without tuning how a cosine distance compares
   with a text rank.
 - **Chunks follow the headings.** A chunk never mixes two topics, starts with its heading
@@ -214,9 +218,9 @@ app/
   auth.py limits.py privacy.py   admin sign-in, rate limits, masking
   admin_api.py ...      the dashboard's routes
 migrations/             Alembic, the only source of the schema
-data/knowledge_base/    the store's policies (Markdown)
-data/catalog/           products.csv
-evaluation/             RAGAS set and runner, embedding benchmark, before/after script
+data/knowledge_base/    the store's policies (20 Markdown documents and 2 PDFs)
+data/catalog/           products.csv (104 products, prices in MAD, stock)
+evaluation/             RAGAS set and runner, embedding benchmark
 frontend/               customer chat (React, Vite)
 admin-frontend/         admin dashboard (React, Vite)
 tests/                  pytest: API, agent, attacks, schema, security

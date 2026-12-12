@@ -211,7 +211,7 @@ tests/test_attacks_live.py` (needs `GEMINI_API_KEY`, never in CI).
 `evaluation/dataset.json` holds 50 questions: the same 10 questions asked in English,
 Arabic, French, Darija in Arabic script and Darija in Latin script, so the scores of the
 languages can be compared. Each has a reference answer taken from
-`data/knowledge_base`. The 10 questions cover the bot's four routes: 6 answers from the
+`data/knowledge_base` or `data/catalog/products.csv`. The 10 questions cover the bot's four routes: 6 answers from the
 documents, 2 things we do not sell or accept, 1 detail the documents do not record (an
 admin inquiry) and 1 complaint (a handoff).
 
@@ -227,10 +227,11 @@ python -m evaluation.run_ragas score    # grade them
 python -m evaluation.run_ragas          # both; --lang darija_latin or --limit 5 for a part
 ```
 
-It needs `GEMINI_API_KEY` and the database with the documents ingested. Both steps save
+The answer step needs the bot's own LLM key, the score step `GEMINI_API_KEY`; both need the database with the documents ingested. Both steps save
 as they go and continue where they stopped, so a free-tier rate limit loses nothing;
 `--delay` sets the seconds between two questions (default 4). `RAGAS_JUDGE_MODEL`
-chooses the judge (default: the bot's own model; a stronger one grades better) and
+chooses the judge (default `gemini-3.5-flash-lite`, kept apart from the bot's model so the
+grade does not depend on which LLM the bot uses; a stronger one grades better) and
 `RAGAS_EMBEDDING_MODEL` the embedding model (default `gemini-embedding-001`). Results
 go to `evaluation/results/` (not tracked), with the table in `summary.md`.
 
