@@ -1,61 +1,53 @@
-"""Weekly report: which topics customers asked about that the bot could not answer.
+"""Weekly summary: how last week went compared with the week before, and what to add to
+the knowledge base.
 
-The model only GROUPS the week's ledger topics into themes (one call, topics and ids
-in, theme names and ids out). Plain code does all the counting, and validates the
-grouping: every question id ends up in exactly one group, invented ids are dropped,
-forgotten ones go to "Other", theme names are trimmed and cut. Any number the model
-writes is ignored.
+A report holds, for one finished week:
+- the week in numbers next to the previous week, with the trend: conversations,
+  handoffs and the satisfaction rate (thumbs up out of all the ratings customers gave
+  the bot's replies that week);
+- the top 3 knowledge gaps of the week, the same gaps as the Knowledge gaps page
+  (app/knowledge_gaps.py) but for that week only, each with what to do about it;
+- what improved: the gaps of the previous week that no customer ran into again this
+  week, saying when the team saved an answer for them.
+Everything is counted by plain code; no model is called.
+
+It is made automatically: the dashboard's list of reports (GET /admin/reports) makes
+the report of the last finished week the first time it is asked after Monday 00:00,
+and opening a report saved in the older format rebuilds it. Making a report on first
+view is the usual choice for a summary of a period that is over: it needs no
+scheduler process, never runs twice (one row per week, week_start is unique) and still
+appears after a weekend when the server was down. A cron job can make it ahead of time
+with `python -m app.admin report`.
 
 A week is Monday 00:00 to the next Monday 00:00 in DASHBOARD_TIME_ZONE (the same zone
 as GET /admin/stats); Postgres does the time-zone arithmetic, so clock changes are
-handled there. One report per week (reports.week_start is unique).
+handled there.
 """
-import json
 from datetime import date, timedelta
 
-from google.genai import types
 from psycopg.types.json import Jsonb
 
+from app import knowledge_gaps
 from app.admin_data import DASHBOARD_TIME_ZONE
 from app.rag.memory import _connect
 
-OTHER = "Other"
-THEME_MAX_CHARS = 60
+VERSION = 2  # the shape of reports.data; older rows are rebuilt when opened
+TOP_GAPS = 3
+MAX_IMPROVED = 5
+QUESTIONS_PER_GAP = 3
 REPORT_ID_MAX = 2**63 - 1  # reports.id is a bigint
 
-GROUPING_INSTRUCTION = """You group customer questions for the weekly report of MoroccoTech, an electronics store in Morocco.
-You get a list of short topics that customers asked about and the bot could not answer, each with an id.
-Group topics that are about the same thing into themes. Give each theme a short, clear English name (a few words).
-Every id must be in exactly one theme. Use only the ids you were given. Do not count anything.
-"""
-
-GROUPING_CONFIG = types.GenerateContentConfig(
-    system_instruction=GROUPING_INSTRUCTION,
-    response_mime_type="application/json",
-    response_schema=types.Schema(
-        type=types.Type.OBJECT,
-        properties={
-            "groups": types.Schema(
-                type=types.Type.ARRAY,
-                items=types.Schema(
-                    type=types.Type.OBJECT,
-                    properties={
-                        "theme": types.Schema(type=types.Type.STRING),
-                        "question_ids": types.Schema(
-                            type=types.Type.ARRAY, items=types.Schema(type=types.Type.INTEGER)
-                        ),
-                    },
-                    required=["theme", "question_ids"],
-                ),
-            )
-        },
-        required=["groups"],
-    ),
-)
+# What a gap asks of the team (the dashboard words it):
+# answer_inquiry: customers wait for an answer; save it to the knowledge base.
+# fix_document: customers rated the bot's answer down; correct the document.
+# add_document: the bot handed customers over; add the missing information.
+SUGGESTIONS = ("answer_inquiry", "fix_document", "add_document")
+# fewer handoffs is better, a higher satisfaction rate is better
+BETTER_WHEN = {"conversations": None, "handoffs": "down", "satisfaction": "up"}
 
 
 class ReportError(Exception):
-    """Nothing was saved. reason: invalid (422), exists (409), model (502)."""
+    """Nothing was saved. reason: invalid (422), exists (409)."""
 
     def __init__(self, message, reason, week_start=None):
         super().__init__(message)
@@ -88,30 +80,19 @@ _BOUNDS = """
 """
 
 
-# --- what code counts -------------------------------------------------------------
-
-def _week_questions(conn, week_start):
-    """Ledger questions with at least one inquiry raised that week:
-    [{id, topic, inquiries, waiting_conversations: set}]"""
-    rows = conn.execute(
-        _BOUNDS + """
-        SELECT q.id, q.question, count(i.id),
-               array_agg(DISTINCT i.conversation_id) FILTER (WHERE i.status = 'waiting')
-        FROM admin_inquiries i
-        JOIN unanswered_questions q ON q.id = i.unanswered_question_id, bounds b
-        WHERE i.created_at >= b.start AND i.created_at < b.stop
-        GROUP BY q.id ORDER BY q.id
-        """,
-        {"start": week_start, "tz": DASHBOARD_TIME_ZONE},
-    ).fetchall()
-    return [
-        {"id": qid, "topic": topic, "inquiries": n, "waiting": set(waiting or ())}
-        for qid, topic, n, waiting in rows
-    ]
+def _bounds(conn, week_start):
+    return conn.execute(_BOUNDS + "SELECT start, stop FROM bounds",
+                        {"start": week_start, "tz": DASHBOARD_TIME_ZONE}).fetchone()
 
 
-def _week_activity(conn, week_start):
-    totals = conn.execute(
+# --- the numbers ------------------------------------------------------------------
+
+def _week_numbers(conn, week_start):
+    """{conversations, messages, handoffs, errors, inquiries, ratings_up, ratings_down,
+    satisfaction}. A rating counts in the week it was given; satisfaction is the share
+    of thumbs up (0 to 1), None when nobody rated."""
+    params = {"start": week_start, "tz": DASHBOARD_TIME_ZONE}
+    conversations, messages, handoffs, errors = conn.execute(
         _BOUNDS + """
         , week AS (
             SELECT m.* FROM messages m, bounds b
@@ -122,9 +103,31 @@ def _week_activity(conn, week_start):
                count(*) FILTER (WHERE role = 'assistant' AND reply_kind = 'handoff'),
                count(*) FILTER (WHERE role = 'assistant' AND reply_kind = 'error')
         FROM week
-        """,
-        {"start": week_start, "tz": DASHBOARD_TIME_ZONE},
-    ).fetchone()
+        """, params).fetchone()
+    up, down = conn.execute(
+        _BOUNDS + """
+        SELECT count(*) FILTER (WHERE m.rating = 1), count(*) FILTER (WHERE m.rating = -1)
+        FROM messages m, bounds b
+        WHERE m.rated_at >= b.start AND m.rated_at < b.stop
+        """, params).fetchone()
+    inquiries = conn.execute(
+        _BOUNDS + """
+        SELECT count(*) FROM admin_inquiries i, bounds b
+        WHERE i.created_at >= b.start AND i.created_at < b.stop
+        """, params).fetchone()[0]
+    return {
+        "conversations": conversations,
+        "messages": messages,
+        "handoffs": handoffs,
+        "errors": errors,
+        "inquiries": inquiries,
+        "ratings_up": up,
+        "ratings_down": down,
+        "satisfaction": round(up / (up + down), 4) if up + down else None,
+    }
+
+
+def _inquiries_per_day(conn, week_start):
     per_day = dict(conn.execute(
         _BOUNDS + """
         SELECT (i.created_at AT TIME ZONE %(tz)s)::date, count(*)
@@ -135,188 +138,196 @@ def _week_activity(conn, week_start):
         {"start": week_start, "tz": DASHBOARD_TIME_ZONE},
     ).fetchall())
     days = [week_start + timedelta(days=k) for k in range(7)]
-    conversations, messages, handoffs, errors = totals
+    return [{"date": d.isoformat(), "inquiries": per_day.get(d, 0)} for d in days]
+
+
+def compare(this_week, previous_week):
+    """[{metric, this_week, previous_week, change, trend, better}] for BETTER_WHEN.
+    trend: "up", "down", "same", or None when a week has no value (no ratings).
+    better: whether the change is good news (None for conversations, or no change)."""
+    rows = []
+    for metric, good in BETTER_WHEN.items():
+        now, before = this_week[metric], previous_week[metric]
+        if now is None or before is None:
+            change = trend = better = None
+        else:
+            change = round(now - before, 4)
+            trend = "up" if change > 0 else "down" if change < 0 else "same"
+            better = None if good is None or trend == "same" else trend == good
+        rows.append({"metric": metric, "this_week": now, "previous_week": before,
+                     "change": change, "trend": trend, "better": better})
+    return rows
+
+
+# --- the gaps ---------------------------------------------------------------------
+
+def suggestion(gaps):
+    """What the team can do about a group of gaps (one of SUGGESTIONS)."""
+    reasons = {r for g in gaps for r in g["reasons"]}
+    if "inquiry" in reasons:
+        return "answer_inquiry"
+    if "thumbs_down" in reasons:
+        return "fix_document"
+    return "add_document"
+
+
+def _gap_item(group):
+    s = knowledge_gaps.summary(group)
     return {
-        "conversations": conversations,
-        "messages": messages,
-        "handoffs": handoffs,
-        "errors": errors,
-    }, [{"date": d.isoformat(), "inquiries": per_day.get(d, 0)} for d in days]
+        "topic": s["topic"],
+        "count": s["count"],
+        "reasons": s["reasons"],
+        "conversations": s["conversations"],
+        "ledger_ids": s["ledger_ids"],
+        "questions": [q["text"] for q in s["questions"][:QUESTIONS_PER_GAP]],
+        "suggestion": suggestion(group),
+    }
 
 
-# --- the model's grouping, validated ----------------------------------------------
+def week_gaps(this_week, previous_week, embed=None):
+    """(top gaps, improved, grouping) from the gaps of the two weeks (gap dicts of
+    knowledge_gaps.gap_rows with include_saved, each with "week": "this" or
+    "previous").
 
-def ask_model_for_groups(questions):
-    """One model call: the topics with their ids. Returns the raw text."""
-    from app.rag import answer as rag  # loads the search model: only when needed
-
-    lines = "\n".join(f"{q['id']}: {q['topic']}" for q in questions)
-    response = rag._generate(
-        [rag._text_content("user", f"Topics (id: topic):\n{lines}")], GROUPING_CONFIG
-    )
-    return response.text
-
-
-def _theme(raw):
-    name = " ".join(raw.split()) if isinstance(raw, str) else ""
-    return name[:THEME_MAX_CHARS].rstrip() or OTHER
-
-
-def validate_grouping(text, known_ids):
-    """{theme: [ids]} from the model's JSON. Every known id is in exactly one theme:
-    unknown ids and repeats are dropped (the first theme wins), forgotten ones go to
-    OTHER, themes with the same name (ignoring case) are merged, empty ones removed.
-    Raises ValueError when the answer is unusable: not JSON, not the expected shape,
-    or not a single known id placed in a theme."""
-    try:
-        data = json.loads(text or "")
-    except (json.JSONDecodeError, TypeError) as e:
-        raise ValueError(f"the model did not return JSON: {str(text)[:200]!r}") from e
-    groups = data.get("groups") if isinstance(data, dict) else None
-    if not isinstance(groups, list):
-        raise ValueError("the model's JSON has no list of groups")
-
-    known = set(known_ids)
-    placed, themes, names = set(), {}, {}
+    Both weeks are grouped together, so a gap of last week and a gap of this week about
+    the same thing land in one group. Top gaps: the groups with open gaps this week (not
+    answered and saved since), most frequent first. Improved: the groups with gaps last
+    week and no open gap this week; saved_answer says the team saved an answer for one
+    of its questions."""
+    groups, grouping = knowledge_gaps.group(previous_week + this_week, embed)
+    top, improved = [], []
     for group in groups:
-        if not isinstance(group, dict):
-            continue
-        ids = group.get("question_ids")
-        if not isinstance(ids, list):
-            continue
-        theme = _theme(group.get("theme"))
-        key = theme.casefold()
-        for qid in ids:
-            # bool is an int in Python: true/false are not ids
-            if isinstance(qid, bool) or not isinstance(qid, int):
-                continue
-            if qid in known and qid not in placed:
-                placed.add(qid)
-                names.setdefault(key, theme)
-                themes.setdefault(key, []).append(qid)
-    if not placed:
-        raise ValueError("the model placed none of the questions in a theme")
-    forgotten = [qid for qid in known_ids if qid not in placed]
-    if forgotten:
-        names.setdefault(OTHER.casefold(), OTHER)
-        themes.setdefault(OTHER.casefold(), []).extend(forgotten)
-    return {names[k]: ids for k, ids in themes.items()}
+        open_now = [g for g in group if g["week"] == "this" and not g["saved"]]
+        before = [g for g in group if g["week"] == "previous"]
+        if open_now:
+            top.append(_gap_item(open_now))
+        elif before:
+            item = knowledge_gaps.summary(before)
+            improved.append({
+                "topic": item["topic"],
+                "previous_count": item["count"],
+                "saved_answer": any(g["saved"] for g in group),
+            })
+    top.sort(key=lambda g: (-g["count"], -g["conversations"], g["topic"]))
+    improved.sort(key=lambda g: (-g["previous_count"], g["topic"]))
+    return top[:TOP_GAPS], improved[:MAX_IMPROVED], grouping
 
 
-def _groups(grouping, questions):
-    by_id = {q["id"]: q for q in questions}
-    groups = []
-    for theme, ids in grouping.items():
-        members = [by_id[qid] for qid in sorted(ids)]
-        waiting = set().union(*(q["waiting"] for q in members))
-        groups.append({
-            "theme": theme,
-            "questions": len(members),
-            "inquiries": sum(q["inquiries"] for q in members),
-            "customers_waiting": len(waiting),
-            "items": [{"id": q["id"], "topic": q["topic"], "inquiries": q["inquiries"]}
-                      for q in members],
-        })
-    # most asked first; "Other" always last
-    groups.sort(key=lambda g: (g["theme"] == OTHER, -g["inquiries"], g["theme"].casefold()))
-    return groups
+def _gaps_of(conn, week_start, label):
+    start, stop = _bounds(conn, week_start)
+    rows = knowledge_gaps.gap_rows(start=start, stop=stop, include_saved=True)
+    return [{**g, "week": label} for g in rows]
 
 
 # --- the report -------------------------------------------------------------------
 
-def build_weekly_report(week_start: date | None = None, replace: bool = False) -> dict:
-    """Build and save the report of one week (default: the last full week).
-    Raises ReportError; then nothing was saved."""
+def _data(week_start, embed=None):
+    previous_start = week_start - timedelta(days=7)
+    with _connect() as conn:
+        this_week = _week_numbers(conn, week_start)
+        previous_week = _week_numbers(conn, previous_start)
+        per_day = _inquiries_per_day(conn, week_start)
+        gaps_now = _gaps_of(conn, week_start, "this")
+        gaps_before = _gaps_of(conn, previous_start, "previous")
+    top, improved, grouping = week_gaps(gaps_now, gaps_before, embed)
+    return {
+        "version": VERSION,
+        "week_start": week_start.isoformat(),
+        "week_end": (week_start + timedelta(days=6)).isoformat(),
+        "previous_week_start": previous_start.isoformat(),
+        "time_zone": DASHBOARD_TIME_ZONE,
+        "totals": this_week,
+        "previous_totals": previous_week,
+        "comparison": compare(this_week, previous_week),
+        "inquiries_per_day": per_day,
+        "top_gaps": top,
+        "improved": improved,
+        "gaps_total": sum(1 for g in gaps_now if not g["saved"]),
+        "grouping": grouping,
+    }
+
+
+_SAVE = ("INSERT INTO reports (week_start, week_end, data) VALUES (%s, %s, %s) "
+         "ON CONFLICT (week_start) DO UPDATE SET week_end = EXCLUDED.week_end, "
+         "  data = EXCLUDED.data, created_at = now() ")
+
+
+def build_weekly_report(week_start: date | None = None, replace: bool = False,
+                        embed=None) -> dict:
+    """Build and save the report of one week (default: the last full week). Without
+    replace, a week that has a report in the current format is refused; one in an
+    older format is rebuilt. Raises ReportError; then nothing was saved."""
     with _connect() as conn:
         if week_start is None:
             week_start = last_full_week(conn)
         _check_week(conn, week_start)
-        exists = conn.execute(
-            "SELECT 1 FROM reports WHERE week_start = %s", (week_start,)
-        ).fetchone()
-        if exists and not replace:
-            raise ReportError(f"a report for the week of {week_start} already exists", "exists", week_start)
-        questions = _week_questions(conn, week_start)
-        totals, per_day = _week_activity(conn, week_start)
-
-    groups = []
-    if questions:  # an empty week needs no model
-        try:
-            grouping = validate_grouping(ask_model_for_groups(questions),
-                                         [q["id"] for q in questions])
-        except Exception as e:
-            raise ReportError(f"could not group the topics: {type(e).__name__}: {e}", "model") from e
-        groups = _groups(grouping, questions)
-
-    week_end = week_start + timedelta(days=6)
-    data = {
-        "week_start": week_start.isoformat(),
-        "week_end": week_end.isoformat(),
-        "time_zone": DASHBOARD_TIME_ZONE,
-        "totals": {
-            **totals,
-            "inquiries": sum(q["inquiries"] for q in questions),
-            "questions": len(questions),
-            "customers_waiting": len(set().union(*(q["waiting"] for q in questions))),
-        },
-        "inquiries_per_day": per_day,
-        "groups": groups,
-    }
+        current = conn.execute(
+            "SELECT 1 FROM reports WHERE week_start = %s AND data->>'version' = %s",
+            (week_start, str(VERSION))).fetchone()
+    if current and not replace:
+        raise ReportError(f"a report for the week of {week_start} already exists", "exists",
+                          week_start)
+    data = _data(week_start, embed)
+    params = [week_start, week_start + timedelta(days=6), Jsonb(data)]
+    sql = _SAVE
+    if not replace:
+        # another request may have saved this week in the meantime: keep that one
+        sql += "WHERE reports.data->>'version' IS DISTINCT FROM %s "
+        params.append(str(VERSION))
     with _connect() as conn:
-        if replace:
-            row = conn.execute(
-                "INSERT INTO reports (week_start, week_end, data) VALUES (%s, %s, %s) "
-                "ON CONFLICT (week_start) DO UPDATE SET week_end = EXCLUDED.week_end, "
-                "  data = EXCLUDED.data, created_at = now() "
-                "RETURNING id, created_at",
-                (week_start, week_end, Jsonb(data)),
-            ).fetchone()
-        else:
-            row = conn.execute(
-                "INSERT INTO reports (week_start, week_end, data) VALUES (%s, %s, %s) "
-                "ON CONFLICT (week_start) DO NOTHING RETURNING id, created_at",
-                (week_start, week_end, Jsonb(data)),
-            ).fetchone()
-            if row is None:  # another run saved this week in the meantime
-                raise ReportError(
-                    f"a report for the week of {week_start} already exists", "exists",
-                    week_start)
+        row = conn.execute(sql + "RETURNING id, created_at", params).fetchone()
+    if row is None:
+        raise ReportError(f"a report for the week of {week_start} already exists", "exists",
+                          week_start)
     return {"id": row[0], "created_at": row[1], **data}
 
 
-def list_weeks(count: int = 12) -> list[dict]:
-    """The last `count` full weeks, newest first, with the id of the stored report
-    (the newest one if several) or None."""
-    with _connect() as conn:
-        newest = last_full_week(conn)
-        starts = [newest - timedelta(days=7 * i) for i in range(count)]
-        rows = conn.execute(
-            "SELECT week_start, max(id) FROM reports WHERE week_start = ANY(%s) "
-            "GROUP BY week_start", (starts,)
-        ).fetchall()
-    ids = dict(rows)
-    return [{"week_start": s.isoformat(), "week_end": (s + timedelta(days=6)).isoformat(),
-             "has_report": s in ids, "report_id": ids.get(s)} for s in starts]
+def ensure_last_week(embed=None):
+    """Make the report of the last finished week if it is missing or in an older
+    format (the automatic weekly report). Returns the new report, or None."""
+    try:
+        return build_weekly_report(embed=embed)
+    except ReportError as e:
+        if e.reason == "exists":  # made already, by an earlier view or another request
+            return None
+        raise
 
 
 def list_reports() -> list[dict]:
+    """Saved reports, newest week first, with the figures the list shows (None for a
+    report in an older format, rebuilt when opened)."""
     with _connect() as conn:
         rows = conn.execute(
             "SELECT id, week_start, week_end, created_at, "
-            "       jsonb_array_length(data->'groups'), (data->'totals'->>'inquiries')::int "
-            "FROM reports ORDER BY week_start DESC, id DESC"
+            "       coalesce(data->>'version' = %s, false), "
+            "       (data->'totals'->>'conversations')::int, "
+            "       (data->'totals'->>'handoffs')::int, "
+            "       (data->'totals'->>'satisfaction')::float, "
+            "       data->'top_gaps'->0->>'topic' "
+            "FROM reports ORDER BY week_start DESC, id DESC", (str(VERSION),)
         ).fetchall()
-    keys = ("id", "week_start", "week_end", "created_at", "groups", "inquiries")
-    return [dict(zip(keys, row, strict=False)) for row in rows]
+    keys = ("id", "week_start", "week_end", "created_at", "current", "conversations",
+            "handoffs", "satisfaction", "top_gap")
+    found = []
+    for row in rows:
+        item = dict(zip(keys, row, strict=True))
+        if not item.pop("current"):
+            item.update(conversations=None, handoffs=None, satisfaction=None, top_gap=None)
+        found.append(item)
+    return found
 
 
-def get_report(report_id: int):
+def get_report(report_id: int, embed=None):
+    """One report; a report saved in an older format is rebuilt first (same id)."""
     if not 0 < report_id <= REPORT_ID_MAX:
         return None
     with _connect() as conn:
         row = conn.execute(
-            "SELECT id, created_at, data FROM reports WHERE id = %s", (report_id,)
+            "SELECT id, created_at, week_start, data FROM reports WHERE id = %s", (report_id,)
         ).fetchone()
     if row is None:
         return None
-    return {"id": row[0], "created_at": row[1], **row[2]}
+    report_id, created_at, week_start, data = row
+    if data.get("version") != VERSION:
+        return build_weekly_report(week_start, replace=True, embed=embed)
+    return {"id": report_id, "created_at": created_at, **data}

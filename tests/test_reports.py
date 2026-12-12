@@ -1,80 +1,93 @@
 """Weekly report (app/reports.py, /admin/reports, python -m app.admin report) on the
-throwaway test DB (conftest.py). The model is scripted: no Gemini call."""
-import json
+throwaway test DB (conftest.py). Gaps are grouped with a fake embedder: no model."""
 from datetime import UTC, date, datetime, timedelta
 
+import numpy as np
 import psycopg
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
 
-import app.rag.answer as rag
-from app import admin, reports
+from app import admin, knowledge_gaps, reports
 from app.main import app
-from app.reports import OTHER, THEME_MAX_CHARS, validate_grouping
 
 client = TestClient(app)
-UTC = UTC
 WEEK = date(2026, 11, 23)  # a Monday
 PREVIOUS = date(2026, 11, 16)
 # Around midday UTC every day is the same day in Casablanca (UTC+0 or UTC+1)
 START_UTC = datetime(2026, 11, 23, 0, 0, tzinfo=UTC)
 
+# Each first word picks one axis: texts sharing their first word mean "the same".
+AXES = {"loyalty": 0, "points": 0, "delivery": 1, "warranty": 2, "store": 3, "late": 4}
+
+
+def fake_embed(texts):
+    vectors = np.zeros((len(texts), 8))
+    for row, text in enumerate(texts):
+        words = text.lower().split()
+        vectors[row, AXES.get(words[0] if words else "", 7)] = 1.0
+    return vectors
+
 
 @pytest.fixture
-def rdb(memory_db):
+def rdb(memory_db, monkeypatch):
+    monkeypatch.setattr(knowledge_gaps, "_default_embed", fake_embed)
     memory_db.execute("TRUNCATE reports RESTART IDENTITY")
     yield memory_db
     memory_db.execute("TRUNCATE reports RESTART IDENTITY")
 
 
-@pytest.fixture
-def model(monkeypatch):
-    """model(output): the model's reply text (a dict is sent as JSON, an Exception is
-    raised). Returns the list of prompts it received."""
-    calls = []
-
-    def script(output):
-        def generate(contents, config=None):
-            calls.append((" ".join(p.text for c in contents for p in c.parts), config))
-            if isinstance(output, Exception):
-                raise output
-            text = json.dumps(output) if isinstance(output, (dict, list)) else output
-            return type("R", (), {"text": text, "function_calls": None})()
-
-        monkeypatch.setattr(rag, "_generate", generate)
-        return calls
-
-    return script
+def conversation(db):
+    return db.execute("INSERT INTO conversations DEFAULT VALUES RETURNING id").fetchone()[0]
 
 
-def conversation(db, visitor=True):
-    v = db.execute("INSERT INTO visitors DEFAULT VALUES RETURNING id").fetchone()[0] if visitor else None
-    return db.execute("INSERT INTO conversations (visitor_id) VALUES (%s) RETURNING id", (v,)).fetchone()[0]
-
-
-def message(db, cid, role, at, kind=None):
+def message(db, cid, role, when, kind=None, content="x", rating=None, rated_at=None):
     if role == "assistant" and kind is None:
         kind = "normal"
-    db.execute("INSERT INTO messages (conversation_id, role, content, reply_kind, created_at) "
-               "VALUES (%s, %s, 'x', %s, %s)", (cid, role, kind, at))
-
-
-def ledger(db, topic, status="pending"):
     return db.execute(
-        "INSERT INTO unanswered_questions (question, normalized_question, status) "
-        "VALUES (%s, %s, %s) RETURNING id", (topic, topic.lower(), status)).fetchone()[0]
+        "INSERT INTO messages (conversation_id, role, content, reply_kind, created_at, rating, "
+        "rated_at) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (cid, role, content, kind, when, rating, rated_at)).fetchone()[0]
 
 
-def inquiry(db, qid, at, status="waiting", cid=None):
-    cid = cid or conversation(db)
-    extra = {"waiting": "", "answered": ", admin_answer = 'a', answered_at = now()",
-             "delivered": ", admin_answer = 'a', answered_at = now(), delivered_at = now()"}[status]
-    iid = db.execute("INSERT INTO admin_inquiries (unanswered_question_id, conversation_id) "
-                     "VALUES (%s, %s) RETURNING id", (qid, cid)).fetchone()[0]
-    db.execute(f"UPDATE admin_inquiries SET created_at = %s, status = %s {extra} WHERE id = %s",
-               (at, status, iid))
+def ledger(db, topic):
+    return db.execute(
+        "INSERT INTO unanswered_questions (question, normalized_question) VALUES (%s, %s) "
+        "RETURNING id", (topic, topic.lower())).fetchone()[0]
+
+
+def bare_inquiry(db, qid, when):
+    """Only the inquiry row (no messages), in a new conversation."""
+    cid = conversation(db)
+    db.execute("INSERT INTO admin_inquiries (unanswered_question_id, conversation_id, created_at) "
+               "VALUES (%s, %s, %s)", (qid, cid, when))
     return cid
+
+
+def inquiry(db, qid, when, text):
+    """A customer asks `text`, the bot promises to come back: an inquiry."""
+    cid = conversation(db)
+    mid = message(db, cid, "user", when, content=text)
+    message(db, cid, "assistant", when, "inquiry")
+    db.execute("INSERT INTO admin_inquiries (unanswered_question_id, conversation_id, message_id, "
+               "created_at) VALUES (%s, %s, %s, %s)", (qid, cid, mid, when))
+
+
+def handoff(db, text, when):
+    cid = conversation(db)
+    message(db, cid, "user", when, content=text)
+    message(db, cid, "assistant", when, "handoff")
+
+
+def rated(db, text, when, rating):
+    cid = conversation(db)
+    message(db, cid, "user", when, content=text)
+    message(db, cid, "assistant", when, rating=rating, rated_at=when)
+
+
+def save_answer(db, qid):
+    db.execute("INSERT INTO document_chunks (unanswered_question_id, content) VALUES (%s, 'a')",
+               (qid,))
 
 
 def at(day, hour=12):
@@ -87,32 +100,29 @@ def post(**body):
 
 
 @pytest.fixture
-def week(rdb):
-    """WEEK: loyalty (2 inquiries, both waiting), points (1, delivered), dubai store (1,
-    waiting); messages: 2 conversations with a handoff and an error. One inquiry the
-    week before and one the week after (never counted)."""
+def weeks(rdb):
+    """The previous week: a delivery gap (handoff), a warranty gap (thumbs down), a
+    store question the team then answered and saved, 2 replies rated up.
+    WEEK: loyalty asked twice (inquiries) and handed over once, the warranty gap again,
+    2 replies rated up. Nothing from the week after counts."""
     db = rdb
-    q = {t: ledger(db, t) for t in ("loyalty program", "points card", "store in dubai", "old")}
-    inquiry(db, q["loyalty program"], at(0))
-    inquiry(db, q["loyalty program"], at(2))
-    inquiry(db, q["points card"], at(2), status="delivered")
-    inquiry(db, q["store in dubai"], at(6))
-    inquiry(db, q["old"], at(-1))  # Sunday before: previous week
-    inquiry(db, q["loyalty program"], at(7))  # Monday after: next week
-    a, b = conversation(db), conversation(db)
-    message(db, a, "user", at(0))
-    message(db, a, "assistant", at(0, 13), "handoff")
-    message(db, b, "user", at(3))
-    message(db, b, "assistant", at(3, 13), "error")
-    message(db, b, "user", at(8))  # next week
-    return q
+    store, loyalty = ledger(db, "store in dubai"), ledger(db, "loyalty program")
+    handoff(db, "delivery to Laayoune?", at(-6))
+    rated(db, "warranty on a cracked screen?", at(-5), -1)
+    inquiry(db, store, at(-4), "store in Dubai?")
+    save_answer(db, store)
+    rated(db, "hello", at(-3), 1)
+    rated(db, "thanks", at(-2), 1)
 
+    inquiry(db, loyalty, at(0), "loyalty card?")
+    inquiry(db, loyalty, at(2), "points for my orders?")
+    rated(db, "warranty for a laptop bought abroad", at(3), -1)
+    rated(db, "price of K2", at(4), 1)
+    rated(db, "price of M1", at(4), 1)
+    handoff(db, "loyalty points lost", at(6))
 
-def GOOD(q):
-    return {"groups": [
-    {"theme": "Loyalty and rewards", "question_ids": [q["loyalty program"], q["points card"]]},
-    {"theme": "Physical stores", "question_ids": [q["store in dubai"]]},
-]}
+    handoff(db, "delivery again", at(8))  # the week after
+    return {"store": store, "loyalty": loyalty}
 
 
 # --------------------------------------------------------------------- migration 0009
@@ -135,66 +145,224 @@ def test_one_report_per_week_and_week_end_is_the_sunday(rdb):
                     (PREVIOUS, PREVIOUS + timedelta(days=7)))
 
 
-# ------------------------------------------------------------------- the whole report
+# --------------------------------------------------------- the comparison with last week
 
-def test_a_report_counts_with_code_and_groups_with_the_model(week, model):
-    calls = model(GOOD(week))
-
+def test_the_week_is_compared_with_the_previous_week(weeks):
     response = post(week_start=str(WEEK))
 
     assert response.status_code == 200, response.text
     r = response.json()
-    assert (r["week_start"], r["week_end"], r["time_zone"]) == (
-        "2026-11-23", "2026-11-29", "Africa/Casablanca")
-    assert r["totals"] == {"conversations": 2, "messages": 4, "handoffs": 1, "errors": 1,
-                           "inquiries": 4, "questions": 3, "customers_waiting": 3}
-    assert [(g["theme"], g["questions"], g["inquiries"], g["customers_waiting"]) for g in r["groups"]] == [
-        ("Loyalty and rewards", 2, 3, 2), ("Physical stores", 1, 1, 1)]
-    assert [d["inquiries"] for d in r["inquiries_per_day"]] == [1, 0, 2, 0, 0, 0, 1]
+    assert (r["version"], r["week_start"], r["week_end"], r["previous_week_start"],
+            r["time_zone"]) == (2, "2026-11-23", "2026-11-29", "2026-11-16", "Africa/Casablanca")
+    assert r["totals"] == {"conversations": 6, "messages": 12, "handoffs": 1, "errors": 0,
+                           "inquiries": 2, "ratings_up": 2, "ratings_down": 1,
+                           "satisfaction": 0.6667}
+    assert r["previous_totals"] == {"conversations": 5, "messages": 10, "handoffs": 1,
+                                    "errors": 0, "inquiries": 1, "ratings_up": 2,
+                                    "ratings_down": 1, "satisfaction": 0.6667}
+    assert {c["metric"]: (c["this_week"], c["previous_week"], c["change"], c["trend"],
+                          c["better"]) for c in r["comparison"]} == {
+        "conversations": (6, 5, 1, "up", None),
+        "handoffs": (1, 1, 0, "same", None),
+        "satisfaction": (0.6667, 0.6667, 0, "same", None),
+    }
+    assert [d["inquiries"] for d in r["inquiries_per_day"]] == [1, 0, 1, 0, 0, 0, 0]
     assert r["inquiries_per_day"][0]["date"] == "2026-11-23"
-    # one call, topics and ids only: nothing from other weeks, no counts
-    assert len(calls) == 1
-    prompt = calls[0][0]
-    assert f"{week['loyalty program']}: loyalty program" in prompt
-    assert "old" not in prompt.split(":", 1)[1]
-    assert calls[0][1] is reports.GROUPING_CONFIG
 
 
-def test_numbers_written_by_the_model_are_ignored(week, model):
-    output = GOOD(week)
-    for g in output["groups"]:
-        g.update(inquiries=999, questions=999, customers_waiting=999, count=999)
-    output["totals"] = {"inquiries": 999}
-    model(output)
+@pytest.mark.parametrize("metric, now, before, trend, better", [
+    ("handoffs", 2, 5, "down", True),
+    ("handoffs", 5, 2, "up", False),
+    ("satisfaction", 0.9, 0.7, "up", True),
+    ("satisfaction", 0.5, 0.7, "down", False),
+    ("conversations", 9, 3, "up", None),
+    ("satisfaction", None, 0.7, None, None),
+])
+def test_a_trend_says_whether_it_is_good_news(metric, now, before, trend, better):
+    this_week = {"conversations": 1, "handoffs": 1, "satisfaction": 0.5, metric: now}
+    previous = {"conversations": 1, "handoffs": 1, "satisfaction": 0.5, metric: before}
+
+    row = next(c for c in reports.compare(this_week, previous) if c["metric"] == metric)
+
+    assert (row["trend"], row["better"]) == (trend, better)
+
+
+def test_satisfaction_counts_ratings_given_that_week_and_is_none_without_any(rdb):
+    cid = conversation(rdb)
+    # a reply of the week before, rated during WEEK: counts in WEEK
+    message(rdb, cid, "assistant", at(-3), rating=-1, rated_at=at(1))
+    for _ in range(3):
+        message(rdb, cid, "assistant", at(1), rating=1, rated_at=at(1))
 
     r = post(week_start=str(WEEK)).json()
 
-    assert r["totals"]["inquiries"] == 4
-    assert "999" not in json.dumps(r)
+    assert r["totals"]["satisfaction"] == 0.75
+    assert r["previous_totals"]["satisfaction"] is None
+    sat = next(c for c in r["comparison"] if c["metric"] == "satisfaction")
+    assert (sat["change"], sat["trend"], sat["better"]) == (None, None, None)
 
 
-def test_the_report_is_saved_and_listed_and_readable(week, model):
-    model(GOOD(week))
+# -------------------------------------------------------------- top gaps, what improved
+
+def test_the_top_gaps_are_the_weeks_knowledge_gaps_with_what_to_do(weeks):
+    r = post(week_start=str(WEEK)).json()
+
+    assert [(g["topic"], g["count"], g["suggestion"]) for g in r["top_gaps"]] == [
+        ("loyalty program", 3, "answer_inquiry"),
+        ("warranty for a laptop bought abroad", 1, "fix_document"),
+    ]
+    loyalty = r["top_gaps"][0]
+    assert loyalty["reasons"] == {"inquiry": 2, "handoff": 1, "thumbs_down": 0}
+    assert loyalty["ledger_ids"] == [weeks["loyalty"]]
+    assert loyalty["questions"] == ["loyalty points lost", "points for my orders?",
+                                    "loyalty card?"]
+    assert (r["gaps_total"], r["grouping"]) == (4, "meaning")
+
+
+def test_only_the_three_most_frequent_gaps_are_kept(rdb):
+    for text, times in (("store hours", 1), ("delivery fee", 4), ("warranty claim", 3),
+                        ("loyalty card", 2), ("late order", 5)):
+        for k in range(times):
+            handoff(rdb, text, at(k))
+
+    r = post(week_start=str(WEEK)).json()
+
+    assert [(g["topic"], g["count"], g["suggestion"]) for g in r["top_gaps"]] == [
+        ("late order", 5, "add_document"), ("delivery fee", 4, "add_document"),
+        ("warranty claim", 3, "add_document")]
+    assert r["gaps_total"] == 15
+
+
+def test_what_improved_are_last_weeks_gaps_no_one_ran_into_again(weeks):
+    r = post(week_start=str(WEEK)).json()
+
+    # the warranty gap came back this week, so it did not improve
+    assert r["improved"] == [
+        {"topic": "delivery to Laayoune?", "previous_count": 1, "saved_answer": False},
+        {"topic": "store in dubai", "previous_count": 1, "saved_answer": True},
+    ]
+
+
+def test_a_gap_answered_and_saved_since_is_not_a_top_gap(rdb):
+    q = ledger(rdb, "loyalty program")
+    inquiry(rdb, q, at(1), "loyalty card?")
+    save_answer(rdb, q)
+
+    r = post(week_start=str(WEEK)).json()
+
+    assert (r["top_gaps"], r["gaps_total"]) == ([], 0)
+
+
+def test_the_gaps_are_grouped_by_text_when_the_embedding_model_fails(weeks, monkeypatch):
+    def broken(texts):
+        raise RuntimeError("model unavailable")
+
+    monkeypatch.setattr(knowledge_gaps, "_default_embed", broken)
+
+    r = post(week_start=str(WEEK)).json()
+
+    assert r["grouping"] == "exact"
+    assert r["top_gaps"][0]["topic"] == "loyalty program"
+
+
+@pytest.mark.parametrize("reasons, expected", [
+    (["inquiry", "thumbs_down"], "answer_inquiry"),
+    (["thumbs_down", "handoff"], "fix_document"),
+    (["handoff"], "add_document"),
+])
+def test_the_suggestion_follows_the_reasons(reasons, expected):
+    assert reports.suggestion([{"reasons": reasons}]) == expected
+
+
+def test_an_empty_week_is_an_empty_report(rdb):
+    r = post(week_start=str(WEEK)).json()
+
+    assert (r["top_gaps"], r["improved"], r["gaps_total"]) == ([], [], 0)
+    assert r["totals"] == {"conversations": 0, "messages": 0, "handoffs": 0, "errors": 0,
+                           "inquiries": 0, "ratings_up": 0, "ratings_down": 0,
+                           "satisfaction": None}
+    assert [d["inquiries"] for d in r["inquiries_per_day"]] == [0] * 7
+
+
+# ------------------------------------------------------- saved, listed, made on its own
+
+def listed(week_start):
+    return [r for r in client.get("/admin/reports").json()["reports"]
+            if r["week_start"] == str(week_start)]
+
+
+def test_the_report_is_saved_and_listed_and_readable(weeks):
     made = post(week_start=str(WEEK)).json()
 
-    listed = client.get("/admin/reports").json()["reports"]
+    rows = listed(WEEK)
     detail = client.get(f"/admin/reports/{made['id']}").json()
 
-    assert [(r["id"], r["week_start"], r["week_end"], r["groups"], r["inquiries"]) for r in listed] == [
-        (made["id"], "2026-11-23", "2026-11-29", 2, 4)]
+    assert [(r["id"], r["week_end"], r["conversations"], r["handoffs"], r["satisfaction"],
+             r["top_gap"]) for r in rows] == [
+        (made["id"], "2026-11-29", 6, 1, 0.6667, "loyalty program")]
     assert detail == made
 
 
-def test_list_is_newest_week_first(week, model):
-    model(GOOD(week))
-    post(week_start=str(PREVIOUS))  # (holds only "old": grouped by the same script)
-    model({"groups": [{"theme": "x", "question_ids": [week["old"]]}]})
-    post(week_start=str(PREVIOUS), replace=True)
-    model(GOOD(week))
+def test_the_list_makes_the_last_finished_weeks_report_once(rdb):
+    with reports._connect() as conn:
+        last = reports.last_full_week(conn)
+
+    first = client.get("/admin/reports").json()["reports"]
+    again = client.get("/admin/reports").json()["reports"]
+
+    assert [r["week_start"] for r in first] == [str(last)]
+    assert again == first
+    assert rdb.execute("SELECT count(*) FROM reports").fetchone()[0] == 1
+
+
+def test_the_list_is_newest_week_first(weeks):
+    post(week_start=str(PREVIOUS))
     post(week_start=str(WEEK))
 
-    assert [r["week_start"] for r in client.get("/admin/reports").json()["reports"]] == [
-        "2026-11-23", "2026-11-16"]
+    starts = [r["week_start"] for r in client.get("/admin/reports").json()["reports"]]
+
+    assert starts[-2:] == ["2026-11-23", "2026-11-16"]
+    assert starts == sorted(starts, reverse=True)
+
+
+def test_a_report_in_the_old_format_is_rebuilt_when_opened(weeks, rdb):
+    old_id = rdb.execute(
+        "INSERT INTO reports (week_start, week_end, data) VALUES (%s, %s, %s) RETURNING id",
+        (WEEK, WEEK + timedelta(days=6), '{"groups": [], "totals": {"inquiries": 4}}'),
+    ).fetchone()[0]
+
+    (before,) = listed(WEEK)
+    opened = client.get(f"/admin/reports/{old_id}").json()
+    (after,) = listed(WEEK)
+
+    assert (before["conversations"], before["top_gap"]) == (None, None)
+    assert (opened["id"], opened["version"], opened["top_gaps"][0]["topic"]) == (
+        old_id, 2, "loyalty program")
+    assert (after["id"], after["conversations"]) == (old_id, 6)
+
+
+def test_a_week_with_an_old_format_report_is_rebuilt_without_replace(weeks, rdb):
+    rdb.execute("INSERT INTO reports (week_start, week_end, data) VALUES (%s, %s, '{}')",
+                (WEEK, WEEK + timedelta(days=6)))
+
+    response = post(week_start=str(WEEK))
+
+    assert response.status_code == 200
+    assert response.json()["totals"]["conversations"] == 6
+
+
+def test_a_second_report_for_the_same_week_is_409_unless_replace(weeks, rdb):
+    first = post(week_start=str(WEEK)).json()
+    handoff(rdb, "delivery late", at(5))
+
+    again = post(week_start=str(WEEK))
+    replaced = post(week_start=str(WEEK), replace=True).json()
+
+    assert again.status_code == 409
+    assert again.json()["week_start"] == str(WEEK)
+    assert "already exists" in again.json()["detail"]
+    assert (replaced["id"], replaced["totals"]["handoffs"]) == (first["id"], 2)
+    assert client.get(f"/admin/reports/{first['id']}").json()["totals"]["handoffs"] == 2
 
 
 @pytest.mark.parametrize("bad", ["999", "0", "abc", "-1", "9" * 30, "１"])
@@ -203,10 +371,6 @@ def test_an_unknown_report_is_404(rdb, bad):
 
     assert response.status_code == 404
     assert response.json() == {"detail": f"report {bad} not found"}
-
-
-def test_the_list_on_an_empty_database(rdb):
-    assert client.get("/admin/reports").json() == {"reports": []}
 
 
 # ------------------------------------------------------------------- the week boundary
@@ -219,7 +383,7 @@ def local_midnight_utc(day):
                             (day,)).fetchone()[0]
 
 
-def test_the_week_ends_at_local_midnight_between_sunday_and_monday(rdb, model):
+def test_the_week_ends_at_local_midnight_between_sunday_and_monday(rdb):
     boundary = local_midnight_utc(date(2026, 11, 30))  # the next week starts here
     assert boundary.astimezone(UTC).time() in (
         datetime(2000, 1, 1, 23).time(), datetime(2000, 1, 1, 0).time())  # +1 or +0
@@ -231,8 +395,7 @@ def test_the_week_ends_at_local_midnight_between_sunday_and_monday(rdb, model):
         "30 min after local midnight": boundary + timedelta(minutes=30),
     }
     for when in times.values():
-        message(rdb, inquiry(rdb, q, when), "user", when)
-    model({"groups": [{"theme": "Late", "question_ids": [q]}]})
+        message(rdb, bare_inquiry(rdb, q, when), "user", when)
 
     r = post(week_start=str(WEEK)).json()
     with reports._connect() as conn:
@@ -250,7 +413,7 @@ def test_the_week_ends_at_local_midnight_between_sunday_and_monday(rdb, model):
         assert nxt["inquiries_per_day"][0]["inquiries"] == len(times) - len(inside)
 
 
-def test_in_a_utc_plus_one_week_sunday_2330_utc_is_already_the_next_week(rdb, model):
+def test_in_a_utc_plus_one_week_sunday_2330_utc_is_already_the_next_week(rdb):
     # July 2026: Morocco is UTC+1 (outside Ramadan) in the time-zone data, so local
     # midnight is 23:00 UTC. (The first assertion checks that, so a change in the
     # server's time-zone data shows up here, not as a confusing count.)
@@ -264,8 +427,7 @@ def test_in_a_utc_plus_one_week_sunday_2330_utc_is_already_the_next_week(rdb, mo
         datetime(2026, 7, 20, 0, 30, tzinfo=UTC),   # Monday 01:30 local: next week
         datetime(2026, 7, 12, 23, 30, tzinfo=UTC),  # Monday 00:30 local: this week (its start)
     ):
-        message(rdb, inquiry(rdb, q, when), "user", when)
-    model({"groups": [{"theme": "Late", "question_ids": [q]}]})
+        message(rdb, bare_inquiry(rdb, q, when), "user", when)
 
     r = post(week_start=str(week)).json()
 
@@ -273,12 +435,11 @@ def test_in_a_utc_plus_one_week_sunday_2330_utc_is_already_the_next_week(rdb, mo
     assert [d["inquiries"] for d in r["inquiries_per_day"]] == [1, 0, 0, 0, 0, 0, 1]
 
 
-def test_the_week_starts_at_local_midnight_on_monday(rdb, model):
+def test_the_week_starts_at_local_midnight_on_monday(rdb):
     start = local_midnight_utc(WEEK)
     q = ledger(rdb, "early question")
-    inquiry(rdb, q, start - timedelta(seconds=1))  # Sunday 23:59:59 local: week before
-    inquiry(rdb, q, start)                          # Monday 00:00:00 local: this week
-    model({"groups": [{"theme": "Early", "question_ids": [q]}]})
+    bare_inquiry(rdb, q, start - timedelta(seconds=1))  # Sunday 23:59:59 local: week before
+    bare_inquiry(rdb, q, start)                          # Monday 00:00:00 local: this week
 
     r = post(week_start=str(WEEK)).json()
 
@@ -286,7 +447,7 @@ def test_the_week_starts_at_local_midnight_on_monday(rdb, model):
     assert r["inquiries_per_day"][0] == {"date": "2026-11-23", "inquiries": 1}
 
 
-def test_the_default_is_the_last_full_week(rdb, model):
+def test_the_default_is_the_last_full_week(rdb):
     with reports._connect() as conn:
         today = conn.execute("SELECT (now() AT TIME ZONE 'Africa/Casablanca')::date").fetchone()[0]
 
@@ -306,7 +467,7 @@ def test_a_bad_week_is_refused(rdb, body, expected):
 
     assert response.status_code == 422
     assert expected in response.json()["detail"]
-    assert client.get("/admin/reports").json() == {"reports": []}
+    assert rdb.execute("SELECT count(*) FROM reports").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize("body", [{"week_start": "23/11/2026"}, {"week_start": "x"},
@@ -325,205 +486,23 @@ def test_the_current_week_is_not_over(rdb):
     assert post(week_start=str(monday)).status_code == 422
 
 
-# -------------------------------------------------------------- 409, replace, 502, empty
-
-def test_a_second_report_for_the_same_week_is_409_unless_replace(week, model):
-    model(GOOD(week))
-    first = post(week_start=str(WEEK)).json()
-    calls = model({"groups": [{"theme": "Everything", "question_ids": list(week.values())}]})
-    before = len(calls)
-
-    again = post(week_start=str(WEEK))
-    assert again.status_code == 409
-    assert "already exists" in again.json()["detail"]
-    assert len(calls) == before  # refused before calling the model
-    replaced = post(week_start=str(WEEK), replace=True).json()
-
-    assert [g["theme"] for g in replaced["groups"]] == ["Everything"]
-    listed = client.get("/admin/reports").json()["reports"]
-    assert len(listed) == 1 and listed[0]["groups"] == 1
-    assert client.get(f"/admin/reports/{first['id']}").json()["groups"][0]["theme"] == "Everything"
-
-
-@pytest.mark.parametrize("output", [
-    RuntimeError("Gemini down"),
-    "not json at all",
-    "",
-    {"themes": []},
-    {"groups": "loyalty"},
-    {"groups": []},
-    {"groups": [{"theme": "Invented only", "question_ids": [123456]}]},
-    [1, 2, 3],
-])
-def test_an_unusable_model_answer_is_502_and_saves_nothing(week, model, output):
-    model(output)
-
-    response = post(week_start=str(WEEK))
-
-    assert response.status_code == 502
-    assert response.json()["detail"].startswith("could not group the topics")
-    assert client.get("/admin/reports").json() == {"reports": []}
-
-
-def test_a_failed_replace_keeps_the_old_report(week, model):
-    model(GOOD(week))
-    post(week_start=str(WEEK))
-    model("garbage")
-
-    assert post(week_start=str(WEEK), replace=True).status_code == 502
-    assert client.get("/admin/reports").json()["reports"][0]["groups"] == 2
-
-
-def test_an_empty_week_is_a_report_without_the_model(rdb, model):
-    calls = model(RuntimeError("must not be called"))
-
-    r = post(week_start=str(WEEK)).json()
-
-    assert calls == []
-    assert r["groups"] == []
-    assert r["totals"] == {"conversations": 0, "messages": 0, "handoffs": 0, "errors": 0,
-                           "inquiries": 0, "questions": 0, "customers_waiting": 0}
-    assert [d["inquiries"] for d in r["inquiries_per_day"]] == [0] * 7
-
-
-# ------------------------------------------------------------------ grouping validation
-
-IDS = [1, 2, 3, 4]
-
-
-def grouping(*groups):
-    return json.dumps({"groups": [{"theme": t, "question_ids": ids} for t, ids in groups]})
-
-
-def test_a_clean_grouping_is_kept():
-    assert validate_grouping(grouping(("A", [1, 2]), ("B", [3, 4])), IDS) == {"A": [1, 2], "B": [3, 4]}
-
-
-def test_forgotten_ids_go_to_other():
-    assert validate_grouping(grouping(("A", [1])), IDS) == {"A": [1], OTHER: [2, 3, 4]}
-
-
-def test_forgotten_ids_join_the_models_own_other_group():
-    assert validate_grouping(grouping(("A", [1]), ("other", [2])), IDS) == {"A": [1], "other": [2, 3, 4]}
-
-
-def test_invented_ids_are_dropped():
-    assert validate_grouping(grouping(("A", [1, 99, -5]), ("B", [2, 3, 4])), IDS) == {
-        "A": [1], "B": [2, 3, 4]}
-
-
-def test_a_duplicate_stays_in_the_first_group_only():
-    assert validate_grouping(grouping(("A", [1, 2, 2]), ("B", [2, 3, 4])), IDS) == {
-        "A": [1, 2], "B": [3, 4]}
-
-
-def test_non_integer_ids_are_dropped():
-    assert validate_grouping(grouping(("A", [1, "2", 3.0, True, None]), ("B", [2, 3, 4])), IDS) == {
-        "A": [1], "B": [2, 3, 4]}
-
-
-def test_a_group_left_empty_disappears():
-    assert validate_grouping(grouping(("A", [99]), ("B", [1, 2, 3, 4])), IDS) == {"B": [1, 2, 3, 4]}
-
-
-def test_themes_with_the_same_name_are_merged():
-    assert validate_grouping(grouping(("Stores", [1]), (" stores ", [2]), ("X", [3, 4])), IDS) == {
-        "Stores": [1, 2], "X": [3, 4]}
-
-
-def test_theme_names_are_trimmed_and_cut():
-    long = "  Loyalty   " + "a" * 200
-    out = validate_grouping(grouping((long, [1, 2]), ("", [3]), (None, [4])), IDS)
-
-    names = list(out)
-    assert names[0] == ("Loyalty " + "a" * 200)[:THEME_MAX_CHARS]
-    assert len(names[0]) <= THEME_MAX_CHARS
-    assert out[OTHER] == [3, 4]  # an empty or missing name is "Other"
-
-
-@pytest.mark.parametrize("text", ["{", "null", "[]", '{"groups": {}}', '{"groups": [1, "a"]}',
-                                  grouping(("A", [99]))])
-def test_unusable_groupings_raise(text):
-    with pytest.raises(ValueError):
-        validate_grouping(text, IDS)
-
-
 # --------------------------------------------------------------------------------- CLI
 
-def test_the_cli_builds_and_prints_the_report(week, model, capsys):
-    model(GOOD(week))
-
+def test_the_cli_builds_and_prints_the_report(weeks, capsys):
     code = admin.main(["report", "--week-start", str(WEEK)])
 
     out = capsys.readouterr().out
     assert code == 0
     assert "week 2026-11-23 to 2026-11-29" in out
-    assert "4 inquiries on 3 questions" in out
-    assert "Loyalty and rewards" in out
-    assert len(client.get("/admin/reports").json()["reports"]) == 1
+    assert "6 conversations (previous week 5), 1 handoffs (1), satisfaction 67% (67%)" in out
+    assert "gap:   3x  loyalty program  (answer_inquiry)" in out
+    assert "improved: store in dubai" in out
+    assert len(listed(WEEK)) == 1
 
 
-def test_the_cli_refuses_a_second_report_then_replaces(week, model, capsys):
-    model(GOOD(week))
+def test_the_cli_refuses_a_second_report_then_replaces(weeks, capsys):
     admin.main(["report", "--week-start", str(WEEK)])
 
     assert admin.main(["report", "--week-start", str(WEEK)]) == 2
     assert "already exists" in capsys.readouterr().err
     assert admin.main(["report", "--week-start", str(WEEK), "--replace"]) == 0
-
-
-def test_the_cli_reports_a_model_failure(week, model, capsys):
-    model("garbage")
-
-    assert admin.main(["report", "--week-start", str(WEEK)]) == 1
-    assert "could not group the topics" in capsys.readouterr().err
-    assert client.get("/admin/reports").json() == {"reports": []}
-
-
-# ------------------------------------------------------------------- weeks list, 409 week
-
-def test_weeks_list_is_newest_first_from_the_last_full_week(rdb):
-    with reports._connect() as conn:
-        newest = reports.last_full_week(conn)
-
-    body = client.get("/admin/reports/weeks?count=3").json()
-
-    starts = [w["week_start"] for w in body["weeks"]]
-    assert starts == [str(newest - timedelta(days=7 * i)) for i in range(3)]
-    first = body["weeks"][0]
-    assert first["week_end"] == str(newest + timedelta(days=6))
-    assert first["has_report"] is False and first["report_id"] is None
-    assert len(client.get("/admin/reports/weeks").json()["weeks"]) == 12
-
-
-def test_weeks_list_marks_the_weeks_with_a_report(rdb):
-    with reports._connect() as conn:
-        newest = reports.last_full_week(conn)
-    older = newest - timedelta(days=14)
-    ids = [rdb.execute("INSERT INTO reports (week_start, week_end, data) VALUES (%s, %s, '{}') "
-                       "RETURNING id", (older, older + timedelta(days=6))).fetchone()[0]]
-
-    weeks = client.get("/admin/reports/weeks?count=3").json()["weeks"]
-
-    assert [(w["has_report"], w["report_id"]) for w in weeks] == [
-        (False, None), (False, None), (True, ids[0])]
-
-
-@pytest.mark.parametrize("count", [0, 105, -1, "x"])
-def test_weeks_count_out_of_range_is_422(rdb, count):
-    assert client.get(f"/admin/reports/weeks?count={count}").status_code == 422
-
-
-def test_weeks_count_104_is_allowed(rdb):
-    assert len(client.get("/admin/reports/weeks?count=104").json()["weeks"]) == 104
-
-
-def test_the_409_names_the_week(week, model):
-    model(GOOD(week))
-    post(week_start=str(WEEK))
-
-    again = post(week_start=str(WEEK))
-
-    assert again.status_code == 409
-    assert again.json()["week_start"] == str(WEEK)
-    assert "already exists" in again.json()["detail"]

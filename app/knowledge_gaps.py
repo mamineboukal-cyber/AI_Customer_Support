@@ -47,36 +47,48 @@ _ASKED = """
     ) asked ON true
 """
 
+# `saved`: the inquiry's question has a saved answer in the knowledge base by now.
 _GAPS = f"""
-    WITH since AS (SELECT now() - make_interval(days => %(days)s) AS t)
+    WITH since AS (
+        SELECT coalesce(%(start)s::timestamptz, now() - make_interval(days => %(days)s)) AS t,
+               coalesce(%(stop)s::timestamptz, 'infinity') AS u
+    )
     SELECT 'inquiry', i.conversation_id, um.id, coalesce(um.content, q.question),
-           q.question, q.id, i.created_at
+           q.question, q.id, i.created_at,
+           EXISTS (SELECT 1 FROM document_chunks c WHERE c.unanswered_question_id = q.id)
     FROM admin_inquiries i
     JOIN unanswered_questions q ON q.id = i.unanswered_question_id
     LEFT JOIN messages um ON um.id = i.message_id, since
-    WHERE i.created_at >= since.t AND q.status <> 'ignored'
-      AND NOT EXISTS (SELECT 1 FROM document_chunks c WHERE c.unanswered_question_id = q.id)
+    WHERE i.created_at >= since.t AND i.created_at < since.u AND q.status <> 'ignored'
     UNION ALL
-    SELECT 'handoff', m.conversation_id, asked.id, asked.content, NULL, NULL, m.created_at
+    SELECT 'handoff', m.conversation_id, asked.id, asked.content, NULL, NULL, m.created_at,
+           false
     FROM messages m {_ASKED}, since
     WHERE m.role = 'assistant' AND m.reply_kind = 'handoff' AND NOT m.by_admin
-      AND m.created_at >= since.t
+      AND m.created_at >= since.t AND m.created_at < since.u
     UNION ALL
-    SELECT 'thumbs_down', m.conversation_id, asked.id, asked.content, NULL, NULL, m.rated_at
+    SELECT 'thumbs_down', m.conversation_id, asked.id, asked.content, NULL, NULL, m.rated_at,
+           false
     FROM messages m {_ASKED}, since
-    WHERE m.rating = -1 AND m.rated_at >= since.t
+    WHERE m.rating = -1 AND m.rated_at >= since.t AND m.rated_at < since.u
     ORDER BY 7 DESC
     LIMIT %(limit)s
 """
 
 
-def gap_rows(days):
-    """The gaps of the last `days` days, newest first: one dict per customer message
-    {conversation_id, message_id, question, topic, ledger_id, reasons, asked_at}."""
+def gap_rows(days=DEFAULT_DAYS, start=None, stop=None, include_saved=False):
+    """The gaps of the last `days` days (or from `start` to `stop`, two aware
+    datetimes), newest first: one dict per customer message {conversation_id,
+    message_id, question, topic, ledger_id, reasons, asked_at, saved}. An inquiry
+    whose question has a saved answer by now is no longer a gap; include_saved keeps
+    it, with saved true (the weekly report looks back at last week's gaps)."""
+    params = {"days": days, "start": start, "stop": stop, "limit": MAX_GAPS * 3}
     with _connect() as conn:
-        rows = conn.execute(_GAPS, {"days": days, "limit": MAX_GAPS * 3}).fetchall()
+        rows = conn.execute(_GAPS, params).fetchall()
     gaps = {}
-    for reason, conversation_id, message_id, question, topic, ledger_id, at in rows:
+    for reason, conversation_id, message_id, question, topic, ledger_id, at, saved in rows:
+        if saved and not include_saved:
+            continue
         # an inquiry without its message (from before 0012) is its own gap
         key = ((conversation_id, message_id) if message_id is not None
                else ("ledger", conversation_id, ledger_id))
@@ -87,10 +99,11 @@ def gap_rows(days):
             gap = gaps[key] = {
                 "conversation_id": conversation_id, "message_id": message_id,
                 "question": question or "", "topic": None, "ledger_id": None,
-                "reasons": [], "asked_at": at,
+                "reasons": [], "asked_at": at, "saved": False,
             }
         if reason not in gap["reasons"]:
             gap["reasons"].append(reason)
+        gap["saved"] = gap["saved"] or saved
         if topic and gap["topic"] is None:
             gap["topic"], gap["ledger_id"] = topic, ledger_id
         gap["asked_at"] = max(gap["asked_at"], at)
@@ -168,7 +181,8 @@ def _topic(group):
     return name if len(name) <= TOPIC_MAX_CHARS else name[:TOPIC_MAX_CHARS - 1] + "…"
 
 
-def _summary(group):
+def summary(group):
+    """One group as the Knowledge gaps page shows it."""
     ordered = sorted(group, key=lambda g: g["asked_at"], reverse=True)
     reasons = Counter(r for g in group for r in g["reasons"])
     return {
@@ -187,17 +201,21 @@ def _summary(group):
     }
 
 
+def group(gaps, embed=None):
+    """(groups, "meaning"), or (groups, "exact") when the embedding model fails."""
+    try:
+        return group_by_meaning(gaps, embed or _default_embed), "meaning"
+    except Exception as e:
+        log.warning("knowledge gaps: grouping by meaning failed (%s), grouping by text", e)
+        return group_by_text(gaps), "exact"
+
+
 def knowledge_gaps(days=DEFAULT_DAYS, embed=None):
     """The answer of GET /admin/knowledge-gaps: the groups, most frequent first (then
     the most recently asked)."""
     gaps = gap_rows(days)
-    grouping = "meaning"
-    try:
-        groups = group_by_meaning(gaps, embed or _default_embed)
-    except Exception as e:
-        log.warning("knowledge gaps: grouping by meaning failed (%s), grouping by text", e)
-        groups, grouping = group_by_text(gaps), "exact"
-    summaries = [_summary(group) for group in groups]
+    groups, grouping = group(gaps, embed)
+    summaries = [summary(g) for g in groups]
     summaries.sort(key=lambda s: (-s["count"], -s["last_asked_at"].timestamp(), s["topic"]))
     return {
         "days": days,
