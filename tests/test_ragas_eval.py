@@ -181,17 +181,3 @@ def test_summary_averages_per_language_and_skips_failed_scores():
     assert lines[2] == "| en | 2 | 1/2 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 |"
     assert lines[3] == "| ar | 1 | 1/1 | - | - | - | - | - |"
     assert lines[4] == "| all | 3 | 2/3 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 |"
-
-
-def test_compare_shows_each_metric_before_after_and_the_change():
-    def row(i, ok, value):
-        return {"id": i, "lang": "en", "route_ok": ok,
-                **{metric: value for metric in run_ragas.METRICS}}
-
-    before = {"en-01": row("en-01", True, 0.5), "en-02": row("en-02", False, math.nan)}
-    after = {"en-01": row("en-01", True, 0.75), "en-02": row("en-02", True, 1.0)}
-
-    lines = run_ragas.compare(before, after).splitlines()
-    assert lines[2] == "| route | 0.50 | 1.00 | +0.50 |"
-    assert lines[3] == "| faithfulness | 0.50 | 0.88 | +0.38 |"
-    assert run_ragas.compare({}, after).splitlines()[2] == "| route | - | 1.00 | - |"

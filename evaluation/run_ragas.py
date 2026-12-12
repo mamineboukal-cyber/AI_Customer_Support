@@ -18,13 +18,11 @@ Two steps, so a rate limit never loses work (both resume where they stopped):
     python -m evaluation.run_ragas answer   # ask the real bot (respond()), save replies
     python -m evaluation.run_ragas score    # grade the saved replies with RAGAS
     python -m evaluation.run_ragas          # both
-    python -m evaluation.run_ragas compare --before OLD/scores.jsonl   # before/after table
 
-evaluation/before_after.sh runs the whole comparison against the version before the
-eight review changes (commit bbc9a58), in its own folder and database.
-
-Needs GEMINI_API_KEY, the database with the documents ingested, and
-pip install -r requirements-eval.txt. Never runs in CI: it calls Gemini.
+The answer step asks the bot, so it needs the bot's own LLM key; the score step needs
+GEMINI_API_KEY for the judge (Gemini's free tier allows far more requests per day than
+the free OpenRouter models). It also needs the database with the catalog loaded and the
+documents ingested, and pip install -r requirements-eval.txt. Never runs in CI.
 Results go to evaluation/results/ (not tracked by git).
 """
 import argparse
@@ -50,6 +48,10 @@ METRICS = ("faithfulness", "answer_relevancy", "context_precision", "context_rec
 # Google's OpenAI-compatible endpoint: RAGAS's judge works best through it (the native
 # Gemini path of its structured-output library sends safety settings Gemini rejects)
 GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+# The judge is always Gemini, whatever LLM the bot itself uses (RAGAS_JUDGE_MODEL
+# picks another Gemini model): the free tier allows about 1,000 requests a day, against
+# 50 for the free OpenRouter models, and grading 40 replies takes about 200 calls.
+JUDGE_MODEL = "gemini-3.5-flash-lite"
 RATE_LIMIT_WAIT = 30  # seconds to wait after a 429 before trying again
 RATE_LIMIT_TRIES = 3
 
@@ -175,7 +177,7 @@ def score_row(row, metrics):
 
 def build_metrics():
     """The RAGAS metrics with a Gemini judge (free tier). RAGAS_JUDGE_MODEL and
-    RAGAS_EMBEDDING_MODEL choose the models; the judge defaults to the bot's own model."""
+    RAGAS_EMBEDDING_MODEL choose the models; the judge defaults to JUDGE_MODEL."""
     os.environ.setdefault("RAGAS_DO_NOT_TRACK", "true")  # no usage analytics
     from google import genai
     from openai import OpenAI
@@ -189,13 +191,11 @@ def build_metrics():
         Faithfulness,
     )
 
-    from app.rag.answer import model_name
-
     key = os.getenv("GEMINI_API_KEY")
     if not key:
         sys.exit("GEMINI_API_KEY is not set (put it in .env)")
     judge = llm_factory(
-        os.getenv("RAGAS_JUDGE_MODEL", model_name()),
+        os.getenv("RAGAS_JUDGE_MODEL", JUDGE_MODEL),
         provider="openai",
         client=OpenAI(api_key=key, base_url=GEMINI_OPENAI_URL),
         temperature=0,
@@ -257,47 +257,14 @@ def summarize(scores):
     return "\n".join(lines)
 
 
-def _overall(scores):
-    """{metric: mean over every graded reply} plus the share of right routes."""
-    rows = list(scores.values())
-    result = {"route": sum(r["route_ok"] for r in rows) / len(rows) if rows else math.nan}
-    for metric in METRICS:
-        result[metric] = _mean([r[metric] for r in rows])
-    return result
-
-
-def compare(before, after):
-    """A markdown table: each metric over all languages, before, after and the change."""
-    old, new = _overall(before), _overall(after)
-    lines = ["| metric | before | after | change |", "|---|---|---|---|"]
-    for metric in ("route",) + METRICS:
-        a, b = old[metric], new[metric]
-        cells = ["-" if math.isnan(v) else f"{v:.2f}" for v in (a, b)]
-        change = "-" if math.isnan(a) or math.isnan(b) else f"{b - a:+.2f}"
-        lines.append(f"| {metric} | {cells[0]} | {cells[1]} | {change} |")
-    return "\n".join(lines)
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("step", nargs="?", choices=("answer", "score", "all", "compare"),
-                        default="all")
-    parser.add_argument("--before", type=Path,
-                        help="compare: the scores.jsonl of the earlier version")
+    parser.add_argument("step", nargs="?", choices=("answer", "score", "all"), default="all")
     parser.add_argument("--lang", choices=LANGS, help="only this language")
     parser.add_argument("--limit", type=int, help="only the first N questions")
     parser.add_argument("--delay", type=float, default=4.0,
                         help="seconds between two questions (free tier: keep a few)")
     args = parser.parse_args(argv)
-
-    if args.step == "compare":
-        if not args.before:
-            parser.error("compare needs --before path/to/scores.jsonl")
-        table = compare(read_jsonl(args.before), read_jsonl(SCORES))
-        out = RESULTS / "before_after.md"
-        out.write_text(table + "\n", encoding="utf-8")
-        print(table + f"\n\nsaved: {out.relative_to(HERE.parent)}")
-        return
 
     from dotenv import load_dotenv
     load_dotenv()
