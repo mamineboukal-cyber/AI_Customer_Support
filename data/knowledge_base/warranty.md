@@ -1,18 +1,18 @@
 # Warranty
 
-## How long is the warranty?
+## Warranty periods
 Every product has a warranty against manufacturing defects. The product catalog gives each product's warranty; it follows the periods below for each kind of product.
 
-## Warranty on smartphones, laptops, tablets and monitors
+## How long is the warranty on a smartphone, laptop, tablet or monitor?
 Smartphones, laptops, tablets and monitors: 24 months of warranty.
 
-## Warranty on networking and storage
+## How long is the warranty on networking and storage products?
 Networking (routers, mesh Wi-Fi, extenders) and storage (SSDs, hard drives): 24 months of warranty.
 
-## Warranty on audio, wearables and computer accessories
+## How long is the warranty on audio, wearables and computer accessories?
 Smartwatches, headphones, earbuds, speakers, keyboards, mice, webcams, gaming, hubs, printers, USB flash drives and microSD cards: 12 months of warranty.
 
-## Warranty on power banks, chargers, cables and phone accessories
+## How long is the warranty on power banks, chargers, cables and phone accessories?
 Power banks, chargers and desk accessories: 6 months of warranty.
 Cables and phone accessories (cases, screen protectors, holders, selfie sticks): 3 months of warranty.
 
