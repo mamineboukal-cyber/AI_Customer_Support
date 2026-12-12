@@ -1,15 +1,15 @@
 import { Link } from "react-router";
 import STRINGS from "../strings";
 import { getReport, listReports } from "../api";
-import { formatDate, formatWeek } from "../format";
+import { formatWeek } from "../format";
 import useRequest from "../useRequest";
 import RequestStatus from "./RequestStatus";
 import EmptyState from "./EmptyState";
+import { formatRate } from "./WeekComparison";
 
 const T = STRINGS.home;
-const TOP = 3;
 
-// The list gives only counts, so the newest report is then read for its themes.
+// The list gives only a few figures, so the newest report is then read for its gaps.
 async function loadLatest() {
   const reports = await listReports(); // newest week first
   return { report: reports.length ? await getReport(reports[0].id) : null };
@@ -26,25 +26,25 @@ export default function LatestReport() {
       {request.data && !report && (
         <EmptyState icon="reports">
           <p className="muted">{T.reportEmpty}</p>
-          <p className="card__foot"><Link className="foot-link" to="/reports">{T.reportGenerate}</Link></p>
+          <p className="card__foot"><Link className="foot-link" to="/reports">{T.reportAll}</Link></p>
         </EmptyState>
       )}
       {report && (
         <>
           <h3 className="theme__name latest__week">{T.reportWeek(formatWeek(report.week_start, report.week_end))}</h3>
           <p className="muted small">
-            {T.reportSummary(report.totals.inquiries ?? 0, report.groups.length)} {formatDate(report.created_at)}
+            {T.reportSummary(report.totals.conversations ?? 0, formatRate(report.totals.satisfaction))}
           </p>
-          {report.groups.length === 0 ? (
-            <p className="muted">{T.reportNoThemes}</p>
+          {report.top_gaps.length === 0 ? (
+            <p className="muted">{T.reportNoGaps}</p>
           ) : (
-            <ul className="row-list" aria-label={T.reportTopThemes}>
-              {/* the API's order: most asked first, "Other" last */}
-              {report.groups.slice(0, TOP).map((g) => (
-                <li key={g.theme} className="row-list__item row-list__item--static">
+            <ul className="row-list" aria-label={T.reportTopGaps}>
+              {/* the API's order: most frequent first */}
+              {report.top_gaps.map((g) => (
+                <li key={g.topic} className="row-list__item row-list__item--static">
                   <span className="dot dot--accent" aria-hidden="true" />
-                  <span className="row-list__text">{g.theme}</span>
-                  <span className="muted small">{T.themeInquiries(g.inquiries)}</span>
+                  <span className="row-list__text">{g.topic}</span>
+                  <span className="muted small">{T.gapTimes(g.count)}</span>
                 </li>
               ))}
             </ul>

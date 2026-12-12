@@ -3,7 +3,7 @@ the questions, so that similar meanings are close.
 
 The default model, sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2, was
 trained on about 50 languages: a question in Arabic, French or Darija finds an English
-passage without translation. It won the comparison on this knowledge base
+passage without translation. It won the comparison on the previous knowledge base
 (evaluation/embedding_benchmark.py): right chunk first for 70% of the questions across
 the five languages, against 50% for intfloat/multilingual-e5-small and 35% for the old
 English-only BAAI/bge-small-en-v1.5, and it is the only one that finds Darija written in

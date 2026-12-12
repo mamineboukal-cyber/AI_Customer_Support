@@ -94,7 +94,7 @@ describe("home", () => {
     expect(screen.getByRole("heading", { name: "Good evening" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Quick actions" })).toBeInTheDocument();
     expect(await card("Needs attention").findByRole("link", { name: "do you sell ps5" })).toBeInTheDocument();
-    expect(await card("Latest report").findByText("Game consoles")).toBeInTheDocument();
+    expect(await card("Latest report").findByText("loyalty program")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText(/Today is Wednesday/)).toBeInTheDocument();
     expect(cards()).toHaveLength(8);
@@ -117,24 +117,28 @@ describe("home", () => {
     expect(await card("Needs attention").findByText(/Nothing is waiting/)).toBeInTheDocument();
   });
 
-  it("latest report: the newest week, its top themes and a link", async () => {
+  it("latest report: the newest week, its top gaps and a link", async () => {
     const s = allOk();
     renderRoute("/");
     const latest = card("Latest report");
     expect(await latest.findByRole("heading", { name: /^Week of Nov 30\s–\sDec 6, 2026$/ })).toBeInTheDocument();
-    expect(latest.getByText(/9 inquiries in 3 themes\./)).toBeInTheDocument();
-    const themes = within(latest.getByRole("list", { name: "Top themes" })).getAllByRole("listitem");
-    expect(themes.map((li) => li.textContent)).toEqual(["Game consoles5 inquiries", "Repairs3 inquiries", "Other1 inquiry"]);
+    expect(latest.getByText("40 conversations · satisfaction 80%.")).toBeInTheDocument();
+    const gaps = within(latest.getByRole("list", { name: "Top knowledge gaps" })).getAllByRole("listitem");
+    expect(gaps.map((li) => li.textContent)).toEqual([
+      "loyalty program5 times",
+      "warranty for a laptop bought abroad2 times",
+      "delivery to Dakhla1 time",
+    ]);
     expect(latest.getByRole("link", { name: "Open the report" })).toHaveAttribute("href", "/reports/4");
     expect(s.count("GET /admin/reports/2")).toBe(0);
   });
 
-  it("latest report: a hint to generate one when there is none", async () => {
+  it("latest report: says when the first one comes when there is none", async () => {
     const s = allOk({ [REPORTS]: [json(200, { reports: [] })] });
     renderRoute("/");
     const latest = card("Latest report");
     expect(await latest.findByText(/No report yet/)).toBeInTheDocument();
-    expect(latest.getByRole("link", { name: "Generate one in Reports" })).toHaveAttribute("href", "/reports");
+    expect(latest.getByRole("link", { name: "Go to Reports" })).toHaveAttribute("href", "/reports");
     expect(s.count("GET /admin/reports/4")).toBe(0);
   });
 
@@ -157,6 +161,6 @@ describe("home", () => {
     expect(await attention.findByRole("link", { name: "do you sell ps5" })).toBeInTheDocument();
     expect(latest.getByRole("alert")).toBeInTheDocument(); // still its own error
     await userEvent.click(latest.getByRole("button", { name: "Retry" }));
-    expect(await latest.findByText("Game consoles")).toBeInTheDocument();
+    expect(await latest.findByText("loyalty program")).toBeInTheDocument();
   });
 });

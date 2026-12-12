@@ -3,10 +3,11 @@
     python -m app.admin list                  waiting inquiries
     python -m app.admin answer ID "text"      answer ledger question ID for everyone waiting
     python -m app.admin report [--week-start YYYY-MM-DD] [--replace]
-                                              build and save the weekly report
+                                              build and save the weekly report (the
+                                              dashboard also makes it on its own; a
+                                              cron job can run this every Monday)
 
-Exit code: 0 ok, 1 some replies were not delivered or the report could not be built
-(model), 2 bad request (nothing written).
+Exit code: 0 ok, 1 some replies were not delivered, 2 bad request (nothing written).
 """
 import argparse
 import sys
@@ -43,6 +44,10 @@ def _answer(ledger_id, text):
     return 0 if delivered == len(results) else 1
 
 
+def _percent(value):
+    return "no ratings" if value is None else f"{value:.0%}"
+
+
 def _report(week_start, replace):
     from app.reports import ReportError, build_weekly_report
 
@@ -50,16 +55,17 @@ def _report(week_start, replace):
         report = build_weekly_report(week_start, replace)
     except ReportError as e:
         print(f"error: {e}", file=sys.stderr)
-        return 1 if e.reason == "model" else 2
-    totals = report["totals"]
+        return 2
+    now, before = report["totals"], report["previous_totals"]
     print(f"Report {report['id']}: week {report['week_start']} to {report['week_end']} "
           f"({report['time_zone']})")
-    print(f"{totals['conversations']} conversations, {totals['messages']} messages, "
-          f"{totals['handoffs']} handoffs, {totals['errors']} errors, "
-          f"{totals['inquiries']} inquiries on {totals['questions']} questions")
-    for g in report["groups"]:
-        print(f"  {g['inquiries']:>4} inquiries  {g['questions']:>3} questions  "
-              f"{g['customers_waiting']:>3} waiting  {g['theme']}")
+    print(f"{now['conversations']} conversations (previous week {before['conversations']}), "
+          f"{now['handoffs']} handoffs ({before['handoffs']}), "
+          f"satisfaction {_percent(now['satisfaction'])} ({_percent(before['satisfaction'])})")
+    for gap in report["top_gaps"]:
+        print(f"  gap: {gap['count']:>3}x  {gap['topic']}  ({gap['suggestion']})")
+    for item in report["improved"]:
+        print(f"  improved: {item['topic']}")
     return 0
 
 

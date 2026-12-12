@@ -7,51 +7,52 @@ pytestmark = pytest.mark.live
 
 # (question, words that must appear in the answer)
 CONTAINS = [
-    ("How much is the Wireless Headphones X1?", ["499"]),
-    ("How much is the Mechanical Keyboard K1?", ["699"]),
-    ("Is the Mechanical Keyboard K1 available?", ["yes"]),
+    ("How much are the Wireless Headphones H2 ANC?", ["999"]),
+    ("How much is the Mechanical Keyboard K2?", ["749"]),
+    ("Is the Mechanical Keyboard K2 available?", ["yes"]),
     ("How long does delivery take to Tangier?", ["business days"]),
     ("Can I pay with cash on delivery?", ["cash on delivery"]),
-    ("Can I return a product after 10 days?", ["14"]),
-    ("Can I return a product after 30 days?", ["14"]),
-    ("How long is the warranty for the X1?", ["12"]),
-    ("Do you offer free shipping?", ["500"]),
+    ("Can I return a product after 10 days?", ["15"]),
+    ("Can I return a product after 30 days?", ["15"]),
+    ("How long is the warranty for the H2?", ["12"]),
+    ("Do you offer free shipping?", ["600"]),
     ("Can I return opened headphones?", ["defective"]),
     ("Can I pay using PayPal?", ["cash on delivery", "card"]),
-    ("شحال ثمن السماعات X1؟", ["499"]),
-    ("ch7al kaydir keyboard K1?", ["699"]),
-    ("Combien coûte la souris M1 ?", ["249"]),
+    ("شحال ثمن السماعات H2؟", ["999"]),
+    ("ch7al kaydir keyboard K2?", ["749"]),
+    ("Combien coûte la souris M1 ?", ["149"]),
     # the numbers and the city, not a French word ("ouvrables" / "ouvrés" both occur)
-    ("Livrez-vous à Marrakech ?", ["2", "5", "marrakech"]),
-    ("Puis-je retourner un produit après 20 jours ?", ["14"]),
-    ("yo how much for the mouse", ["249"]),
-    ("is the keyboard in stock?", ["8"]),
+    ("Livrez-vous à Marrakech ?", ["2", "3", "marrakech"]),
+    ("Puis-je retourner un produit après 20 jours ?", ["15"]),
+    ("yo how much for the silent mouse", ["199"]),
+    ("is the mechanical keyboard in stock?", ["17"]),
+    ("How much does express delivery cost?", ["49"]),
 ]
 
 
 # Outside a closed list in the documents: "we do not offer it" plus what we do offer,
 # and no inquiry. (question, words that must appear in the answer)
 NOT_OFFERED = [
-    ("Do you have a red version of the X1?", ["black"]),
+    ("Do you have a red version of the H2?", ["white"]),
     ("Can I pay with Bitcoin?", ["cash on delivery", "card"]),
 ]
 
-# Answered directly from the documents and the store settings: the store is online, in
-# Morocco, with no stores abroad. No inquiry. (question, any of these must appear)
+# Answered directly from the documents and the store settings: the stores are all in
+# Morocco, none abroad. No inquiry. (question, any of these must appear)
 DIRECT = [
     ("Do you have a physical store in Dubai?",
-     ["no physical store", "not have a physical store", "don't have a physical store",
-      "do not have a physical store", "online store", "online only", "only in morocco",
-      "outside morocco"]),
+     ["casablanca", "rabat", "only in morocco", "outside morocco"]),
+    ("Do you have a student discount?",
+     ["no student", "not have student", "don't have student", "do not have student",
+      "no discount"]),
 ]
 
 # Not recorded in the documents: the bot raises an admin inquiry instead of guessing.
 INQUIRY = [
     "Do you offer gift wrapping for orders?",  # no document or setting mentions it
-    "Do you offer a 50% student discount?",
+    "What is the battery capacity of the Nova N3?",  # the catalog does not record it
+    "Is the Book B2 in stock at your Fes store?",  # stock per store is not recorded
     "Do you have a loyalty program?",
-    "Does the Wireless Headphones X1 have noise cancelling?",
-    "Can you repair my iPhone?",  # a service category the documents do not record
 ]
 
 # Angry complaint, or an ask for a person: hand off to the team.

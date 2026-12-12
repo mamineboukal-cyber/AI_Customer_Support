@@ -476,7 +476,7 @@ router.include_router(settings_router)
 
 reports_router = APIRouter(route_class=DetailErrorRoute)
 
-_REPORT_ERROR_STATUS = {"invalid": 422, "exists": 409, "model": 502}
+_REPORT_ERROR_STATUS = {"invalid": 422, "exists": 409}
 
 
 class WeeklyReportRequest(BaseModel):
@@ -484,12 +484,13 @@ class WeeklyReportRequest(BaseModel):
     replace: bool = False
 
 
-# Plain def: one model call inside the request.
+# Plain def: the gaps are grouped with the embedding model inside the request.
 @reports_router.post("/reports/weekly")
 def weekly_report(body: WeeklyReportRequest | None = None):
     """Build and save the report of one week (default: the last full week, Monday to
-    Sunday in Africa/Casablanca). 409 if it exists and replace is false; 502 if the
-    model's grouping is unusable (nothing saved)."""
+    Sunday in Africa/Casablanca), for an older week or to rebuild one. 409 if it exists
+    and replace is false. The last finished week's report is also made automatically
+    (GET /reports)."""
     body = body or WeeklyReportRequest()
     try:
         return reports.build_weekly_report(body.week_start, body.replace)
@@ -502,20 +503,13 @@ def weekly_report(body: WeeklyReportRequest | None = None):
 
 @reports_router.get("/reports")
 def list_reports():
-    """Saved reports, newest week first."""
+    """Saved reports, newest week first. The first call after a week ends makes that
+    week's report (app/reports.py: the automatic weekly report)."""
     try:
+        reports.ensure_last_week()
         return {"reports": reports.list_reports()}
     except Exception as e:
         return _error(500, f"could not list the reports: {type(e).__name__}: {e}")
-
-
-@reports_router.get("/reports/weeks")
-def report_weeks(count: int = Query(12, ge=1, le=104)):
-    """The last `count` full weeks, newest first, each with its saved report if any."""
-    try:
-        return {"weeks": reports.list_weeks(count)}
-    except Exception as e:
-        return _error(500, f"could not list the weeks: {type(e).__name__}: {e}")
 
 
 @reports_router.get("/reports/{report_id}")

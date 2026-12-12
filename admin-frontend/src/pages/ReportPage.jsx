@@ -7,9 +7,29 @@ import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
 import StatCard from "../components/StatCard";
 import DailyBarChart from "../components/DailyBarChart";
+import WeekComparison from "../components/WeekComparison";
 
 const T = STRINGS.reports;
-const TOTALS = ["conversations", "messages", "handoffs", "errors", "inquiries", "questions", "customers_waiting"];
+const TOTALS = ["messages", "errors", "inquiries", "ratings_up", "ratings_down"];
+
+function Gap({ gap }) {
+  const ledgerId = gap.ledger_ids?.find((id) => Number.isSafeInteger(id));
+  return (
+    <article className="theme">
+      <h3 className="theme__name">{gap.topic}</h3>
+      <p className="muted small">{T.gapCounts(gap.count, gap.conversations)}</p>
+      <p>{T.suggestions[gap.suggestion] ?? ""}</p>
+      {gap.questions?.length > 0 && (
+        <ul className="plain-list">
+          {gap.questions.map((q, i) => <li key={i} className="muted">“{q}”</li>)}
+        </ul>
+      )}
+      {ledgerId !== undefined && (
+        <p><Link className="link" to={`/inquiries/${ledgerId}`}>{T.openQuestion}</Link></p>
+      )}
+    </article>
+  );
+}
 
 export default function ReportPage() {
   const { id } = useParams();
@@ -30,6 +50,38 @@ export default function ReportPage() {
             {T.honesty}
           </p>
 
+          <section className="card" aria-labelledby="comparison-title">
+            <h2 className="card__title" id="comparison-title">{T.comparisonTitle}</h2>
+            <WeekComparison rows={r.comparison} />
+            <p className="muted small">{T.comparisonHelp}</p>
+          </section>
+
+          <section className="card" aria-labelledby="gaps-title">
+            <h2 className="card__title" id="gaps-title">{T.gapsTitle}</h2>
+            {r.top_gaps.length === 0 && <p className="muted">{T.noGaps}</p>}
+            {/* the API's order: most frequent first */}
+            {r.top_gaps.map((gap) => <Gap key={gap.topic} gap={gap} />)}
+            <p className="card__foot"><Link className="foot-link" to="/knowledge-gaps">{T.allGaps}</Link></p>
+          </section>
+
+          <section className="card" aria-labelledby="improved-title">
+            <h2 className="card__title" id="improved-title">{T.improvedTitle}</h2>
+            {r.improved.length === 0 ? (
+              <p className="muted">{T.noImproved}</p>
+            ) : (
+              <ul className="plain-list" aria-label={T.improvedTitle}>
+                {r.improved.map((item) => (
+                  <li key={item.topic}>
+                    {item.topic}{" "}
+                    <span className="muted small">
+                      {item.saved_answer ? T.improvedSaved(item.previous_count) : T.improvedQuiet(item.previous_count)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
           <section className="card" aria-labelledby="totals-title">
             <h2 className="card__title" id="totals-title">{T.totalsTitle}</h2>
             <div className="stats">
@@ -37,36 +89,11 @@ export default function ReportPage() {
                 <StatCard key={key} label={T.totals[key]} value={r.totals[key]} />
               ))}
             </div>
-            <p className="muted small">{T.totalsHelp}</p>
           </section>
 
           <section className="card" aria-labelledby="chart-title">
             <h2 className="card__title" id="chart-title">{T.chartTitle}</h2>
             <DailyBarChart days={r.inquiries_per_day} />
-          </section>
-
-          <section className="card" aria-labelledby="themes-title">
-            <h2 className="card__title" id="themes-title">{T.themesTitle(r.groups.length)}</h2>
-            {r.groups.length === 0 && <p className="muted">{T.noThemes}</p>}
-            {/* the API's order: most asked first, "Other" last */}
-            {r.groups.map((g) => (
-              <article key={g.theme} className="theme">
-                <h3 className="theme__name">{g.theme}</h3>
-                <p className="muted small">{T.themeCounts(g.questions, g.inquiries, g.customers_waiting)}</p>
-                <ul className="plain-list">
-                  {(g.items ?? []).map((item) => (
-                    <li key={item.id}>
-                      {Number.isSafeInteger(item.id) ? (
-                        <Link className="link" to={`/inquiries/${item.id}`}>{item.topic}</Link>
-                      ) : (
-                        item.topic
-                      )}{" "}
-                      <span className="muted small">{T.itemInquiries(item.inquiries)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
           </section>
         </>
       )}

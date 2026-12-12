@@ -48,9 +48,10 @@ SETTINGS = {
     "store_name": Setting("store", 60, "MoroccoTech", "single_line"),
     "store_about": Setting(
         "store", 600,
-        "MoroccoTech is an online electronics store in Morocco. We sell computer and "
-        "audio accessories and deliver across Morocco. Questions in this chat are "
-        "answered by an AI assistant.",
+        "MoroccoTech is an electronics store in Morocco: a website and stores in "
+        "Casablanca, Rabat, Marrakech, Tangier, Fes and Agadir. We sell smartphones, "
+        "laptops, tablets and computer and audio accessories, and deliver across "
+        "Morocco. Questions in this chat are answered by an AI assistant.",
         "single_line",
     ),
     "support_hours": Setting("store", 120, "Monday to Friday, 09:00-18:00 (Morocco time)", "single_line"),

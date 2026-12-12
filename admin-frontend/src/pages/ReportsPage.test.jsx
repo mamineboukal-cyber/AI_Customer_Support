@@ -8,25 +8,35 @@ import { LIST_ITEM, OLDER_ITEM } from "./reportFixtures";
 const LIST = "GET /admin/reports";
 
 describe("reports list", () => {
-  it("lists the reports in the API's order with week, themes, inquiries and created time", async () => {
+  it("lists the reports in the API's order with the week's figures and top gap", async () => {
     server({ [LIST]: [json(200, { reports: [LIST_ITEM, OLDER_ITEM] })] });
     renderRoute("/reports");
     expect(screen.getByText("Loading reports…")).toBeInTheDocument();
-    const table = await screen.findByRole("table", { name: "Saved reports" });
+    const table = await screen.findByRole("table", { name: "Weekly reports" });
     const [, first, second] = within(table).getAllByRole("row");
     expect(within(first).getByRole("link", { name: /^Week of Nov 30\s–\sDec 6, 2026$/ })).toHaveAttribute("href", "/reports/4");
-    expect(within(first).getByText("3")).toBeInTheDocument();
-    expect(within(first).getByText("9")).toBeInTheDocument();
-    expect(within(first).getByText(formatDate("2026-12-08T09:00:00Z"))).toBeInTheDocument();
+    expect(within(first).getByText(formatDate("2026-12-07T09:00:00Z"))).toBeInTheDocument();
+    expect([...first.querySelectorAll("td.num")].map((td) => td.textContent)).toEqual(["40", "4", "80%"]);
+    expect(within(first).getByText("loyalty program")).toBeInTheDocument();
     expect(within(second).getByRole("link", { name: /Nov 23\s–\s29, 2026/ })).toHaveAttribute("href", "/reports/2");
-    expect(screen.getByText(/The AI model only groups the questions into themes/)).toBeInTheDocument();
+    expect(within(second).getByText("Opens to update")).toBeInTheDocument();
+    expect([...second.querySelectorAll("td.num")].map((td) => td.textContent)).toEqual(["—", "—", "—"]);
   });
 
-  it("explains what a weekly report is when there is none", async () => {
+  it("says the report is made every Monday, with no button to make one", async () => {
+    server({ [LIST]: [json(200, { reports: [LIST_ITEM] })] });
+    renderRoute("/reports");
+    await screen.findByRole("table", { name: "Weekly reports" });
+    expect(screen.getByText(/Every Monday the dashboard makes a summary of the week that just ended/)).toBeInTheDocument();
+    expect(screen.getByText(/no AI model writes the report/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /generate/i })).not.toBeInTheDocument();
+  });
+
+  it("explains when the first report comes when there is none", async () => {
     server({ [LIST]: [json(200, { reports: [] })] });
     renderRoute("/reports");
     expect(await screen.findByRole("heading", { name: "No report yet" })).toBeInTheDocument();
-    expect(screen.getByText(/which themes customers asked about/)).toBeInTheDocument();
+    expect(screen.getByText(/once a full week, Monday to Sunday, has passed/)).toBeInTheDocument();
   });
 
   it("shows the server's error and retries", async () => {

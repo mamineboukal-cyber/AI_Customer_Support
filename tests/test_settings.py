@@ -21,6 +21,8 @@ VERSIONS = Path(__file__).parents[1] / "migrations" / "versions"
 MIGRATION = VERSIONS / "0008_settings.py"
 # later revisions that add a settings row (each with its own DEFAULTS list)
 LATER_MIGRATIONS = [VERSIONS / "0013_conversation_mode.py"]
+# later revisions that change a default (each with its own UPDATED_DEFAULTS list)
+UPDATING_MIGRATIONS = [VERSIONS / "0018_store_about.py"]
 NEW_HOURS = "Every day from 07:15 to 23:45, Sunday included"
 
 
@@ -59,18 +61,40 @@ def test_0008_seeds_the_defaults_and_goes_down_and_up(db, migrate):
     assert seeded == {k: (kind, v) for k, kind, v in _defaults(MIGRATION)}
 
 
-def _defaults(path):
+def _module(path):
     spec = importlib.util.spec_from_file_location(path.stem, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.DEFAULTS
+    return module
+
+
+def _defaults(path):
+    return _module(path).DEFAULTS
 
 
 def test_migration_defaults_are_the_code_defaults():
     seeded = [row for path in [MIGRATION, *LATER_MIGRATIONS] for row in _defaults(path)]
     assert len({k for k, _, _ in seeded}) == len(seeded)  # no key seeded twice
-    assert {k: (kind, v) for k, kind, v in seeded} == {
-        k: (s.kind, s.default) for k, s in SETTINGS.items()}
+    current = {k: (kind, v) for k, kind, v in seeded}
+    for path in UPDATING_MIGRATIONS:
+        for k, kind, v in _module(path).UPDATED_DEFAULTS:
+            assert current[k][0] == kind
+            current[k] = (kind, v)
+    assert current == {k: (s.kind, s.default) for k, s in SETTINGS.items()}
+
+
+def test_0018_changes_the_store_description_only_while_it_is_the_old_default(db, migrate):
+    m = _module(UPDATING_MIGRATIONS[0])
+    migrate(command.downgrade, "0017_reply_sources_ratings")
+    assert values(db)["store_about"] == m.OLD
+    migrate(command.upgrade, "0018_store_about")
+    assert values(db)["store_about"] == m.NEW
+
+    db.execute("UPDATE settings SET value = 'Written by the admin.' WHERE key = 'store_about'")
+    migrate(command.downgrade, "0017_reply_sources_ratings")
+    migrate(command.upgrade, "0018_store_about")
+    assert values(db)["store_about"] == "Written by the admin."
+    db.execute("UPDATE settings SET value = %s WHERE key = 'store_about'", (m.NEW,))
 
 
 def test_the_key_set_and_the_kinds():

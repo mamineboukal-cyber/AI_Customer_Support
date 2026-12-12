@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from app.ingestion.chunk_documents import CHUNK_OVERLAP, CHUNK_SIZE, sections, split_text
+from app.ingestion.loaders import load_text
 
 KNOWLEDGE_BASE = Path(__file__).parents[1] / "data" / "knowledge_base"
 
@@ -90,9 +91,10 @@ def test_empty_text():
 
 
 @pytest.mark.parametrize(
-    "path", sorted(KNOWLEDGE_BASE.glob("*.md")), ids=lambda p: p.name
+    "path", sorted(p for p in KNOWLEDGE_BASE.iterdir() if p.suffix in (".md", ".pdf")),
+    ids=lambda p: p.name,
 )
 def test_knowledge_base_files_chunk_within_limit(path):
-    chunks = split_text(path.read_text(encoding="utf-8"))
+    chunks = split_text(load_text(path))
     assert chunks
     assert all(len(c) <= CHUNK_SIZE for c in chunks)

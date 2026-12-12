@@ -6,6 +6,19 @@ import { REPORT } from "./reportFixtures";
 
 const DETAIL = "GET /admin/reports/4";
 
+function section(name) {
+  return screen.getByRole("heading", { name }).closest("section");
+}
+
+function cardsOf(element) {
+  return [...element.querySelectorAll(".stat")].map((c) => [
+    c.querySelector(".stat__label").textContent,
+    c.querySelector(".stat__value").textContent,
+    c.querySelector(".stat__hint")?.textContent ?? null,
+    c.querySelector(".stat__hint--good") ? "good" : c.querySelector(".stat__hint--bad") ? "bad" : null,
+  ]);
+}
+
 describe("report detail", () => {
   it("shows the week with its dates and time zone, and says who counted", async () => {
     server({ [DETAIL]: [json(200, REPORT)] });
@@ -15,63 +28,93 @@ describe("report detail", () => {
     expect(
       screen.getByText(/Monday, November 30, 2026 to Sunday, December 6, 2026, Casablanca time \(Africa\/Casablanca\)\./),
     ).toBeInTheDocument();
-    expect(screen.getByText(/The AI model only groups the questions into themes\. Every number is counted by the server's code\./)).toBeInTheDocument();
+    expect(screen.getByText(/Every number is counted by the server's code; no AI model writes the report\./)).toBeInTheDocument();
   });
 
-  it("shows the week's numbers from the API", async () => {
+  it("compares the week with the one before, green for good news", async () => {
     server({ [DETAIL]: [json(200, REPORT)] });
     renderRoute("/reports/4");
-    const totals = (await screen.findByRole("heading", { name: "The week in numbers" })).closest("section");
-    const cards = [...totals.querySelectorAll(".stat")].map((c) => [c.querySelector(".stat__label").textContent, c.querySelector(".stat__value").textContent]);
-    expect(cards).toEqual([
-      ["Conversations", "40"],
+    await screen.findByRole("heading", { name: "Compared with the week before" });
+    expect(cardsOf(section("Compared with the week before"))).toEqual([
+      ["Conversations", "40", "Up 8 from the week before. Week before: 32", null],
+      ["Handoffs", "4", "Down 2 from the week before. Week before: 6", "good"],
+      ["Satisfaction", "80%", "Up 10 points from the week before. Week before: 70%", "good"],
+    ]);
+  });
+
+  it("marks bad news red and says when there is nothing to compare", async () => {
+    const comparison = [
+      { metric: "conversations", this_week: 5, previous_week: 5, change: 0, trend: "same", better: null },
+      { metric: "handoffs", this_week: 6, previous_week: 4, change: 2, trend: "up", better: false },
+      { metric: "satisfaction", this_week: null, previous_week: 0.7, change: null, trend: null, better: null },
+    ];
+    server({ [DETAIL]: [json(200, { ...REPORT, comparison })] });
+    renderRoute("/reports/4");
+    await screen.findByRole("heading", { name: "Compared with the week before" });
+    expect(cardsOf(section("Compared with the week before"))).toEqual([
+      ["Conversations", "5", "Same as the week before. Week before: 5", null],
+      ["Handoffs", "6", "Up 2 from the week before. Week before: 4", "bad"],
+      ["Satisfaction", "No ratings", "Nothing to compare with the week before. Week before: 70%", null],
+    ]);
+  });
+
+  it("lists the top gaps in the API's order, each with what to do", async () => {
+    server({ [DETAIL]: [json(200, REPORT)] });
+    renderRoute("/reports/4");
+    await screen.findByRole("heading", { name: "Top knowledge gaps" });
+    const gaps = section("Top knowledge gaps");
+    expect(within(gaps).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "loyalty program",
+      "warranty for a laptop bought abroad",
+      "delivery to Dakhla",
+    ]);
+    const loyalty = within(gaps).getByRole("heading", { name: "loyalty program" }).closest("article");
+    expect(within(loyalty).getByText("5 times · 4 conversations")).toBeInTheDocument();
+    expect(within(loyalty).getByText(/answer the question in Inquiries and save it/)).toBeInTheDocument();
+    expect(within(loyalty).getByText("“points for my orders?”")).toBeInTheDocument();
+    expect(within(loyalty).getByRole("link", { name: "Open the question" })).toHaveAttribute("href", "/inquiries/7");
+    const warranty = within(gaps).getByRole("heading", { name: "warranty for a laptop bought abroad" }).closest("article");
+    expect(within(warranty).getByText(/correct or complete the document/)).toBeInTheDocument();
+    expect(within(warranty).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(gaps).getByText(/add the answer to the knowledge base/)).toBeInTheDocument();
+    expect(within(gaps).getByRole("link", { name: "All knowledge gaps" })).toHaveAttribute("href", "/knowledge-gaps");
+  });
+
+  it("says what improved since the week before", async () => {
+    server({ [DETAIL]: [json(200, REPORT)] });
+    renderRoute("/reports/4");
+    await screen.findByRole("heading", { name: "What improved" });
+    const items = within(section("What improved")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([
+      "store in dubai Answered and saved to the knowledge base · 3 times the week before",
+      "gift wrapping No customer ran into it this week · 1 time the week before",
+    ]);
+  });
+
+  it("says so when the week has no gap and nothing improved", async () => {
+    server({ [DETAIL]: [json(200, { ...REPORT, top_gaps: [], improved: [] })] });
+    renderRoute("/reports/4");
+    expect(await screen.findByText("No knowledge gap this week: the bot answered every question.")).toBeInTheDocument();
+    expect(screen.getByText("None of the week before's gaps has gone away yet.")).toBeInTheDocument();
+  });
+
+  it("shows the other numbers and one bar per day", async () => {
+    server({ [DETAIL]: [json(200, REPORT)] });
+    renderRoute("/reports/4");
+    await screen.findByRole("heading", { name: "More numbers" });
+    expect(cardsOf(section("More numbers")).map(([label, value]) => [label, value])).toEqual([
       ["Messages", "310"],
-      ["Handoffs", "6"],
       ["Errors", "1"],
       ["Inquiries", "9"],
-      ["Questions", "5"],
-      ["Customers waiting", "3"],
+      ["Thumbs up", "16"],
+      ["Thumbs down", "4"],
     ]);
-  });
-
-  it("draws one bar per day with the API's numbers, and a table of them", async () => {
-    server({ [DETAIL]: [json(200, REPORT)] });
-    renderRoute("/reports/4");
-    const chart = (await screen.findByRole("heading", { name: "Inquiries per day" })).closest("section");
+    const chart = section("Inquiries per day");
     expect(within(chart).getByRole("img", { name: "Bar chart of inquiries per day, 9 in the week." })).toBeInTheDocument();
     const days = within(chart).getAllByTestId("chart-day");
-    expect(days.map((g) => g.querySelector(".chart__day").textContent)).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
     expect(days.map((g) => g.querySelectorAll("path").length)).toEqual([1, 0, 1, 1, 0, 1, 1]); // no bar for 0
-    // the peak is labelled; any bar shows its value on hover
-    expect(days[2].querySelector(".chart__value").textContent).toBe("3");
     fireEvent.mouseEnter(days[5]);
-    expect(days[5].querySelector(".chart__value").textContent).toBe("2");
     expect(days[5]).toHaveAccessibleName("Saturday, December 5, 2026: 2 inquiries");
-
-    const rows = within(chart).getAllByRole("row").slice(1).map((tr) => tr.textContent);
-    expect(rows[0]).toBe("Monday, November 30, 20261");
-    expect(rows).toHaveLength(7);
-  });
-
-  it("lists the themes in the API's order, Other last, with links to the questions", async () => {
-    server({ [DETAIL]: [json(200, REPORT)] });
-    renderRoute("/reports/4");
-    const themes = (await screen.findByRole("heading", { name: "Themes (3)" })).closest("section");
-    expect(within(themes).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Game consoles",
-      "Repairs",
-      "Other",
-    ]);
-    const consoles = within(themes).getByRole("heading", { name: "Game consoles" }).closest("article");
-    expect(within(consoles).getByText("2 questions · 5 inquiries · 2 customers waiting")).toBeInTheDocument();
-    expect(within(consoles).getByRole("link", { name: "do you sell ps5" })).toHaveAttribute("href", "/inquiries/7");
-    expect(within(consoles).getByText("4 inquiries")).toBeInTheDocument();
-  });
-
-  it("says so when the week has no themes", async () => {
-    server({ [DETAIL]: [json(200, { ...REPORT, groups: [], totals: { ...REPORT.totals, inquiries: 0, questions: 0 } })] });
-    renderRoute("/reports/4");
-    expect(await screen.findByText("No question went unanswered this week, so there are no themes.")).toBeInTheDocument();
   });
 
   it("shows the server's 404 text and retries", async () => {
@@ -79,6 +122,6 @@ describe("report detail", () => {
     renderRoute("/reports/4");
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the report: report 4 not found");
     await userEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("heading", { name: "Themes (3)" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Top knowledge gaps" })).toBeInTheDocument();
   });
 });

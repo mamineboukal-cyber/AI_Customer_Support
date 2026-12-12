@@ -7,6 +7,14 @@ Reciprocal Rank Fusion (RRF) merges the two lists: a chunk scores 1 / (RRF_K + r
 in each list it is in, and the scores add up. RRF needs no tuning of how the two
 scores compare (a cosine distance and a text rank are on different scales), and a
 chunk found by both searches comes first.
+
+The keyword search uses the 'simple' text config (no stemming, no stop words), because
+customers write in several languages. So "the", "is" or "le" would count as much as
+"warranty", and a long chunk that repeats them would come first. Instead of a stop-word
+list per language, the keyword search skips the words found in more than half of the
+chunks (COMMON_SHARE), as scikit-learn's max_df=0.5 does: in this knowledge base that
+is "the" and "and", whatever the language. A small knowledge base (fewer than
+MIN_CHUNKS_FOR_COMMON chunks) keeps every word.
 """
 import re
 
@@ -15,17 +23,45 @@ from app.embeddings.embedding import MODEL_NAME, embed_query
 
 CANDIDATES = 20
 RRF_K = 60  # the usual constant: dampens the gap between the first ranks
+COMMON_SHARE = 0.5
+MIN_CHUNKS_FOR_COMMON = 20
 
 _WORD = re.compile(r"\w+")
 
 
-def keyword_query(text):
+def query_words(text):
+    """The words of the text the keyword search can use: lowercased, once each, in order."""
+    return list(dict.fromkeys(w.lower() for w in _WORD.findall(text) if len(w) > 1))
+
+
+def keyword_query(text, skip=()):
     """A Postgres tsquery that matches any word of the text ("x1 | price"), or None.
-    Words are quoted, so no character of the text can act as a tsquery operator."""
-    words = dict.fromkeys(w.lower() for w in _WORD.findall(text) if len(w) > 1)
-    if not words:
+    Words in `skip` are left out, unless that would leave none. Words are quoted, so no
+    character of the text can act as a tsquery operator."""
+    words = query_words(text)
+    kept = [w for w in words if w not in skip] or words
+    if not kept:
         return None
-    return " | ".join(f"'{w}'" for w in words)
+    return " | ".join(f"'{w}'" for w in kept)
+
+
+def common_words(conn, words, model=MODEL_NAME):
+    """The words found in more than COMMON_SHARE of the chunks of this embedding model
+    (the GIN index on content_tsv counts them). Empty for a small knowledge base."""
+    if not words:
+        return set()
+    total = conn.execute(
+        "SELECT count(*) FROM document_chunks WHERE embedding_model = %s", (model,)
+    ).fetchone()[0]
+    if total < MIN_CHUNKS_FOR_COMMON:
+        return set()
+    rows = conn.execute(
+        "SELECT w, (SELECT count(*) FROM document_chunks c WHERE c.embedding_model = %s "
+        "AND c.content_tsv @@ to_tsquery('simple', quote_literal(w))) "
+        "FROM unnest(%s::text[]) w",
+        (model, words),
+    ).fetchall()
+    return {word for word, found in rows if found > COMMON_SHARE * total}
 
 
 def search(question, limit=3):
@@ -56,9 +92,10 @@ def search_chunks(question, limit=3):
     that orders them; `similarity` the cosine similarity of the chunk to the question
     (-1 to 1), easier to read on the dashboard (app/rag/sources.py)."""
     vec = embed_query(question)
-    tsquery = keyword_query(question)
-    params = {"vec": vec, "model": MODEL_NAME, "n": CANDIDATES, "tsquery": tsquery}
+    params = {"vec": vec, "model": MODEL_NAME, "n": CANDIDATES}
     with connect() as conn:
+        tsquery = keyword_query(question, skip=common_words(conn, query_words(question)))
+        params["tsquery"] = tsquery
         by_vector = conn.execute(
             f"SELECT c.id, c.content, {_SOURCE} {_FROM} WHERE c.embedding_model = %(model)s "
             "ORDER BY c.embedding <=> %(vec)s LIMIT %(n)s",

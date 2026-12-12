@@ -36,7 +36,7 @@ order, migration 0011 (admin messages), 0012 (inquiry message link) and 0013
 (conversation mode and the `waiting_human_notice` setting). Without them `/chat` and
 the messages route fail.
 
-Gemini calls (chat replies, admin answer checks and the weekly report grouping) are
+Gemini calls (chat replies and admin answer checks) are
 retried: 503 and 504 up to 3 attempts, waiting 2 s then 4 s; 429 (rate limit) has its
 own counter, 3 attempts waiting 2 s then 4 s, or the delay Google gives in its
 RetryInfo, capped at 20 s. Because the counters are separate, one call can wait up to
@@ -44,23 +44,32 @@ about 46 s before the usual error reply.
 
 ## Weekly report
 
-Once a week the admin sees which topics customers asked about that the bot could not
-answer. A week is Monday 00:00 to the next Monday 00:00 in `Africa/Casablanca` (the
-zone of `/admin/stats`); by default the report covers the last full week.
+Each Monday the admin finds a summary of the week that just ended, compared with the
+week before. A week is Monday 00:00 to the next Monday 00:00 in `Africa/Casablanca` (the
+zone of `/admin/stats`). No AI model writes it: the server's code counts every number.
 
-- The week's ledger questions are those with an inquiry raised that week. Only their
-  topics and ids are sent to the model, in one call, and it returns themes with the
-  ids in each. Code checks the answer: every question ends up in exactly one theme,
-  ids the model invented are dropped, forgotten ones go to "Other", theme names are
-  trimmed and cut to 60 characters. Any number the model writes is ignored.
-- Code counts everything: per theme the questions, the inquiries and the customers
-  still waiting (distinct conversations with a waiting inquiry); for the week the
-  conversations, messages, handoffs, errors and inquiries, and the inquiries per day.
-- A week with no inquiries gives a report without calling the model.
-- One report per week (table `reports`, migration 0009).
+- **Compared with the week before**: conversations, handoffs and satisfaction (the
+  share of 👍 among the replies rated that week), each with its change and trend. Fewer
+  handoffs and higher satisfaction are good news; more conversations are neither.
+- **Top knowledge gaps**: the week's 3 biggest gaps, grouped by meaning as on the
+  Knowledge gaps page (`app/knowledge_gaps.py`; by exact question when the embedding
+  model is not available), each with up to 3 customer questions and what to do:
+  answer the inquiry and save it, correct the document (thumbs down on an answer), or
+  add the answer to the knowledge base. Gaps already answered and saved are left out.
+- **What improved**: last week's gaps that no customer ran into this week, or that
+  were answered and saved (up to 5).
+- More numbers for the week: messages, errors, inquiries, 👍, 👎 and inquiries per day.
+
+The report is made the first time anyone opens the reports after the week ends
+(`GET /admin/reports` builds the last week's report when it is missing). That is the
+usual pattern for a small app with no job scheduler: it never runs twice, and a week
+when the server was down is still made later. To make it at a fixed time instead, a
+cron job can run `python -m app.admin report` every Monday. One report per week (table
+`reports`, migration 0009); a report saved in the older format is rebuilt when opened.
 
 From the command line: `python -m app.admin report [--week-start YYYY-MM-DD]
-[--replace]` (exit code 0 saved, 1 the model's grouping was unusable, 2 refused).
+[--replace]` (exit code 0 saved, 2 refused: a week that is not over, or one that
+already has a report without `--replace`).
 `handoff_notice` and `error_message` are read each time the bot gives such a reply, so
 an edit applies to the next one; if the table cannot be read, the defaults from
 `app/settings.py` are used. Messages already stored keep the text they were sent with.
@@ -211,7 +220,7 @@ tests/test_attacks_live.py` (needs `GEMINI_API_KEY`, never in CI).
 `evaluation/dataset.json` holds 50 questions: the same 10 questions asked in English,
 Arabic, French, Darija in Arabic script and Darija in Latin script, so the scores of the
 languages can be compared. Each has a reference answer taken from
-`data/knowledge_base`. The 10 questions cover the bot's four routes: 6 answers from the
+`data/knowledge_base` or `data/catalog/products.csv`. The 10 questions cover the bot's four routes: 6 answers from the
 documents, 2 things we do not sell or accept, 1 detail the documents do not record (an
 admin inquiry) and 1 complaint (a handoff).
 
@@ -227,10 +236,11 @@ python -m evaluation.run_ragas score    # grade them
 python -m evaluation.run_ragas          # both; --lang darija_latin or --limit 5 for a part
 ```
 
-It needs `GEMINI_API_KEY` and the database with the documents ingested. Both steps save
+The answer step needs the bot's own LLM key, the score step `GEMINI_API_KEY`; both need the database with the documents ingested. Both steps save
 as they go and continue where they stopped, so a free-tier rate limit loses nothing;
 `--delay` sets the seconds between two questions (default 4). `RAGAS_JUDGE_MODEL`
-chooses the judge (default: the bot's own model; a stronger one grades better) and
+chooses the judge (default `gemini-3.5-flash-lite`, kept apart from the bot's model so the
+grade does not depend on which LLM the bot uses; a stronger one grades better) and
 `RAGAS_EMBEDDING_MODEL` the embedding model (default `gemini-embedding-001`). Results
 go to `evaluation/results/` (not tracked), with the table in `summary.md`.
 
@@ -308,7 +318,7 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with seven s
 
 - **Home**: read only. Today's numbers from `GET /admin/stats` ("today" is the
   Casablanca day), the questions with the most customers waiting, the latest
-  report's top themes, and links to the other sections. The cards for messages,
+  report's summary and top knowledge gaps, and links to the other sections. The cards for messages,
   errors and new waiting inquiries today are hidden when an older server does not send them.
   The **Customer satisfaction** card is the share of 👍 among the bot replies rated in
   the last 30 days.
@@ -352,13 +362,11 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with seven s
   so there is no copy to keep in step; `src/settingsFields.js` holds only how each
   field is edited. A refused save shows each key's reason (`errors[]`) beside its field,
   worded in `src/strings.js`.
-- **Reports**: the saved weekly reports and each report's numbers, inquiries per day
-  and themes. **Generate report** (and **Replace it** when the week already has one)
-  calls the AI model once and saves a report, after a confirmation. The model only
-  groups the questions into themes; the server's code counts every number. The week
-  list comes from `GET /admin/reports/weeks` (which weeks already have a report); the
-  replace confirmation names the week, taken from the 409's `week_start`. Against an
-  older server without that route (404) the page works the weeks out in the browser.
+- **Reports**: the weekly summaries, newest week first, with each week's conversations,
+  handoffs, satisfaction and top gap. A report shows the comparison with the week
+  before (green for good news, red for bad), the top knowledge gaps with what to add
+  and a link to the question, what improved, more numbers and inquiries per day. There
+  is no button: the report is made automatically (see Weekly report).
 
 1. Start the API on the loopback address: `uvicorn app.main:app --host 127.0.0.1 --port 8000`
 2. `cd admin-frontend && npm ci`, then `npm run dev` and open http://localhost:5174
@@ -500,15 +508,14 @@ header `Authorization: Bearer <token>`, else 401 (see [Security](#security)):
   `empty`, `too_long`, `control_characters` (ui texts), `single_line` (store facts:
   line break or control character), `invalid_email`.
 - `POST /admin/reports/weekly` with an optional `{"week_start": "YYYY-MM-DD",
-  "replace": false}`: builds and saves the weekly report (see below). 409 if that week
-  already has a report and `replace` is not true (the body then also has
-  `week_start`); 502 if the model's grouping is
-  unusable (nothing is saved); 422 for a week_start that is not a Monday or a week
-  that is not over yet.
-- `GET /admin/reports`: the saved reports, newest week first (id, week, created_at,
-  number of groups, total inquiries). `GET /admin/reports/{id}`: one whole report.
-- `GET /admin/reports/weeks?count=12` (1 to 104, else 422): the last full weeks, newest
-  first, as `{"week_start", "week_end", "has_report", "report_id"}`.
+  "replace": false}`: builds and saves the weekly report of an older week, or rebuilds
+  one (see Weekly report). 409 if that week already has a report and `replace` is not
+  true (the body then also has `week_start`); 422 for a week_start that is not a Monday
+  or a week that is not over yet.
+- `GET /admin/reports`: first makes the last full week's report if it is missing, then
+  returns the saved reports, newest week first (id, week, created_at, conversations,
+  handoffs, satisfaction, top gap; null figures for a report in the older format).
+  `GET /admin/reports/{id}`: one whole report (an older-format one is rebuilt first).
 
 These routes read every conversation, change the bot's knowledge base and write to
 customers as the support team, which is why they all need the admin's token. If the

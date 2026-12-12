@@ -19,6 +19,7 @@ import numpy as np
 
 from app.embeddings.embedding import _prefixes
 from app.ingestion.chunk_documents import split_text
+from app.ingestion.loaders import load_text
 from evaluation.run_ragas import LANGS, load_dataset
 
 KNOWLEDGE_BASE = Path(__file__).resolve().parents[1] / "data" / "knowledge_base"
@@ -32,15 +33,15 @@ DEFAULT_MODELS = (
 def chunks():
     """(document file name, chunk text) for every chunk of the knowledge base."""
     return [(path.name, chunk)
-            for path in sorted(KNOWLEDGE_BASE.glob("*.md"))
-            for chunk in split_text(path.read_text(encoding="utf-8"))]
+            for path in sorted(KNOWLEDGE_BASE.iterdir()) if path.suffix in (".md", ".pdf")
+            for chunk in split_text(load_text(path))]
 
 
 def questions(items=None):
     """(language, question, expected document) for the questions answered by a document."""
     items = load_dataset() if items is None else items
     return [(i["lang"], i["question"], i["source"]) for i in items
-            if i["source"] and i["source"].endswith(".md")]
+            if i["source"] and not i["source"].endswith(".csv")]
 
 
 def hits(similarity, expected, sources, k):
