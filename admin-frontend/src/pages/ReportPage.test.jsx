@@ -69,14 +69,14 @@ describe("report detail", () => {
       "delivery to Dakhla",
     ]);
     const loyalty = within(gaps).getByRole("heading", { name: "loyalty program" }).closest("article");
-    expect(within(loyalty).getByText("5 times · 4 conversations")).toBeInTheDocument();
+    expect(within(loyalty).getByText("5 customer messages · 4 conversations")).toBeInTheDocument();
     expect(within(loyalty).getByText(/answer the question in Inquiries and save it/)).toBeInTheDocument();
     expect(within(loyalty).getByText("“points for my orders?”")).toBeInTheDocument();
     expect(within(loyalty).getByRole("link", { name: "Open the question" })).toHaveAttribute("href", "/inquiries/7");
     const warranty = within(gaps).getByRole("heading", { name: "warranty for a laptop bought abroad" }).closest("article");
     expect(within(warranty).getByText(/correct or complete the document/)).toBeInTheDocument();
     expect(within(warranty).queryByRole("link")).not.toBeInTheDocument();
-    expect(within(gaps).getByText(/add the answer to the knowledge base/)).toBeInTheDocument();
+    expect(within(gaps).queryByText(/handed these customers/)).not.toBeInTheDocument(); // a handoff alone is no gap
     expect(within(gaps).getByRole("link", { name: "All knowledge gaps" })).toHaveAttribute("href", "/knowledge-gaps");
   });
 
@@ -86,8 +86,8 @@ describe("report detail", () => {
     await screen.findByRole("heading", { name: "What improved" });
     const items = within(section("What improved")).getAllByRole("listitem").map((li) => li.textContent);
     expect(items).toEqual([
-      "store in dubai Answered and saved to the knowledge base · 3 times the week before",
-      "gift wrapping No customer ran into it this week · 1 time the week before",
+      "store in dubai Answered and saved to the knowledge base · 3 customer messages the week before",
+      "gift wrapping No customer ran into it this week · 1 customer message the week before",
     ]);
   });
 

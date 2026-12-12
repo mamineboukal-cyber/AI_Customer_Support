@@ -40,8 +40,8 @@ export const REPORT = {
       ledger_ids: [], questions: ["warranty for a laptop bought abroad"], suggestion: "fix_document",
     },
     {
-      topic: "delivery to Dakhla", count: 1, conversations: 1, reasons: { inquiry: 0, handoff: 1, thumbs_down: 0 },
-      ledger_ids: [], questions: ["delivery to Dakhla"], suggestion: "add_document",
+      topic: "delivery to Dakhla", count: 1, conversations: 1, reasons: { inquiry: 0, handoff: 0, thumbs_down: 1 },
+      ledger_ids: [], questions: ["delivery to Dakhla"], suggestion: "fix_document",
     },
   ],
   improved: [

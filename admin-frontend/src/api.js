@@ -355,7 +355,7 @@ export async function updateSettings(changes) {
 //   (conversations|handoffs|satisfaction), this_week, previous_week, change, trend
 //   (up|down|same|null), better (true|false|null)}], inquiries_per_day: [{date, inquiries}],
 //   top_gaps: [{topic, count, conversations, reasons, ledger_ids, questions, suggestion
-//   (answer_inquiry|fix_document|add_document)}], improved: [{topic, previous_count,
+//   (answer_inquiry|fix_document)}], improved: [{topic, previous_count,
 //   saved_answer}], gaps_total, grouping}
 
 function isReport(r) {
