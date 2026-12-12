@@ -143,7 +143,11 @@ docker compose up --build
 - API: http://127.0.0.1:8000/docs
 
 On start the API applies the migrations, loads `data/catalog/products.csv` and indexes
-the knowledge base. The embedding model downloads once into a volume.
+the knowledge base: `data/knowledge_base` is the seed knowledge base, and every start
+ingests it (files that did not change are skipped). The first start also downloads the
+embedding model, once, into a volume, so it takes a few minutes before the API answers.
+Documents uploaded in the dashboard are never overwritten by the seed (see
+[The seed knowledge base](#the-seed-knowledge-base)).
 
 ### For development
 
@@ -153,14 +157,18 @@ pip install -r requirements-dev.txt
 ./start.sh
 ```
 
-`start.sh` starts the database in Docker, migrates, loads the catalog, then the API
-(:8000), the chat page (:5173) and the dashboard (:5174); the two pages reload on save. On Windows,
-run it from Git Bash or WSL.
+`start.sh` starts the database in Docker, migrates, loads the catalog and the seed
+knowledge base, then the API (:8000), the chat page (:5173) and the dashboard (:5174);
+the two pages reload on save. On Windows, run it from Git Bash or WSL.
+
+Every command reads `.env` (when the file exists), whatever your shell has set: a
+variable that is already in the environment wins over the file.
 
 Useful commands:
 
 ```bash
 python -m app.catalog                       # reload the products from data/catalog/products.csv
+python -m app.ingestion.ingest_folder data/knowledge_base --keep   # load the seed knowledge base
 python -m app.ingestion.ingest refresh      # re-chunk and re-embed what changed
 python -m app.embeddings.embedding          # re-embed after changing EMBEDDING_MODEL
 python -m evaluation.embedding_benchmark    # compare embedding models
@@ -168,6 +176,28 @@ python -m evaluation.run_ragas              # RAGAS (needs GEMINI_API_KEY)
 pytest                                      # the Python tests (needs the database)
 ruff check .
 ```
+
+### The seed knowledge base
+
+`data/knowledge_base` (Markdown and PDF files) is the seed: what a new installation
+starts with. `start.sh` and the Docker image ingest it on every start with
+`python -m app.ingestion.ingest_folder data/knowledge_base --keep`, after the catalog.
+A file's name without its extension is the document's identity, and a file whose text
+did not change is skipped, so a start with nothing new takes a few seconds. A new file
+in the folder, or an edited one, reaches the database at the next start.
+
+The dashboard works on the same documents, and the same name means the same document:
+uploading `returns.pdf` replaces the seed's `returns.md`. The seed never takes it back:
+each document records whether its text came from the seed or from an upload, and a seed
+file whose document was uploaded is reported as `protected` and left alone. Two things
+to know:
+
+- A document deleted in the dashboard comes back at the next start if its seed file is
+  still in the folder (delete the file from the folder to remove it for good).
+- A database filled before this rule existed counts its documents as uploads: they
+  follow the seed again as soon as the seed file has exactly the stored text, and
+  otherwise stay as they are (delete the document in the dashboard to get the seed's
+  version back).
 
 ### Configuration (`.env`)
 
@@ -219,7 +249,7 @@ app/
   auth.py limits.py privacy.py   admin sign-in, rate limits, masking
   admin_api.py ...      the dashboard's routes
 migrations/             Alembic, the only source of the schema
-data/knowledge_base/    the store's policies (20 Markdown documents and 2 PDFs)
+data/knowledge_base/    the seed knowledge base: the store's policies (20 Markdown documents and 2 PDFs)
 data/catalog/           products.csv (104 products, prices in MAD, stock)
 evaluation/             RAGAS set and runner, embedding benchmark
 frontend/               customer chat (React, Vite)

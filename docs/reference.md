@@ -354,7 +354,9 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with seven s
   Messages an admin sent are labelled **Admin**; a reply badge shows only for a handoff or an error.
   On an inquiry, the message that raised the question is marked "Raised this question" when the server linked it, and "Probably raised this question (matched by time)" otherwise. An older server without these fields looks as before.
 - **Documents**: the knowledge base. Changes data: **upload** a PDF and **delete** a
-  document (the processed file stays on disk). Under the documents, **Saved answers**
+  document (the processed file stays on disk). An upload replaces the document of the
+  same name, even one from the seed folder, and the start-up seed ingestion then leaves it
+  alone (README, "The seed knowledge base"). Under the documents, **Saved answers**
   lists the admin answers saved from Inquiries, with **Edit** and **Remove**.
 - **Settings**: the chat page texts and the store facts given to the bot. Changes
   data: **Save** (all changes at once, or none if the server refuses one). The

@@ -3,6 +3,10 @@
     python -m app.ingestion.ingest_folder                       # data/inbox -> data/processed
     python -m app.ingestion.ingest_folder data/knowledge_base --keep   # seed, files stay
 
+--keep is the seed mode (start.sh and the Docker image run it on every start): the
+documents are stored with origin "seed", and a document an admin uploaded under the
+same name is protected: it is reported and left as it is.
+
 A file is moved to the processed folder only after its transaction has committed
 (skipped files too: they are already in the database). A file that fails is rolled
 back, left where it is, and reported; the other files and documents are untouched.
@@ -23,7 +27,7 @@ KNOWLEDGE_BASE = Path(__file__).resolve().parents[2] / "data" / "knowledge_base"
 @dataclass
 class FileResult:
     path: Path
-    status: str  # "created" | "updated" | "skipped" | "failed"
+    status: str  # "created" | "updated" | "skipped" | "protected" | "failed"
     moved: bool = False
     error: str | None = None
 
@@ -51,9 +55,11 @@ def _files(folder: Path) -> list[Path]:
 
 
 def ingest_folder(
-    folder: Path, processed: Path | None, conn, category: str | None = None
+    folder: Path, processed: Path | None, conn, category: str | None = None, seed: bool = False
 ) -> list[FileResult]:
-    """processed=None keeps every file in place (used for the seed folder)."""
+    """processed=None keeps every file in place (used for the seed folder).
+    seed=True stores the documents as the seed's and never overwrites an uploaded one."""
+    origin = "seed" if seed else "upload"
     files = _files(folder)
     collisions = find_document_collisions([p.name for p in files])
     results = []
@@ -65,7 +71,7 @@ def ingest_folder(
             )
             continue
         try:
-            status = ingest_file(path, conn, category)
+            status = ingest_file(path, conn, category, origin)
         except Exception as e:  # report and go on with the next file
             results.append(FileResult(path, "failed", error=f"{type(e).__name__}: {e}"))
             continue
@@ -94,7 +100,7 @@ def _print_report(results: list[FileResult], processed: Path | None) -> None:
             line += f"  ({r.error})"
         print(line)
     counts = Counter(r.status for r in results)
-    summary = ", ".join(f"{counts[s]} {s}" for s in ("created", "updated", "skipped", "failed"))
+    summary = ", ".join(f"{counts[s]} {s}" for s in ("created", "updated", "skipped", "protected", "failed"))
     print(f"{len(results)} files: {summary}")
 
 
@@ -121,7 +127,7 @@ def main(argv=None, conn=None) -> int:
     if own_conn:
         conn = connect()
     try:
-        results = ingest_folder(args.folder, processed, conn, args.category)
+        results = ingest_folder(args.folder, processed, conn, args.category, seed=args.keep)
     finally:
         if own_conn:
             conn.close()
