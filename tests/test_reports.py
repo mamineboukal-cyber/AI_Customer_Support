@@ -101,10 +101,12 @@ def post(**body):
 
 @pytest.fixture
 def weeks(rdb):
-    """The previous week: a delivery gap (handoff), a warranty gap (thumbs down), a
-    store question the team then answered and saved, 2 replies rated up.
-    WEEK: loyalty asked twice (inquiries) and handed over once, the warranty gap again,
-    2 replies rated up. Nothing from the week after counts."""
+    """The previous week: a delivery question handed over (a handoff, not a gap), a
+    warranty gap (thumbs down), a store question the team then answered and saved, 2
+    replies rated up.
+    WEEK: loyalty asked twice (inquiries) and a loyalty complaint handed over (not a
+    gap), the warranty gap again, 2 replies rated up. Nothing from the week after
+    counts."""
     db = rdb
     store, loyalty = ledger(db, "store in dubai"), ledger(db, "loyalty program")
     handoff(db, "delivery to Laayoune?", at(-6))
@@ -153,7 +155,7 @@ def test_the_week_is_compared_with_the_previous_week(weeks):
     assert response.status_code == 200, response.text
     r = response.json()
     assert (r["version"], r["week_start"], r["week_end"], r["previous_week_start"],
-            r["time_zone"]) == (2, "2026-11-23", "2026-11-29", "2026-11-16", "Africa/Casablanca")
+            r["time_zone"]) == (3, "2026-11-23", "2026-11-29", "2026-11-16", "Africa/Casablanca")
     assert r["totals"] == {"conversations": 6, "messages": 12, "handoffs": 1, "errors": 0,
                            "inquiries": 2, "ratings_up": 2, "ratings_down": 1,
                            "satisfaction": 0.6667}
@@ -208,37 +210,46 @@ def test_the_top_gaps_are_the_weeks_knowledge_gaps_with_what_to_do(weeks):
     r = post(week_start=str(WEEK)).json()
 
     assert [(g["topic"], g["count"], g["suggestion"]) for g in r["top_gaps"]] == [
-        ("loyalty program", 3, "answer_inquiry"),
+        ("loyalty program", 2, "answer_inquiry"),
         ("warranty for a laptop bought abroad", 1, "fix_document"),
     ]
     loyalty = r["top_gaps"][0]
-    assert loyalty["reasons"] == {"inquiry": 2, "handoff": 1, "thumbs_down": 0}
+    assert loyalty["reasons"] == {"inquiry": 2, "handoff": 0, "thumbs_down": 0}
     assert loyalty["ledger_ids"] == [weeks["loyalty"]]
-    assert loyalty["questions"] == ["loyalty points lost", "points for my orders?",
-                                    "loyalty card?"]
-    assert (r["gaps_total"], r["grouping"]) == (4, "meaning")
+    assert loyalty["questions"] == ["points for my orders?", "loyalty card?"]
+    assert (r["gaps_total"], r["grouping"]) == (3, "meaning")
+
+
+def test_a_handoff_alone_is_not_a_top_gap_but_still_a_handoff(rdb):
+    for k in range(3):
+        handoff(rdb, "My order arrived damaged, I want to speak to a real person", at(k))
+
+    r = post(week_start=str(WEEK)).json()
+
+    assert (r["top_gaps"], r["gaps_total"]) == ([], 0)
+    assert r["totals"]["handoffs"] == 3
 
 
 def test_only_the_three_most_frequent_gaps_are_kept(rdb):
     for text, times in (("store hours", 1), ("delivery fee", 4), ("warranty claim", 3),
                         ("loyalty card", 2), ("late order", 5)):
         for k in range(times):
-            handoff(rdb, text, at(k))
+            rated(rdb, text, at(k), -1)
 
     r = post(week_start=str(WEEK)).json()
 
     assert [(g["topic"], g["count"], g["suggestion"]) for g in r["top_gaps"]] == [
-        ("late order", 5, "add_document"), ("delivery fee", 4, "add_document"),
-        ("warranty claim", 3, "add_document")]
+        ("late order", 5, "fix_document"), ("delivery fee", 4, "fix_document"),
+        ("warranty claim", 3, "fix_document")]
     assert r["gaps_total"] == 15
 
 
 def test_what_improved_are_last_weeks_gaps_no_one_ran_into_again(weeks):
     r = post(week_start=str(WEEK)).json()
 
-    # the warranty gap came back this week, so it did not improve
+    # the warranty gap came back this week, so it did not improve; the delivery
+    # handoff was never a gap
     assert r["improved"] == [
-        {"topic": "delivery to Laayoune?", "previous_count": 1, "saved_answer": False},
         {"topic": "store in dubai", "previous_count": 1, "saved_answer": True},
     ]
 
@@ -267,8 +278,8 @@ def test_the_gaps_are_grouped_by_text_when_the_embedding_model_fails(weeks, monk
 
 @pytest.mark.parametrize("reasons, expected", [
     (["inquiry", "thumbs_down"], "answer_inquiry"),
-    (["thumbs_down", "handoff"], "fix_document"),
-    (["handoff"], "add_document"),
+    (["handoff", "thumbs_down"], "fix_document"),
+    (["thumbs_down"], "fix_document"),
 ])
 def test_the_suggestion_follows_the_reasons(reasons, expected):
     assert reports.suggestion([{"reasons": reasons}]) == expected
@@ -337,7 +348,7 @@ def test_a_report_in_the_old_format_is_rebuilt_when_opened(weeks, rdb):
 
     assert (before["conversations"], before["top_gap"]) == (None, None)
     assert (opened["id"], opened["version"], opened["top_gaps"][0]["topic"]) == (
-        old_id, 2, "loyalty program")
+        old_id, 3, "loyalty program")
     assert (after["id"], after["conversations"]) == (old_id, 6)
 
 
@@ -495,7 +506,7 @@ def test_the_cli_builds_and_prints_the_report(weeks, capsys):
     assert code == 0
     assert "week 2026-11-23 to 2026-11-29" in out
     assert "6 conversations (previous week 5), 1 handoffs (1), satisfaction 67% (67%)" in out
-    assert "gap:   3x  loyalty program  (answer_inquiry)" in out
+    assert "gap:   2x  loyalty program  (answer_inquiry)" in out
     assert "improved: store in dubai" in out
     assert len(listed(WEEK)) == 1
 

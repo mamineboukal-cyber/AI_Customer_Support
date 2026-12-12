@@ -6,7 +6,9 @@ A report holds, for one finished week:
   handoffs and the satisfaction rate (thumbs up out of all the ratings customers gave
   the bot's replies that week);
 - the top 3 knowledge gaps of the week, the same gaps as the Knowledge gaps page
-  (app/knowledge_gaps.py) but for that week only, each with what to do about it;
+  (app/knowledge_gaps.py) but for that week only, each with what to do about it. A
+  handoff alone is not a gap there, so it is not here either: handoffs are counted in
+  the week's numbers;
 - what improved: the gaps of the previous week that no customer ran into again this
   week, saying when the team saved an answer for them.
 Everything is counted by plain code; no model is called.
@@ -31,7 +33,9 @@ from app import knowledge_gaps
 from app.admin_data import DASHBOARD_TIME_ZONE
 from app.rag.memory import _connect
 
-VERSION = 2  # the shape of reports.data; older rows are rebuilt when opened
+# the shape and rules of reports.data; older rows are rebuilt when opened
+# (3: a handoff alone is no longer a knowledge gap)
+VERSION = 3
 TOP_GAPS = 3
 MAX_IMPROVED = 5
 QUESTIONS_PER_GAP = 3
@@ -40,8 +44,9 @@ REPORT_ID_MAX = 2**63 - 1  # reports.id is a bigint
 # What a gap asks of the team (the dashboard words it):
 # answer_inquiry: customers wait for an answer; save it to the knowledge base.
 # fix_document: customers rated the bot's answer down; correct the document.
-# add_document: the bot handed customers over; add the missing information.
-SUGGESTIONS = ("answer_inquiry", "fix_document", "add_document")
+# (Up to version 2 a handoff alone was a gap, with "add_document"; reports of that
+# version are rebuilt when opened, so it is never shown any more.)
+SUGGESTIONS = ("answer_inquiry", "fix_document")
 # fewer handoffs is better, a higher satisfaction rate is better
 BETTER_WHEN = {"conversations": None, "handoffs": "down", "satisfaction": "up"}
 
@@ -164,11 +169,8 @@ def compare(this_week, previous_week):
 def suggestion(gaps):
     """What the team can do about a group of gaps (one of SUGGESTIONS)."""
     reasons = {r for g in gaps for r in g["reasons"]}
-    if "inquiry" in reasons:
-        return "answer_inquiry"
-    if "thumbs_down" in reasons:
-        return "fix_document"
-    return "add_document"
+    # every gap has an inquiry or a thumbs down (a handoff alone is not a gap)
+    return "answer_inquiry" if "inquiry" in reasons else "fix_document"
 
 
 def _gap_item(group):
