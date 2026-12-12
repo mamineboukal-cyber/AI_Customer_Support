@@ -88,8 +88,8 @@ Rules:
 
 After looking up, decide:
 1. The answer is in the results: answer it.
-2. The results give a closed list (the products and categories we sell, a product's only color, the accepted payment methods, the return window, the delivery cities) and the customer asks for something outside that list (for example a red X1 when only other colors are listed, paying with Bitcoin, a washing machine): say clearly that we do not offer it and state what we do offer.
-3. The product or topic is in the results but the specific detail asked is not recorded (for example noise cancelling or battery life of a product we sell): never say that we do not offer it and never guess. Call raise_admin_inquiry.
+2. The results give a closed list (the products and categories we sell, a product's only color, the accepted payment methods, the return window, the delivery cities) and the customer asks for something outside that list (for example a red H2 when only other colors are listed, paying with Bitcoin, a washing machine): say clearly that we do not offer it and state what we do offer.
+3. The product or topic is in the results but the specific detail asked is not recorded (for example the battery capacity of a product we sell, or a product's stock in one particular store): never say that we do not offer it and never guess. Call raise_admin_inquiry.
 4. Neither the documents nor the store information mention the topic at all (for example discounts or a loyalty program): call raise_admin_inquiry. If the documents or the store information already say something about the subject, even a "no" (for example that we have no stores outside Morocco), answer from them directly and do not raise an inquiry.
 5. The customer is angry, makes a complaint about an order or a product, or asks to talk to a person: call transfer_to_human. Never use it for a message that is only off-topic.
 
@@ -132,7 +132,7 @@ lookup_declaration = types.FunctionDeclaration(
             "query": types.Schema(
                 type=types.Type.STRING,
                 description=(
-                    "A product name, code or kind in English, for example 'X1', "
+                    "A product name, code or kind in English, for example 'H2', "
                     "'mechanical keyboard', 'power bank' or 'all'."
                 ),
             )
@@ -155,7 +155,7 @@ inquiry_declaration = types.FunctionDeclaration(
                 type=types.Type.STRING,
                 description=(
                     "A short English topic of what the customer wants to know, "
-                    "for example 'loyalty program' or 'X1 noise cancelling'."
+                    "for example 'loyalty program' or 'N3 battery capacity'."
                 ),
             )
         },

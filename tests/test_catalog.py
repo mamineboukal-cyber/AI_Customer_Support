@@ -39,16 +39,33 @@ def write(tmp_path, body):
 
 # ----------------------------------------------------------------- the CSV file
 
-def test_the_shipped_catalog_keeps_the_facts_the_bot_was_built_on():
+def test_the_shipped_catalog_keeps_the_facts_the_tests_and_the_evaluation_use():
     by_sku = {p.sku: p for p in catalog.read_csv(CSV)}
-    assert by_sku["X1"] == Product("X1", "Wireless Headphones X1", "Headphones", 499, 17,
-                                   "Black", 12, by_sku["X1"].description)
-    assert (by_sku["K1"].price_mad, by_sku["K1"].stock, by_sku["K1"].color,
-            by_sku["K1"].warranty_months) == (699, 8, "White", 12)
-    assert (by_sku["M1"].price_mad, by_sku["M1"].stock, by_sku["M1"].warranty_months) == (249, 25, 6)
-    # what the live tests expect to be unknown stays unknown
-    assert "noise" not in by_sku["X1"].description.lower()
-    assert "battery" not in by_sku["X1"].description.lower()
+    assert len(by_sku) >= 80
+    assert by_sku["H2"] == Product("H2", "Wireless Headphones H2 ANC", "Headphones", 999, 18,
+                                   "White", 12, by_sku["H2"].description)
+    assert (by_sku["K2"].price_mad, by_sku["K2"].stock, by_sku["K2"].color,
+            by_sku["K2"].warranty_months) == (749, 17, "White", 12)
+    assert (by_sku["M1"].price_mad, by_sku["M1"].stock, by_sku["M1"].warranty_months) == (149, 66, 12)
+    assert by_sku["E3"].stock == 0  # the out-of-stock example
+    # what the evaluation expects to be unknown stays unknown
+    assert "mah" not in by_sku["N3"].description.lower()
+
+
+# warranty.md gives the warranty of each category: every product must follow it
+CATEGORY_WARRANTY = {
+    "Smartphones": 24, "Laptops": 24, "Tablets": 24, "Monitors": 24, "Networking": 24,
+    "Storage": 24, "Smartwatches": 12, "Headphones": 12, "Earbuds": 12, "Speakers": 12,
+    "Keyboards": 12, "Mice": 12, "Webcams": 12, "Gaming": 12, "Hubs": 12, "Printers": 12,
+    "Flash storage": 12, "Power banks": 6, "Chargers": 6, "Desk accessories": 6,
+    "Cables": 3, "Phone accessories": 3,
+}
+
+
+def test_every_shipped_product_has_the_warranty_of_its_category():
+    wrong = [(p.sku, p.category, p.warranty_months) for p in catalog.read_csv(CSV)
+             if CATEGORY_WARRANTY.get(p.category) != p.warranty_months]
+    assert wrong == []
 
 
 def test_a_row_is_read_and_its_sku_upper_cased(tmp_path):

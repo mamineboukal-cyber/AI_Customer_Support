@@ -10,6 +10,7 @@ import pytest
 from google.genai import types
 
 import app.rag.answer as rag
+from app.ingestion.loaders import load_text
 from app.settings import SETTINGS, STORE_KEYS
 from evaluation import run_ragas
 
@@ -57,8 +58,10 @@ def test_reference_facts_come_from_the_documents(item):
         assert item["case"] == "handoff" and not item["facts"]
         return
     # product facts are in the catalog file, everything else in a knowledge base document
-    folder = DATA / "catalog" if item["source"].endswith(".csv") else KNOWLEDGE_BASE
-    document = (folder / item["source"]).read_text(encoding="utf-8")
+    if item["source"].endswith(".csv"):
+        document = (DATA / "catalog" / item["source"]).read_text(encoding="utf-8")
+    else:
+        document = load_text(KNOWLEDGE_BASE / item["source"])  # .md or .pdf
     for fact in item["facts"]:
         assert fact in document, f"{fact} not in {item['source']}"
         assert fact in item["reference"], f"{fact} not in the reference"

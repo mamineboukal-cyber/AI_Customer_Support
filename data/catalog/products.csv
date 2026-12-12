@@ -1,23 +1,105 @@
 sku,name,category,price_mad,stock,color,warranty_months,description
-X1,Wireless Headphones X1,Headphones,499,17,Black,12,Over-ear Bluetooth headphones with a built-in microphone.
-K1,Mechanical Keyboard K1,Keyboards,699,8,White,12,Full-size mechanical keyboard with an AZERTY layout and a USB-C cable.
-M1,Wireless Mouse M1,Mice,249,25,Black,6,Wireless mouse with a USB receiver; runs on one AA battery.
-E1,Wireless Earbuds E1,Earbuds,349,30,White,12,In-ear Bluetooth earbuds with a charging case.
-E2,Sport Earbuds E2,Earbuds,299,0,Blue,6,In-ear Bluetooth earbuds with ear hooks for running.
-S1,Bluetooth Speaker S1,Speakers,399,12,Black,12,Portable Bluetooth speaker; splash resistant.
-S2,Bluetooth Speaker S2 Mini,Speakers,199,22,Red,6,Small portable Bluetooth speaker with a strap.
-W1,HD Webcam W1,Webcams,449,9,Black,12,1080p webcam with a built-in microphone and a privacy cover.
-P1,Power Bank P1 10000 mAh,Power banks,229,40,Black,6,10000 mAh power bank with one USB-C and one USB-A port.
-P2,Power Bank P2 20000 mAh,Power banks,349,15,Grey,6,20000 mAh power bank with fast charging.
-C1,USB-C Charger C1 30W,Chargers,179,50,White,6,30 W USB-C wall charger (European plug).
-C2,USB-C Charger C2 65W,Chargers,329,18,White,12,65 W USB-C wall charger for laptops (European plug).
-L1,USB-C Cable L1 1m,Cables,69,120,Black,3,1 m braided USB-C to USB-C cable.
-L2,USB-C Cable L2 2m,Cables,89,80,Black,3,2 m braided USB-C to USB-C cable.
-L3,Lightning Cable L3 1m,Cables,99,60,White,3,1 m USB-C to Lightning cable.
-H1,USB-C Hub H1,Hubs,299,14,Grey,12,"USB-C hub with HDMI, two USB-A ports and an SD card reader."
-D1,Monitor D1 24 inch,Monitors,1599,5,Black,24,24-inch Full HD IPS monitor with HDMI and DisplayPort.
-D2,Monitor D2 27 inch,Monitors,2499,0,Black,24,27-inch QHD IPS monitor with HDMI and DisplayPort.
-A1,Laptop Stand A1,Accessories,249,20,Silver,6,Adjustable aluminium laptop stand.
-A2,Mouse Pad A2 XL,Accessories,129,35,Black,3,Extra large mouse pad (90 x 40 cm).
-T1,Smartwatch T1,Smartwatches,899,7,Black,12,Smartwatch with heart rate and step tracking.
-G1,Gaming Headset G1,Gaming,599,10,Black,12,Wired gaming headset with a detachable microphone.
+N1,Nova N1 Smartphone 64 GB,Smartphones,1299,34,Black,24,6.5-inch HD+ screen; 4 GB RAM; 64 GB storage; dual SIM; 5000 mAh battery; 13 MP camera.
+N2,Nova N2 Smartphone 128 GB,Smartphones,1799,28,Blue,24,6.6-inch Full HD+ screen; 6 GB RAM; 128 GB storage; dual SIM; 5000 mAh battery; 50 MP camera.
+N3,Nova N3 Smartphone 128 GB,Smartphones,2299,19,Green,24,6.7-inch AMOLED screen at 120 Hz; 8 GB RAM; 128 GB storage; dual SIM; 33 W fast charging.
+N4,Nova N4 5G Smartphone 256 GB,Smartphones,2999,15,Silver,24,6.7-inch AMOLED screen; 5G; 8 GB RAM; 256 GB storage; dual SIM; 67 W fast charging.
+N5,Nova N5 Pro Smartphone 256 GB,Smartphones,4499,9,Black,24,6.8-inch AMOLED screen; 5G; 12 GB RAM; 256 GB storage; 200 MP camera; IP68 water resistance.
+N6,Nova N6 Ultra Smartphone 512 GB,Smartphones,7999,4,Titanium Grey,24,6.9-inch AMOLED screen; 5G; 16 GB RAM; 512 GB storage; 5x optical zoom; wireless charging; IP68.
+N7,Nova N7 Fold Smartphone 512 GB,Smartphones,13999,0,Black,24,Foldable smartphone with a 7.6-inch inner screen; 5G; 12 GB RAM; 512 GB storage.
+N8,Nova N8 Lite Smartphone 64 GB,Smartphones,999,52,White,24,6.1-inch HD screen; 3 GB RAM; 64 GB storage; dual SIM; 4000 mAh battery.
+N9,Nova N9 Senior Phone,Smartphones,599,23,Black,24,Simple phone with large buttons; SOS button; FM radio; dual SIM; 2G and 4G calls.
+N10,Nova N10 Rugged Smartphone 128 GB,Smartphones,3299,7,Orange,24,Shock-proof smartphone with IP69 water and dust resistance; 6 GB RAM; 128 GB storage; 8000 mAh battery.
+B1,Book B1 Laptop 14 inch,Laptops,4299,12,Silver,24,14-inch Full HD screen; Intel Core i3; 8 GB RAM; 256 GB SSD; Windows 11; AZERTY keyboard.
+B2,Book B2 Laptop 15.6 inch,Laptops,5999,16,Grey,24,15.6-inch Full HD screen; Intel Core i5; 16 GB RAM; 512 GB SSD; Windows 11; AZERTY keyboard.
+B3,Book B3 Air Laptop 13 inch,Laptops,8499,8,Silver,24,13.3-inch 2.5K screen; Intel Core Ultra 5; 16 GB RAM; 512 GB SSD; 1.2 kg; Windows 11; AZERTY keyboard.
+B4,Book B4 Pro Laptop 16 inch,Laptops,12999,5,Space Grey,24,16-inch 2.5K screen at 120 Hz; Intel Core Ultra 7; 32 GB RAM; 1 TB SSD; Windows 11; AZERTY keyboard.
+B5,Book B5 Gaming Laptop 15.6 inch,Laptops,10999,6,Black,24,15.6-inch screen at 144 Hz; AMD Ryzen 7; RTX 4060 graphics card; 16 GB RAM; 1 TB SSD; QWERTY keyboard.
+B6,Book B6 Gaming Laptop 17 inch,Laptops,17999,0,Black,24,17.3-inch screen at 240 Hz; Intel Core i9; RTX 4080 graphics card; 32 GB RAM; 2 TB SSD; QWERTY keyboard.
+B7,Book B7 Chromebook 11.6 inch,Laptops,2799,21,Blue,24,11.6-inch HD screen; 4 GB RAM; 64 GB storage; ChromeOS; QWERTY keyboard.
+B8,Book B8 2-in-1 Laptop 14 inch,Laptops,7499,9,Silver,24,14-inch Full HD touch screen that folds into a tablet; Intel Core i5; 16 GB RAM; 512 GB SSD; pen included; AZERTY keyboard.
+T1,Tab T1 Tablet 8 inch,Tablets,1199,25,Grey,24,8-inch HD screen; 3 GB RAM; 32 GB storage; Wi-Fi only; Android.
+T2,Tab T2 Tablet 10 inch,Tablets,1899,30,Grey,24,10.1-inch Full HD screen; 4 GB RAM; 64 GB storage; Wi-Fi only; Android.
+T3,Tab T3 Tablet 11 inch 4G,Tablets,2999,14,Blue,24,11-inch 2K screen; 6 GB RAM; 128 GB storage; 4G SIM slot; Android.
+T4,Tab T4 Pro Tablet 12.4 inch,Tablets,5999,6,Graphite,24,12.4-inch AMOLED screen at 120 Hz; 8 GB RAM; 256 GB storage; pen included; Android.
+T5,Tab T5 Kids Tablet 8 inch,Tablets,999,18,Pink,24,8-inch HD screen in a shock-proof case; 2 GB RAM; 32 GB storage; parental controls.
+D1,Monitor D1 22 inch,Monitors,999,27,Black,24,21.5-inch Full HD VA monitor at 75 Hz; HDMI and VGA.
+D2,Monitor D2 24 inch,Monitors,1499,22,Black,24,23.8-inch Full HD IPS monitor at 100 Hz; HDMI and DisplayPort.
+D3,Monitor D3 27 inch QHD,Monitors,2699,11,Black,24,27-inch QHD IPS monitor at 75 Hz; HDMI; DisplayPort; height-adjustable stand.
+D4,Gaming Monitor D4 27 inch,Monitors,3499,8,Black,24,27-inch QHD IPS gaming monitor at 170 Hz with 1 ms response time; HDMI and DisplayPort.
+D5,Monitor D5 32 inch 4K,Monitors,4999,0,Black,24,32-inch 4K UHD IPS monitor; USB-C with 65 W charging; HDMI and DisplayPort.
+D6,Curved Monitor D6 34 inch,Monitors,5499,3,Black,24,34-inch curved ultrawide WQHD monitor at 144 Hz; HDMI and DisplayPort.
+W1,Smartwatch W1,Smartwatches,499,40,Black,12,1.8-inch screen; heart rate and step tracking; 7-day battery; notifications from the phone.
+W2,Smartwatch W2,Smartwatches,899,26,Silver,12,1.4-inch AMOLED screen; heart rate and sleep tracking; built-in GPS; 10-day battery.
+W3,Smartwatch W3 Pro,Smartwatches,1999,10,Black,12,1.5-inch AMOLED screen; calls from the watch; GPS; blood oxygen sensor; water resistant to 50 m.
+W4,Kids Smartwatch W4,Smartwatches,699,15,Blue,12,Children's watch with a 4G SIM slot; calls to saved contacts; location sharing with the parent's phone.
+H1,Wireless Headphones H1,Headphones,399,35,Black,12,Over-ear Bluetooth headphones; 30-hour battery; built-in microphone.
+H2,Wireless Headphones H2 ANC,Headphones,999,18,White,12,Over-ear Bluetooth headphones with active noise cancelling; 40-hour battery; USB-C charging.
+H3,Wireless Headphones H3 Pro,Headphones,2499,7,Black,12,Over-ear Bluetooth headphones with adaptive noise cancelling; 30-hour battery; carrying case.
+H4,Wired Headphones H4,Headphones,149,60,Black,12,On-ear wired headphones with a 3.5 mm jack and a 1.2 m cable.
+H5,Kids Headphones H5,Headphones,199,24,Purple,12,Wireless headphones for children with volume limited to 85 dB.
+E1,Wireless Earbuds E1,Earbuds,249,70,White,12,In-ear Bluetooth earbuds; 5 hours per charge and 20 with the case.
+E2,Wireless Earbuds E2 ANC,Earbuds,699,33,Black,12,In-ear Bluetooth earbuds with active noise cancelling; wireless charging case.
+E3,Sport Earbuds E3,Earbuds,399,0,Blue,12,Bluetooth earbuds with ear hooks; IPX5 sweat resistance; 8 hours per charge.
+E4,Wireless Earbuds E4 Pro,Earbuds,1499,12,White,12,In-ear Bluetooth earbuds with adaptive noise cancelling and spatial audio; wireless charging case.
+E5,Wired Earphones E5,Earbuds,79,90,White,12,In-ear wired earphones with a USB-C plug and an inline microphone.
+S1,Bluetooth Speaker S1 Mini,Speakers,199,45,Red,12,Small portable Bluetooth speaker; 10-hour battery; IPX4 splash resistance.
+S2,Bluetooth Speaker S2,Speakers,549,29,Black,12,Portable Bluetooth speaker; 20-hour battery; IP67 water resistance.
+S3,Party Speaker S3,Speakers,1999,6,Black,12,Party speaker with lights and a microphone input; 12-hour battery; wheels and handle.
+S4,Soundbar S4,Speakers,1799,9,Black,12,2.1 soundbar with a wireless subwoofer; HDMI ARC; Bluetooth.
+S5,Smart Speaker S5,Speakers,699,14,Grey,12,Wi-Fi speaker with a voice assistant; works in English and French.
+K1,Wireless Keyboard K1,Keyboards,299,38,Black,12,Full-size wireless keyboard with an AZERTY layout and a USB receiver.
+K2,Mechanical Keyboard K2,Keyboards,749,17,White,12,Full-size mechanical keyboard with an AZERTY layout; red switches; USB-C cable.
+K3,Keyboard and Mouse Set K3,Keyboards,349,25,Black,12,Wireless AZERTY keyboard and mouse with one shared USB receiver.
+K4,Arabic Keyboard K4,Keyboards,199,31,Black,12,Wired USB keyboard with Arabic and AZERTY letters on the keys.
+M1,Wireless Mouse M1,Mice,149,66,Black,12,Wireless mouse with a USB receiver; one AA battery included.
+M2,Silent Mouse M2,Mice,199,40,Grey,12,Wireless mouse with silent clicks; Bluetooth and USB receiver; rechargeable.
+M3,Ergonomic Mouse M3,Mice,449,13,Black,12,Vertical wireless mouse that keeps the hand in a handshake position; rechargeable.
+M4,Gaming Mouse M4,Mice,399,21,Black,12,Wired gaming mouse with a 16000 DPI sensor; six programmable buttons; RGB lighting.
+C1,HD Webcam C1,Webcams,299,26,Black,12,720p webcam with a built-in microphone; USB plug.
+C2,Full HD Webcam C2,Webcams,549,15,Black,12,"1080p webcam with two microphones, a privacy cover and autofocus."
+C3,4K Webcam C3,Webcams,1299,4,Black,12,4K webcam with automatic framing and low-light correction.
+G1,Wireless Controller G1,Gaming,499,27,Black,12,Wireless game controller for PC and Android; Bluetooth; rechargeable battery.
+G2,Gaming Headset G2,Gaming,449,19,Black,12,Wired gaming headset with a detachable microphone; 3.5 mm jack and USB.
+G3,Wireless Gaming Headset G3,Gaming,1199,8,White,12,Wireless gaming headset with a 2.4 GHz USB dongle; 30-hour battery.
+G4,Gaming Keyboard G4,Gaming,899,11,Black,12,Mechanical gaming keyboard with an AZERTY layout and RGB lighting.
+G5,Racing Wheel G5,Gaming,2499,0,Black,12,Racing wheel with pedals for PC; force feedback.
+R1,Wi-Fi Router R1,Networking,449,24,White,24,Wi-Fi 5 dual-band router; four Ethernet ports.
+R2,Wi-Fi 6 Router R2,Networking,899,15,Black,24,Wi-Fi 6 dual-band router; covers up to 120 square metres.
+R3,Mesh Wi-Fi R3 Pack of 3,Networking,2299,6,White,24,Three Wi-Fi 6 mesh units covering up to 400 square metres.
+R4,Wi-Fi Extender R4,Networking,299,30,White,24,Plug-in Wi-Fi repeater that extends an existing network; one Ethernet port.
+V1,Portable SSD V1 500 GB,Storage,799,20,Grey,24,500 GB portable SSD; USB-C; up to 1000 MB/s.
+V2,Portable SSD V2 1 TB,Storage,1199,17,Grey,24,1 TB portable SSD; USB-C; up to 1050 MB/s; drop resistant.
+V3,Internal SSD V3 1 TB,Storage,899,22,Black,24,1 TB M.2 NVMe internal SSD for laptops and desktops; up to 5000 MB/s.
+V4,External Hard Drive V4 2 TB,Storage,849,14,Black,24,2 TB portable hard drive; USB 3.0.
+F1,USB Flash Drive F1 64 GB,Flash storage,79,120,Silver,12,64 GB USB 3.0 flash drive with a metal case.
+F2,USB Flash Drive F2 128 GB,Flash storage,129,85,Silver,12,128 GB flash drive with both USB-A and USB-C plugs.
+F3,microSD Card F3 128 GB,Flash storage,149,95,Black,12,"128 GB microSD card with an SD adapter; for phones, cameras and consoles."
+F4,microSD Card F4 256 GB,Flash storage,259,48,Black,12,256 GB microSD card with an SD adapter.
+J1,Inkjet Printer J1,Printers,699,13,White,12,"Colour inkjet printer, scanner and copier; Wi-Fi."
+J2,Ink Tank Printer J2,Printers,1899,7,Black,12,"Colour ink tank printer, scanner and copier; refillable ink bottles; Wi-Fi."
+J3,Laser Printer J3,Printers,1499,9,White,12,Black and white laser printer; Wi-Fi; prints 20 pages per minute.
+P1,Power Bank P1 10000 mAh,Power banks,199,75,Black,6,10000 mAh power bank with one USB-C and one USB-A port.
+P2,Power Bank P2 20000 mAh,Power banks,349,41,Grey,6,20000 mAh power bank with 22.5 W fast charging.
+P3,Laptop Power Bank P3 25000 mAh,Power banks,899,10,Black,6,25000 mAh power bank with 100 W USB-C output that charges laptops.
+P4,Magnetic Power Bank P4 5000 mAh,Power banks,299,0,White,6,5000 mAh magnetic wireless power bank for phones with magnetic charging.
+Q1,USB-C Charger Q1 20W,Chargers,129,110,White,6,20 W USB-C wall charger with a European plug.
+Q2,USB-C Charger Q2 33W,Chargers,179,64,White,6,33 W wall charger with one USB-C and one USB-A port; European plug.
+Q3,USB-C Charger Q3 65W,Chargers,349,30,Black,6,"65 W USB-C charger for laptops, tablets and phones; European plug."
+Q4,Wireless Charger Q4,Chargers,249,36,Black,6,15 W wireless charging pad for phones that support wireless charging.
+Q5,Car Charger Q5,Chargers,119,44,Black,6,Car charger with one USB-C and one USB-A port; 30 W in total.
+L1,USB-C Cable L1 1m,Cables,59,150,Black,3,1 m braided USB-C to USB-C cable; 60 W.
+L2,USB-C Cable L2 2m,Cables,89,95,Black,3,2 m braided USB-C to USB-C cable; 100 W.
+L3,Lightning Cable L3 1m,Cables,99,70,White,3,1 m USB-C to Lightning cable.
+L4,HDMI Cable L4 2m,Cables,79,80,Black,3,2 m HDMI 2.1 cable; 4K at 120 Hz.
+L5,Ethernet Cable L5 5m,Cables,59,60,Blue,3,5 m Cat 6 Ethernet cable.
+U1,USB-C Hub U1,Hubs,299,23,Grey,12,USB-C hub with HDMI; two USB-A ports; SD card reader.
+U2,USB-C Dock U2,Hubs,899,8,Grey,12,USB-C dock with two HDMI ports; Ethernet; three USB ports; 100 W charging pass-through.
+U3,USB Hub U3,Hubs,129,40,Black,12,Four-port USB 3.0 hub.
+A1,Phone Case A1,Phone accessories,79,140,Clear,3,"Clear silicone case for the Nova N2, N3 and N4."
+A2,Screen Protector A2,Phone accessories,59,160,Clear,3,"Tempered glass screen protector for the Nova N2, N3 and N4."
+A3,Car Phone Holder A3,Phone accessories,149,38,Black,3,Phone holder that clips onto a car air vent.
+A4,Selfie Stick A4,Phone accessories,129,27,Black,3,Bluetooth selfie stick that also stands as a tripod.
+Z1,Laptop Stand Z1,Desk accessories,249,29,Silver,6,Adjustable aluminium laptop stand for laptops up to 17 inches.
+Z2,Mouse Pad Z2 XL,Desk accessories,129,50,Black,6,Extra large mouse pad (90 x 40 cm).
+Z3,Monitor Arm Z3,Desk accessories,599,12,Black,6,Desk-mounted arm for one monitor from 17 to 32 inches.
+Z4,Desk Lamp Z4,Desk accessories,299,0,White,6,LED desk lamp with three light colours and a USB-C charging port.

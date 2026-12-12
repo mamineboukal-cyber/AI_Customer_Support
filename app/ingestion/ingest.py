@@ -13,14 +13,23 @@ from app.ingestion.loaders import load_text
 TITLE_MAX = 50  # documents.title is varchar(50)
 
 # Words of a file name that decide its category (whole words, so "returning_customers"
-# is not "returns"). Restores the seed's original categories; anything else is "general".
+# is not "returns"). The first word of the name that is listed wins ("store-pickup" is
+# "stores"); a name with no listed word is "general".
 CATEGORY_WORDS = {
     "faq": "faq", "faqs": "faq",
     "shipping": "shipping", "delivery": "shipping", "deliveries": "shipping",
     "payment": "payment", "payments": "payment",
+    "installment": "payment", "installments": "payment",
     "product": "products", "products": "products",
-    "return": "returns", "returns": "returns",
+    "return": "returns", "returns": "returns", "refund": "returns", "refunds": "returns",
+    "damaged": "returns",
     "warranty": "warranty", "warranties": "warranty",
+    "order": "orders", "orders": "orders",
+    "store": "stores", "stores": "stores",
+    "promotion": "promotions", "promotions": "promotions", "gift": "promotions",
+    "account": "account", "privacy": "account",
+    "support": "support",
+    "business": "business",
 }
 
 

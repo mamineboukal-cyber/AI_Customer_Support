@@ -6,18 +6,21 @@ import pytest
 from app.embeddings.embedding import get_conn
 from app.rag.search import search
 
-PAYMENT = "cash on delivery\nor credit/debit card"
-
 CASES = [
-    ("Can I pay with cash on delivery?", PAYMENT),
-    ("Which payment methods do you accept?", PAYMENT),
-    ("Can I pay by card?", PAYMENT),
-    ("How long does delivery to Tangier take?", "Tangier: 2–3 business days"),
-    ("Is shipping free?", "Free shipping is available for orders above 500 MAD"),
-    ("Can I return a product after 10 days?", "within 14 days"),
-    ("Can I return opened headphones?", "Opened headphones cannot be returned"),
+    ("Can I pay with cash on delivery?", "Cash on delivery is available everywhere in Morocco"),
+    ("Which payment methods do you accept?", "We accept these payment methods only"),
+    ("Can I pay with PayPal?", "We do not accept PayPal"),
+    ("How long does delivery to Tangier take?", "Tangier, Tetouan, Fes, Meknes"),
+    ("Is shipping free?", "Standard delivery is free for orders of 600 MAD or more"),
+    ("How much is express delivery?", "Same-day express delivery costs 49 MAD"),
+    ("Can I return a product after 10 days?", "within 15 days of delivery"),
+    ("Can I return opened headphones?", "opened headphones, earbuds, earphones"),
+    ("How long is the warranty on a laptop?", "Smartphones, laptops, tablets and monitors: 24"),
     ("What does the warranty cover?", "The warranty covers manufacturing defects"),
-    ("How do I cancel my order?", "changed or cancelled free of charge"),
+    ("How do I cancel my order?", "cancelled free of charge until it leaves the warehouse"),
+    ("Can I pay in installments?", "3 monthly payments"),
+    ("Where are your stores in Casablanca?", "Zerktouni"),
+    ("How do I get my money back after a return?", "refunded to the same card"),
 ]
 
 

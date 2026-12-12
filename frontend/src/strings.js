@@ -42,18 +42,19 @@ const STRINGS = {
 
   quickTitle: "Quick questions",
   quickQuestions: [
-    "Is the Mechanical Keyboard K1 in stock?",
+    "Is the Mechanical Keyboard K2 in stock?",
     "How long does delivery to Tangier take?",
-    "Can I pay cash on delivery?",
+    "Can I pay in installments?",
     "What is your return policy?",
   ],
 
-  // Copied from data/knowledge_base (shipping, returns, payments, FAQ). Keep them in sync.
+  // Copied from data/knowledge_base (shipping-fees, shipping-delivery, returns, payments).
+  // Keep them in sync: strings.test.js checks every number against the documents.
   factsTitle: "Good to know",
   facts: [
-    { value: "500 MAD", label: "Free shipping above" },
-    { value: "1–2 business days", label: "Delivery to Casablanca and Rabat" },
-    { value: "14 days", label: "To return an unused product" },
+    { value: "600 MAD", label: "Free delivery from" },
+    { value: "1 business day", label: "Delivery in Casablanca" },
+    { value: "15 days", label: "To return an unused product" },
     { value: "Cash or card", label: "Cash on delivery all over Morocco, or pay by card" },
   ],
 };

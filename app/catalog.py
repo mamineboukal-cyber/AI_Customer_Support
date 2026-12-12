@@ -164,7 +164,7 @@ def lookup(query):
     best = max((s for s, _ in scored), default=0)
     if best == 0:
         return []
-    # keep the products as good as the best one, or close: "X1" alone, not every headphone
+    # keep the products as good as the best one, or close: "H2" alone, not every headphone
     return [p for s, p in sorted(scored, key=lambda sp: -sp[0]) if s >= best - 1][:MAX_RESULTS]
 
 
