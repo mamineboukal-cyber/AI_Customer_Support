@@ -10,7 +10,8 @@ We accept these payment methods only:
 - MoroccoTech gift cards and store credit.
 - In our stores: cash, bank card, and gift cards.
 
-We do not accept PayPal, cryptocurrencies, cheques or foreign currencies.
+## Payment methods we do not accept
+We do not accept PayPal, cryptocurrencies, cheques or foreign currencies. A customer without a bank card can pay cash on delivery.
 
 ## Cash on delivery
 Cash on delivery is available everywhere in Morocco for orders up to 10,000 MAD. The customer pays the courier in cash, in Moroccan dirhams. Couriers cannot accept card payment at the door.

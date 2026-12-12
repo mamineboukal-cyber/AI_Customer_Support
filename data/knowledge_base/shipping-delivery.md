@@ -9,7 +9,7 @@ Orders confirmed before 14:00 on a business day leave our Casablanca warehouse t
 Orders confirmed after 14:00, or on a Saturday, Sunday or public holiday, leave on the next business day.
 Business days are Monday to Friday, public holidays excluded.
 
-## Delivery times by city
+## How long does delivery take?
 Standard delivery times are counted in business days from the day the order leaves the warehouse.
 
 - Casablanca, Mohammedia: 1 business day.

@@ -1,6 +1,6 @@
 # Warranty
 
-## Warranty period by category
+## How long is the warranty?
 Every product has a warranty against manufacturing defects. The product catalog gives each product's warranty; it follows these periods:
 
 - Smartphones, laptops, tablets and monitors: 24 months.
@@ -17,7 +17,7 @@ The warranty stays with the product: a product received as a gift is covered wit
 The warranty covers manufacturing defects: a product that stops working, or does not work as described, under normal use.
 Batteries are covered when their capacity falls below 80% during the first 12 months.
 
-## What the warranty does not cover
+## Damage and problems that are not covered
 Damage from a fall, liquid, sand or a power surge; a cracked screen; damage from a charger or cable that does not match the product; normal wear such as scratches; a product opened or repaired by someone other than us or our service centre; lost accessories; problems caused by software installed by the customer.
 
 ## Warranty and water resistance

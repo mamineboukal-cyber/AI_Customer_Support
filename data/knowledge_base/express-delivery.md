@@ -8,7 +8,7 @@ The order must be confirmed before 12:00 on a business day (Monday to Friday) an
 An express order is delivered the same day between 15:00 and 21:00.
 Orders confirmed after 12:00 with express delivery are delivered the next business day before 13:00.
 
-## Price
+## How much does express delivery cost?
 Express delivery costs 49 MAD per order. It is never included in free shipping.
 
 ## Products that cannot go express
