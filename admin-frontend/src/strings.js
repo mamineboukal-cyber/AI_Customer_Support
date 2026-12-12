@@ -1,5 +1,9 @@
 // Every text the admin can see lives here, so the dashboard can be translated
 // later (Arabic) by swapping this one object. `dir` will become "rtl" for Arabic.
+
+// The API's port in development, set by vite.config.js from API_PORT (8000 by default).
+const API_PORT = typeof __API_PORT__ === "undefined" ? "8000" : __API_PORT__;
+
 const STRINGS = {
   locale: "en",
   dir: "ltr",
@@ -619,7 +623,7 @@ const STRINGS = {
 
   // api.js errors that do not come with the server's own text
   errors: {
-    network: "the server could not be reached. Is the API running on 127.0.0.1:8000?",
+    network: `the server could not be reached. Is the API running on 127.0.0.1:${API_PORT}?`,
     http: (status) => `the server answered HTTP ${status}`,
     unexpected: "the server sent an unexpected response",
   },

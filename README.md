@@ -161,6 +161,11 @@ pip install -r requirements-dev.txt
 knowledge base, then the API (:8000), the chat page (:5173) and the dashboard (:5174);
 the two pages reload on save. On Windows, run it from Git Bash or WSL.
 
+Port 8000 taken? Set `API_PORT` (in `.env` or in the shell, the shell wins):
+`API_PORT=8001 ./start.sh` starts the API on 8001 and both Vite dev servers forward
+to it. `./start.sh --print-api-port` shows the port it would use without starting
+anything. Docker Compose ignores `API_PORT`: there the API stays on 8000.
+
 Every command reads `.env` (when the file exists), whatever your shell has set: a
 variable that is already in the environment wins over the file.
 
@@ -204,6 +209,7 @@ to know:
 | variable | default | what it does |
 |---|---|---|
 | `GEMINI_API_KEY` | | Gemini access (required) |
+| `API_PORT` | `8000` | the API's port for `start.sh` and the Vite dev servers (not Docker) |
 | `DATABASE_*` | | Postgres name, user, password, host, port (required) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `admin`, none | the dashboard's sign-in |
 | `ADMIN_SECRET_KEY` | none | signs the admin tokens (32+ characters) |
