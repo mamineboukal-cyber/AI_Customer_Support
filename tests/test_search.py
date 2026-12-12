@@ -8,7 +8,7 @@ import pytest
 
 from app.embeddings.embedding import MODEL_NAME
 from app.rag import search as search_module
-from app.rag.search import RRF_K, fuse, keyword_query, search
+from app.rag.search import MIN_CHUNKS_FOR_COMMON, RRF_K, fuse, keyword_query, search
 
 
 def fake_embed(text):
@@ -51,6 +51,11 @@ def test_keyword_query_matches_any_word_and_cannot_inject_operators():
     assert keyword_query("شحال ثمن") == "'شحال' | 'ثمن'"
 
 
+def test_keyword_query_skips_the_given_words_unless_none_would_be_left():
+    assert keyword_query("How long is the warranty", skip={"the", "is"}) == "'how' | 'long' | 'warranty'"
+    assert keyword_query("the the", skip={"the"}) == "'the'"
+
+
 def test_fuse_adds_the_scores_of_both_lists():
     fused = fuse([[(1, "a"), (2, "b")], [(2, "b"), (3, "c")]])
     assert [text for text, _ in fused] == ["b", "a", "c"]
@@ -86,3 +91,37 @@ def test_limit_and_scores_best_first(chunks):
     results = search("delivery", limit=3)
     assert len(results) == 3
     assert [s for _, s in results] == sorted((s for _, s in results), reverse=True)
+
+
+def keyword_ranking_of(question, monkeypatch):
+    """The keyword list search() fuses, as texts, best first."""
+    ranking = []
+    real_fuse = search_module.fuse
+
+    def spy(rankings, with_ids=False):
+        ranking.extend(text for _, text in rankings[1])
+        return real_fuse(rankings, with_ids)
+
+    monkeypatch.setattr(search_module, "fuse", spy)
+    search(question)
+    return ranking
+
+
+# Other chunks of the knowledge base: every one has "the", none has "warranty".
+FILLER = [f"The order {i} is on its way and the courier calls the customer."
+          for i in range(MIN_CHUNKS_FOR_COMMON)]
+
+
+def test_words_in_most_chunks_do_not_rank_keyword_hits(chunks, monkeypatch):
+    # 'simple' keeps "the": counted, the long chunk that repeats it came first (CI:
+    # "How long is the warranty on a laptop?" missed the warranty periods).
+    long_chunk = "The warranty starts on the day of the delivery, the day the customer gets the parcel."
+    answer = "How long is the warranty on a laptop? Laptops: 24 months."
+    chunks(long_chunk, answer, *FILLER)
+    ranking = keyword_ranking_of("How long is the warranty on a laptop?", monkeypatch)
+    assert ranking[:2] == [answer, long_chunk]
+
+
+def test_a_small_knowledge_base_keeps_every_word(chunks, monkeypatch):
+    chunks("the price", "a phone")
+    assert keyword_ranking_of("the", monkeypatch) == ["the price"]
