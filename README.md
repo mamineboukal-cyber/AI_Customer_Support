@@ -129,14 +129,36 @@ pip install -r requirements-eval.txt
 GEMINI_API_KEY=... python -m evaluation.run_ragas   # resumable; the table goes to evaluation/results/summary.md
 ```
 
-| metric | score |
-|---|---|
-| route (expected answer, inquiry or handoff) | to run |
-| faithfulness | to run |
-| answer_relevancy | to run |
-| context_precision | to run |
-| context_recall | to run |
-| factual_correctness | to run |
+| metric | score | measured on |
+|---|---|---|
+| route (expected answer, inquiry or handoff) | 50/50 | all 50 questions, five languages |
+| faithfulness | 0.94 | 19 graded replies (English, Arabic, 4 French) |
+| answer_relevancy | 0.90 | 20 graded replies (same) |
+| context_precision | 0.85 | 19 graded replies (same) |
+| context_recall | 0.88 | 19 graded replies (same) |
+| factual_correctness | 0.65 | 20 graded replies (same) |
+| any metric, Darija (Arabic script and 3arabizi) and 6 French questions | not measured | the free-tier judge quota (500 requests a day) ran out |
+
+Per language, on the replies graded: English faithfulness 0.95, answer_relevancy 0.86,
+context_precision 0.86, context_recall 0.90, factual_correctness 0.65; Arabic 0.93,
+0.92, 0.83, 0.88, 0.66.
+
+Measured on 2026-12-12 on a disposable Postgres (migrated, the 104-product catalog
+loaded, the 22 seed documents ingested). Bot model `gemini-3.5-flash-lite`; RAGAS 0.4.4
+judge `gemini-3.5-flash-lite`, judge embeddings `gemini-embedding-001`. Commands:
+
+```bash
+python -m evaluation.run_ragas answer --delay 16   # all 50 replies; the route check needs no judge
+python -m evaluation.run_ragas score --delay 20    # stopped by the daily quota after 24 of the 50
+```
+
+What was and was not graded: the route of all 50 replies was checked. RAGAS grades only
+the "answer" and "not offered" questions (inquiry and handoff replies are checked by
+route alone). Of the 24 questions scored before the quota ran out, 20 were graded. Some
+single grades failed (one judge reply too long, two rate-limited); those are left out
+of the means, hence 19 or 20. The 26 remaining questions (fr-05 to fr-10 and all 20
+Darija ones) were not graded. Rerun `score` after the quota resets: it skips what is
+already graded.
 
 It makes a few hundred model calls, so it never runs in CI.
 What each metric means: [docs/reference.md](docs/reference.md#ragas-evaluation).
