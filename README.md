@@ -22,7 +22,15 @@ and read weekly reports.
 - **Measured**: a 50-question RAGAS set in five languages, an embedding benchmark,
   attack tests (prompt injection, poisoned documents, data leaks) and LangSmith tracing.
 - **Production basics**: admin sign-in (JWT), rate limits, a deadline per reply,
-  personal details masked before the model, Docker Compose, CI with 1,000+ tests.
+  personal details masked before the model, Docker Compose, CI running 1,042 Python
+  tests and 295 React tests (see [Tests and CI](#tests-and-ci) for how they are counted).
+
+## Demo
+
+<!-- TODO(demo): record the GIF, save it as docs/demo.gif, then replace this comment with
+![The chat page answering in Darija, then the admin dashboard](docs/demo.gif) -->
+_TODO: a short recording of the chat page and the dashboard goes here (docs/demo.gif)._
+Until then, `docker compose up --build` and the two pages below show it live.
 
 ## Architecture
 
@@ -90,8 +98,12 @@ flowchart TD
 `evaluation/embedding_benchmark.py` embeds the dataset questions whose answer is in a
 knowledge-base document and checks whether the right document's chunk comes first
 (hit@1) or in the first three (hit@3). Same questions in five languages, against the
-English documents. These scores were measured on the previous, smaller knowledge base
-(6 documents); the model choice still holds, the numbers will move with the new one:
+English documents.
+
+**Measured on an earlier knowledge base** (6 documents, before the current 22): the
+model choice still holds, the numbers will move with the current documents. Not re-run
+for this README: a full run took longer than a few minutes here (more than 5 minutes,
+the first time with a model download).
 
 | model | en | ar | fr | darija (Arabic letters) | darija (Latin letters) | all |
 |---|---|---|---|---|---|---|
@@ -117,14 +129,36 @@ pip install -r requirements-eval.txt
 GEMINI_API_KEY=... python -m evaluation.run_ragas   # resumable; the table goes to evaluation/results/summary.md
 ```
 
-| metric | score |
-|---|---|
-| route (expected answer, inquiry or handoff) | to run |
-| faithfulness | to run |
-| answer_relevancy | to run |
-| context_precision | to run |
-| context_recall | to run |
-| factual_correctness | to run |
+| metric | score | measured on |
+|---|---|---|
+| route (expected answer, inquiry or handoff) | 50/50 | all 50 questions, five languages |
+| faithfulness | 0.94 | 19 graded replies (English, Arabic, 4 French) |
+| answer_relevancy | 0.90 | 20 graded replies (same) |
+| context_precision | 0.85 | 19 graded replies (same) |
+| context_recall | 0.88 | 19 graded replies (same) |
+| factual_correctness | 0.65 | 20 graded replies (same) |
+| any metric, Darija (Arabic script and 3arabizi) and 6 French questions | not measured | the free-tier judge quota (500 requests a day) ran out |
+
+Per language, on the replies graded: English faithfulness 0.95, answer_relevancy 0.86,
+context_precision 0.86, context_recall 0.90, factual_correctness 0.65; Arabic 0.93,
+0.92, 0.83, 0.88, 0.66.
+
+Measured on 2026-12-12 on a disposable Postgres (migrated, the 104-product catalog
+loaded, the 22 seed documents ingested). Bot model `gemini-3.5-flash-lite`; RAGAS 0.4.4
+judge `gemini-3.5-flash-lite`, judge embeddings `gemini-embedding-001`. Commands:
+
+```bash
+python -m evaluation.run_ragas answer --delay 16   # all 50 replies; the route check needs no judge
+python -m evaluation.run_ragas score --delay 20    # stopped by the daily quota after 24 of the 50
+```
+
+What was and was not graded: the route of all 50 replies was checked. RAGAS grades only
+the "answer" and "not offered" questions (inquiry and handoff replies are checked by
+route alone). Of the 24 questions scored before the quota ran out, 20 were graded. Some
+single grades failed (one judge reply too long, two rate-limited); those are left out
+of the means, hence 19 or 20. The 26 remaining questions (fr-05 to fr-10 and all 20
+Darija ones) were not graded. Rerun `score` after the quota resets: it skips what is
+already graded.
 
 It makes a few hundred model calls, so it never runs in CI.
 What each metric means: [docs/reference.md](docs/reference.md#ragas-evaluation).
@@ -160,6 +194,11 @@ pip install -r requirements-dev.txt
 `start.sh` starts the database in Docker, migrates, loads the catalog and the seed
 knowledge base, then the API (:8000), the chat page (:5173) and the dashboard (:5174);
 the two pages reload on save. On Windows, run it from Git Bash or WSL.
+
+Port 8000 taken? Set `API_PORT` (in `.env` or in the shell, the shell wins):
+`API_PORT=8001 ./start.sh` starts the API on 8001 and both Vite dev servers forward
+to it. `./start.sh --print-api-port` shows the port it would use without starting
+anything. Docker Compose ignores `API_PORT`: there the API stays on 8000.
 
 Every command reads `.env` (when the file exists), whatever your shell has set: a
 variable that is already in the environment wins over the file.
@@ -204,6 +243,7 @@ to know:
 | variable | default | what it does |
 |---|---|---|
 | `GEMINI_API_KEY` | | Gemini access (required) |
+| `API_PORT` | `8000` | the API's port for `start.sh` and the Vite dev servers (not Docker) |
 | `DATABASE_*` | | Postgres name, user, password, host, port (required) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `admin`, none | the dashboard's sign-in |
 | `ADMIN_SECRET_KEY` | none | signs the admin tokens (32+ characters) |
@@ -264,6 +304,14 @@ Postgres + pgvector (with the real embedding model for the retrieval tests), the
 migrations down and up again, both React apps' tests and builds, and the three Docker
 images. The model is scripted in the tests, so CI needs no API key;
 `pytest -m live` runs the attack tests against the real Gemini.
+
+How many (2026-12-12, this branch):
+
+- Python: `pytest --collect-only -q` reports `1042/1093 tests collected (51
+  deselected)`. CI runs the 1,042; the 51 deselected are the `live` tests
+  (`pytest.ini` excludes them), which call the real Gemini and never run in CI. A
+  parametrized test counts once per parameter set, as pytest counts it.
+- React: `npx vitest run` reports 179 tests in `admin-frontend` and 116 in `frontend`.
 
 ## More
 

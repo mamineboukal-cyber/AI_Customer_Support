@@ -16,7 +16,7 @@ describe("inquiry detail", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Question 7" })).toBeInTheDocument();
     expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.getByText("None yet")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Customers who asked (2)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Conversations that asked (2)" })).toBeInTheDocument();
 
     const waiting = screen.getByRole("article", { name: "Inquiry 11" });
     expect(within(waiting).getByText("Waiting")).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe("inquiry detail", () => {
     server({ [DETAIL]: [json(200, { ...QUESTION, status: "reviewed", reviewed_at: "2026-12-03T10:00:00+00:00" })] });
     const { unmount } = renderRoute("/inquiries/7");
     const summary = await screen.findByRole("region", { name: "Question" });
-    expect(within(summary).getByText("1 customer waiting")).toBeInTheDocument();
+    expect(within(summary).getByText("1 conversation waiting")).toBeInTheDocument();
     expect(within(summary).getByText(`Reviewed or ignored ${formatDate("2026-12-03T10:00:00Z")}`)).toBeInTheDocument();
     expect(within(summary).queryByText(/Asked in/)).not.toBeInTheDocument(); // 2 asked, 2 listed
     expect(within(summary).queryByText(/Dec 1, 2026/)).not.toBeInTheDocument(); // first asked: on the customer
@@ -51,7 +51,7 @@ describe("inquiry detail", () => {
     renderRoute("/inquiries/7");
     const summary = await screen.findByRole("region", { name: "Question" });
     expect(within(summary).getByText(/1 customer was waiting when it was ignored/)).toBeInTheDocument();
-    expect(within(summary).queryByText("1 customer waiting")).not.toBeInTheDocument();
+    expect(within(summary).queryByText("1 conversation waiting")).not.toBeInTheDocument();
   });
 
   it("one header line per customer: short visitor with the full id as a tooltip, conversation, date once, status", async () => {

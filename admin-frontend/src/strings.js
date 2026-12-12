@@ -1,5 +1,9 @@
 // Every text the admin can see lives here, so the dashboard can be translated
 // later (Arabic) by swapping this one object. `dir` will become "rtl" for Arabic.
+
+// The API's port in development, set by vite.config.js from API_PORT (8000 by default).
+const API_PORT = typeof __API_PORT__ === "undefined" ? "8000" : __API_PORT__;
+
 const STRINGS = {
   locale: "en",
   dir: "ltr",
@@ -172,7 +176,10 @@ const STRINGS = {
     sort: { newest: "Newest first", waiting: "Most customers waiting first" },
     colQuestion: "Question",
     colStatus: "Status",
-    colWaiting: "Customers waiting",
+    // Inquiries count CONVERSATIONS: one inquiry per conversation and question, so a
+    // customer who asks again in the same conversation is not counted again. The
+    // Knowledge gaps page counts customer MESSAGES instead (see gaps.asked).
+    colWaiting: "Conversations waiting",
     colFrequency: "Conversations that asked",
     colFirst: "First asked",
     colLast: "Last asked",
@@ -187,7 +194,7 @@ const STRINGS = {
     detailLoading: "Loading the question…",
     detailError: (reason) => `Could not load the question: ${reason}`,
     question: "Question",
-    waitingCount: (n) => (n === 0 ? "No customer waiting" : n === 1 ? "1 customer waiting" : `${n} customers waiting`),
+    waitingCount: (n) => (n === 0 ? "No conversation waiting" : n === 1 ? "1 conversation waiting" : `${n} conversations waiting`),
     // an ignored question needs no attention: its customers are not counted as waiting
     // on Home or in the waiting list (set it back to pending to answer them)
     waitingIgnored: (n) =>
@@ -198,7 +205,7 @@ const STRINGS = {
     approvedHelp: "Saved to the knowledge base: the bot uses it for later customers.",
     noApproved: "None yet",
 
-    customersTitle: (n) => `Customers who asked (${n})`,
+    customersTitle: (n) => `Conversations that asked (${n})`,
     noCustomers: "No conversation is linked to this question.",
     inquiryLabel: (id) => `Inquiry ${id}`,
     inquiryStatus: { waiting: "Waiting", answered: "Answered, not delivered", delivered: "Delivered" },
@@ -484,19 +491,19 @@ const STRINGS = {
       "Satisfaction: the share of thumbs up among the ratings customers gave the bot's replies that week. Fewer handoffs and a higher satisfaction are good news (green).",
 
     gapsTitle: "Top knowledge gaps",
-    gapCounts: (n, c) => `${n} ${n === 1 ? "time" : "times"} · ${c} ${c === 1 ? "conversation" : "conversations"}`,
+    // count: customer messages; c: the distinct conversations they come from
+    gapCounts: (n, c) => `${n} customer ${n === 1 ? "message" : "messages"} · ${c} ${c === 1 ? "conversation" : "conversations"}`,
     suggestions: {
       answer_inquiry: "Customers are waiting for an answer: answer the question in Inquiries and save it to the knowledge base, so the bot can answer it next time.",
       fix_document: "Customers rated the bot's answer down: correct or complete the document that covers this topic.",
-      add_document: "The bot handed these customers to the team: if it is a store question, add the answer to the knowledge base.",
     },
     openQuestion: "Open the question",
     noGaps: "No knowledge gap this week: the bot answered every question.",
     allGaps: "All knowledge gaps",
 
     improvedTitle: "What improved",
-    improvedSaved: (n) => `Answered and saved to the knowledge base · ${n} ${n === 1 ? "time" : "times"} the week before`,
-    improvedQuiet: (n) => `No customer ran into it this week · ${n} ${n === 1 ? "time" : "times"} the week before`,
+    improvedSaved: (n) => `Answered and saved to the knowledge base · ${n} customer ${n === 1 ? "message" : "messages"} the week before`,
+    improvedQuiet: (n) => `No customer ran into it this week · ${n} customer ${n === 1 ? "message" : "messages"} the week before`,
     noImproved: "None of the week before's gaps has gone away yet.",
 
     totalsTitle: "More numbers",
@@ -582,12 +589,12 @@ const STRINGS = {
     reportOpen: "Open the report",
     reportEmpty: "No report yet. The first weekly summary appears once a full week has passed.",
     reportAll: "Go to Reports",
-    gapTimes: (n) => (n === 1 ? "1 time" : `${n} times`),
+    gapTimes: (n) => `${n} customer ${n === 1 ? "message" : "messages"}`,
   },
 
   gaps: {
     intro:
-      "The questions the bot could not answer well: those it promised to come back to, those it handed to the team, and replies the customer rated 👎. Questions with the same meaning are grouped, the most frequent first. Add what is missing to the knowledge base in Documents, or answer the inquiry.",
+      "The questions the bot could not answer well: those it promised to come back to, and replies the customer rated 👎. Questions with the same meaning are grouped, the most frequent first. Add what is missing to the knowledge base in Documents, or answer the inquiry. Conversations the bot handed to the team (complaints, requests for a person) are not gaps: find them in Conversations.",
     listLabel: "Knowledge gaps",
     periodLabel: "Period",
     periods: { 7: "Last 7 days", 30: "Last 30 days", 90: "Last 90 days" },
@@ -597,8 +604,13 @@ const STRINGS = {
     loadError: (reason) => `Could not load the knowledge gaps: ${reason}`,
     empty: "No gap in this period. The bot answered every question without help.",
     reasons: { inquiry: "Follow-up promised", handoff: "Handed to the team", thumbs_down: "Rated 👎" },
-    asked: (n) => (n === 1 ? "Asked once" : `Asked ${n} times`),
-    conversations: (n) => (n === 1 ? "in 1 conversation" : `in ${n} conversations`),
+    // count = customer MESSAGES (a customer who asks again counts again); conversations
+    // = the distinct conversations they come from. Inquiries counts conversations.
+    asked: (n) => `${n} customer ${n === 1 ? "message" : "messages"}`,
+    conversations: (n) => (n === 1 ? "from 1 conversation" : `from ${n} conversations`),
+    countsLabel: "What these numbers count",
+    countsHelp:
+      "Customer messages: every message that raised an inquiry or got a 👎, so a customer who asks again counts again. Conversations: how many different conversations they come from. Inquiries counts conversations instead (one per conversation and question), so its numbers can be lower.",
     lastAsked: (date) => `last on ${date}`,
     questions: "Questions",
     openConversation: "Open the conversation",
@@ -611,7 +623,7 @@ const STRINGS = {
 
   // api.js errors that do not come with the server's own text
   errors: {
-    network: "the server could not be reached. Is the API running on 127.0.0.1:8000?",
+    network: `the server could not be reached. Is the API running on 127.0.0.1:${API_PORT}?`,
     http: (status) => `the server answered HTTP ${status}`,
     unexpected: "the server sent an unexpected response",
   },

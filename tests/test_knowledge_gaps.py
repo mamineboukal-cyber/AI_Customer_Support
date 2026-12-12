@@ -1,6 +1,6 @@
 """Knowledge gaps (app/knowledge_gaps.py, GET /admin/knowledge-gaps): the questions
-the bot could not answer, from inquiries, handoffs and thumbs-down replies, grouped
-by topic. Throwaway test DB (conftest.py); a fake embedder, no model."""
+the bot could not answer, from inquiries and thumbs-down replies (a handoff alone is
+not a gap), grouped by topic. Throwaway test DB (conftest.py); a fake embedder, no model."""
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
@@ -84,9 +84,9 @@ def asked_with_thumbs_down(db, text, rated_at=None):
     return c, m
 
 
-def test_all_three_kinds_are_gaps(db):
+def test_inquiries_and_thumbs_down_are_gaps(db):
     c1, m1, l1 = asked_with_inquiry(db, "Do you have a loyalty card?", "loyalty program")
-    c2, m2 = asked_with_handoff(db, "warranty on a broken screen")
+    c2, m2 = asked_with_thumbs_down(db, "warranty on a broken screen")
     c3, m3 = asked_with_thumbs_down(db, "refund to my card?")
 
     result = knowledge_gaps(embed=fake_embed)
@@ -111,7 +111,7 @@ def test_the_question_is_the_customer_message_the_reply_answered(db):
     message(db, c, "user", "hello")
     message(db, c, "assistant", "Hi! How can I help?")
     asked = message(db, c, "user", "warranty for a laptop bought abroad?")
-    message(db, c, "assistant", "Someone will reply.", reply_kind="handoff")
+    message(db, c, "assistant", "An answer.", rating=-1, rated_at=NOW)
     message(db, c, "user", "thanks")
 
     (group,) = knowledge_gaps(embed=fake_embed)["groups"]
@@ -134,6 +134,70 @@ def test_one_message_with_two_reasons_is_one_gap(db):
     assert group["reasons"] == {"inquiry": 1, "handoff": 0, "thumbs_down": 1}
 
 
+def test_a_handoff_alone_is_not_a_gap(db):
+    # A complaint or a request for a person is handed over, not a missing document.
+    asked_with_handoff(db, "My order arrived damaged, I want to speak to a real person")
+    asked_with_handoff(db, "I want a human")
+
+    result = knowledge_gaps(embed=fake_embed)
+
+    assert (result["total"], result["groups"]) == (0, [])
+
+
+def test_a_handoff_is_still_a_reason_next_to_another_one(db):
+    c = conversation(db)
+    m = message(db, c, "user", "warranty on a phone bought in Spain?")
+    message(db, c, "assistant", "The team will reply.", reply_kind="handoff", rating=-1,
+            rated_at=NOW)
+
+    (group,) = knowledge_gaps(embed=fake_embed)["groups"]
+
+    assert group["questions"][0]["message_id"] == m
+    assert group["questions"][0]["reasons"] == ["handoff", "thumbs_down"]
+    assert group["reasons"] == {"inquiry": 0, "handoff": 1, "thumbs_down": 1}
+
+
+def test_a_handoff_whose_inquiry_was_answered_is_not_a_gap(db):
+    c, m, answered = asked_with_inquiry(db, "loyalty card?", "loyalty program")
+    message(db, c, "assistant", "The team will reply.", reply_kind="handoff")
+    db.execute(
+        "INSERT INTO document_chunks (unanswered_question_id, content, chunk_index, "
+        "embedding, embedding_model) VALUES (%s, 'Q/A', 0, %s, 'm')",
+        (answered, np.ones(384) / np.sqrt(384)),
+    )
+
+    assert knowledge_gaps(embed=fake_embed)["total"] == 0
+
+
+def test_handoffs_do_not_take_the_places_of_real_gaps(db, monkeypatch):
+    # The query keeps the newest MAX_GAPS * 3 rows: newer handoffs must not push an
+    # older real gap out of them.
+    monkeypatch.setattr(gaps_module, "MAX_GAPS", 2)
+    asked_with_thumbs_down(db, "refund to my card?", rated_at=NOW - timedelta(days=1))
+    for k in range(8):
+        asked_with_handoff(db, f"complaint number {k}")
+
+    result = knowledge_gaps(embed=fake_embed)
+
+    assert [g["topic"] for g in result["groups"]] == ["refund to my card?"]
+
+
+def test_count_is_customer_messages_and_conversations_are_distinct(db):
+    # One customer asks the same thing 3 times in one conversation and rates each reply
+    # down, another customer asks it once: 4 messages from 2 conversations. The
+    # Inquiries pages would count conversations (one inquiry per conversation).
+    c = conversation(db)
+    for _ in range(3):
+        message(db, c, "user", "refund to my card?")
+        message(db, c, "assistant", "An answer.", rating=-1, rated_at=NOW)
+    asked_with_thumbs_down(db, "refund to my card?")
+
+    (group,) = knowledge_gaps(embed=fake_embed)["groups"]
+
+    assert (group["count"], group["conversations"]) == (4, 2)
+    assert len(group["questions"]) == 4
+
+
 def test_answered_and_ignored_inquiries_are_not_gaps(db):
     _, _, answered = asked_with_inquiry(db, "loyalty card?", "loyalty program")
     db.execute(
@@ -151,7 +215,8 @@ def test_admin_replies_and_old_gaps_are_left_out(db):
     c = conversation(db)
     message(db, c, "user", "where is my order?")
     message(db, c, "assistant", "The team took it.", reply_kind="handoff", by_admin=True)
-    asked_with_handoff(db, "delivery to Agadir?", at=NOW - timedelta(days=40))
+    asked_with_inquiry(db, "delivery to Agadir?", "delivery to Agadir",
+                       at=NOW - timedelta(days=40))
     asked_with_thumbs_down(db, "refund?", rated_at=NOW - timedelta(days=40))
 
     assert knowledge_gaps(embed=fake_embed)["total"] == 0
@@ -159,15 +224,15 @@ def test_admin_replies_and_old_gaps_are_left_out(db):
 
 
 def test_gaps_with_the_same_meaning_are_one_group_sorted_by_count(db):
-    asked_with_handoff(db, "delivery to Agadir?")
-    asked_with_handoff(db, "shipping to Agadir, how long?")
+    asked_with_thumbs_down(db, "delivery to Agadir?")
+    asked_with_thumbs_down(db, "shipping to Agadir, how long?")
     asked_with_thumbs_down(db, "delivery time for Oujda")
-    asked_with_handoff(db, "refund on a gift?")
+    asked_with_thumbs_down(db, "refund on a gift?")
 
     groups = knowledge_gaps(embed=fake_embed)["groups"]
 
     assert [g["count"] for g in groups] == [3, 1]
-    assert groups[0]["reasons"] == {"inquiry": 0, "handoff": 2, "thumbs_down": 1}
+    assert groups[0]["reasons"] == {"inquiry": 0, "handoff": 0, "thumbs_down": 3}
     assert groups[0]["conversations"] == 3
     assert groups[0]["topic"] == "delivery to Agadir?"  # the shortest of equals
 
@@ -183,9 +248,9 @@ def test_gaps_of_one_inquiry_question_stay_together(db):
 
 
 def test_without_the_model_gaps_are_grouped_by_their_text(db):
-    asked_with_handoff(db, "Delivery to Agadir?")
-    asked_with_handoff(db, "delivery to agadir")
-    asked_with_handoff(db, "shipping to Agadir")
+    asked_with_thumbs_down(db, "Delivery to Agadir?")
+    asked_with_thumbs_down(db, "delivery to agadir")
+    asked_with_thumbs_down(db, "shipping to Agadir")
 
     def broken(texts):
         raise RuntimeError("model not loaded")
@@ -211,7 +276,7 @@ def test_grouping_functions_on_their_own():
 
 
 def test_a_long_topic_is_shortened(db):
-    asked_with_handoff(db, "warranty " + "very " * 40 + "long question")
+    asked_with_thumbs_down(db, "warranty " + "very " * 40 + "long question")
 
     (group,) = knowledge_gaps(embed=fake_embed)["groups"]
 
@@ -220,7 +285,7 @@ def test_a_long_topic_is_shortened(db):
 
 def test_the_admin_route(db, monkeypatch):
     monkeypatch.setattr(gaps_module, "_default_embed", fake_embed)
-    c, m = asked_with_handoff(db, "warranty on a used phone?")
+    c, m = asked_with_thumbs_down(db, "warranty on a used phone?")
 
     response = client.get("/admin/knowledge-gaps", params={"days": 7})
 

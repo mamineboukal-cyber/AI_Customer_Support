@@ -7,6 +7,7 @@ import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
 import EmptyState from "../components/EmptyState";
 import Badge from "../components/Badge";
+import InfoTip from "../components/InfoTip";
 
 const T = STRINGS.gaps;
 const PERIODS = ["7", "30", "90"];
@@ -29,7 +30,9 @@ function Gap({ gap }) {
     <li className="card gap">
       <div className="gap__head">
         <h3 className="gap__topic">{gap.topic}</h3>
-        <span className="gap__count">{T.asked(gap.count)}</span>
+        <span className="gap__count">
+          <span>{T.asked(gap.count)}</span> <InfoTip label={T.countsLabel}>{T.countsHelp}</InfoTip>
+        </span>
       </div>
       <div className="gap__facts">
         <Reasons counts={gap.reasons} />

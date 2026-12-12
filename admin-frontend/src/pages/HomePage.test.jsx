@@ -125,9 +125,9 @@ describe("home", () => {
     expect(latest.getByText("40 conversations · satisfaction 80%.")).toBeInTheDocument();
     const gaps = within(latest.getByRole("list", { name: "Top knowledge gaps" })).getAllByRole("listitem");
     expect(gaps.map((li) => li.textContent)).toEqual([
-      "loyalty program5 times",
-      "warranty for a laptop bought abroad2 times",
-      "delivery to Dakhla1 time",
+      "loyalty program5 customer messages",
+      "warranty for a laptop bought abroad2 customer messages",
+      "delivery to Dakhla1 customer message",
     ]);
     expect(latest.getByRole("link", { name: "Open the report" })).toHaveAttribute("href", "/reports/4");
     expect(s.count("GET /admin/reports/2")).toBe(0);

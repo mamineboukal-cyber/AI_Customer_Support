@@ -10,7 +10,7 @@ documents never touches it.
 
 | key | kind | max length | used for |
 | --- | --- | --- | --- |
-| `bot_name` | ui | 40 | chat page |
+| `bot_name` | ui | 40 | chat page; also the bot's name in its instructions ("what is your name?") |
 | `welcome_message` | ui | 300 | chat page |
 | `handoff_notice` | ui | 300 | the bot's reply when it cannot help (handoff) |
 | `error_message` | ui | 300 | the bot's reply when something fails (error) |
@@ -54,8 +54,10 @@ zone of `/admin/stats`). No AI model writes it: the server's code counts every n
 - **Top knowledge gaps**: the week's 3 biggest gaps, grouped by meaning as on the
   Knowledge gaps page (`app/knowledge_gaps.py`; by exact question when the embedding
   model is not available), each with up to 3 customer questions and what to do:
-  answer the inquiry and save it, correct the document (thumbs down on an answer), or
-  add the answer to the knowledge base. Gaps already answered and saved are left out.
+  answer the inquiry and save it, or correct the document (thumbs down on an answer).
+  Gaps already answered and saved are left out, and so are handoffs alone (they count
+  in the week's handoffs). Reports saved before this rule (version 2) are rebuilt when
+  opened.
 - **What improved**: last week's gaps that no customer ran into this week, or that
   were answered and saved (up to 5).
 - More numbers for the week: messages, errors, inquiries, 👍, 👎 and inquiries per day.
@@ -189,10 +191,16 @@ Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
   (a database check). The satisfaction rate on Home is the share of 👍 among the
   replies rated in the last 30 days: one day has too few ratings to mean much.
 - **Knowledge gaps** (`app/knowledge_gaps.py`): the customer questions of the last
-  days that raised an inquiry still without a saved answer (and not ignored), got a
-  handoff, or got a 👎. They are grouped by meaning with the search's embedding model
+  days that raised an inquiry still without a saved answer (and not ignored), or got
+  a 👎. A handoff is listed as one more reason of such a question, but a question whose
+  only reason is a handoff (a complaint, a request for a person) is not a gap: it is
+  found in Conversations. They are grouped by meaning with the search's embedding model
   (no model call, so the page can be opened as often as needed), else by identical
   text, and sorted by how often they come up.
+  What the numbers count: a gap's `count` is customer messages (a customer who asks
+  again counts again), `conversations` the distinct conversations they come from. The
+  Inquiries pages count conversations (one inquiry per conversation and question), so
+  the same topic can show 5 messages there and 1 conversation in Inquiries.
 
 ## Attack tests
 
@@ -289,7 +297,8 @@ with tracing on traces the 50 answers too, so each score can be checked against 
 ## Customer chat page (`frontend/`)
 
 A React page (Vite). `cd frontend && npm ci`, then `npm run dev` (port 5173; `/chat`
-and `/settings` are forwarded to the API on port 8000), `npm test` and `npm run build`.
+and `/settings` are forwarded to the API on port `API_PORT`, 8000 by default), `npm test`
+and `npm run build`.
 
 - On load it reads `GET /settings` and shows `bot_name` in the header and
   `welcome_message` in the first bubble. The texts in `src/strings.js` are shown
@@ -323,7 +332,8 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with seven s
   The **Customer satisfaction** card is the share of 👍 among the bot replies rated in
   the last 30 days.
 - **Knowledge gaps**: the questions the bot could not answer well in the last 7, 30
-  or 90 days (an inquiry, a handoff or a 👎), grouped by topic, most frequent first.
+  or 90 days (an inquiry or a 👎; a handoff alone is not a gap), grouped by topic, most
+  frequent first, with the number of customer messages and of conversations.
   Each topic links to its inquiry, and each question to its conversation.
 - **Inquiries**: the questions the bot could not answer (the waiting ones, or all,
   or one status), and per question the customers who asked with the messages around
@@ -378,8 +388,9 @@ builds `dist/`.
 
 Why the proxy: the page is served by Vite on port 5174 while the API runs on port
 8000, and the browser treats different ports as different origins. Vite forwards every
-request that starts with `/admin` to `http://127.0.0.1:8000`, so the browser only
-talks to one origin and the backend needs no CORS configuration.
+request that starts with `/admin` to `http://127.0.0.1:8000` (or the port in `API_PORT`,
+which `start.sh` exports), so the browser only talks to one origin and the backend needs
+no CORS configuration.
 
 The dashboard opens on a sign-in page (`src/pages/LoginPage.jsx`, `src/AuthGate.jsx`):
 the name and password are `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env`. The token

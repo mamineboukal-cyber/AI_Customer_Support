@@ -5,9 +5,23 @@ knowledge base (GET /admin/knowledge-gaps, the dashboard's Knowledge gaps page).
 A customer message is a gap when, within the last `days` days:
 - it raised an inquiry (the bot promised to come back) whose question has no saved
   answer in the knowledge base yet and that the team did not mark "ignored";
-- the bot's reply to it was a handoff (the bot gave the conversation to the team);
 - the customer gave the bot's reply to it a thumbs down.
-One message with several of these is one gap with several reasons.
+One message with several of these is one gap with several reasons. A handoff (the bot
+gave the conversation to the team) is listed as one more reason of such a message, but
+a message whose only reason is a handoff is not a gap: a complaint or a request for a
+person ("my order arrived damaged, I want a real person") is not a missing document.
+Handoffs stay visible where they always were: the Conversations pages (mode
+waiting_human) and the handoff counts of the dashboard and the weekly report.
+
+What the numbers count (GET /admin/knowledge-gaps, summary()):
+- "count": customer MESSAGES in the group. The same customer asking twice in one
+  conversation is 2.
+- "conversations": distinct conversations those messages come from.
+The Inquiries pages count differently: one inquiry per conversation and question
+(unanswered_questions.frequency = conversations that asked it, "waiting" = conversations
+still waiting), and only for messages that raised an inquiry. So a topic can show 5
+messages here and 1 conversation in Inquiries when one customer asked 5 times, or when
+the group also holds thumbs-down messages that never raised an inquiry.
 
 Grouping. Gaps are grouped by meaning, not by exact words: each gap's text (the
 inquiry's English topic when there is one, else the customer's message) is embedded
@@ -48,11 +62,15 @@ _ASKED = """
 """
 
 # `saved`: the inquiry's question has a saved answer in the knowledge base by now.
+# A handoff row is kept only when the same customer message has another reason (an
+# inquiry or a thumbs down) in the period: handoff-only messages are not gaps, and
+# leaving them out here keeps them from taking the LIMIT's places.
 _GAPS = f"""
     WITH since AS (
         SELECT coalesce(%(start)s::timestamptz, now() - make_interval(days => %(days)s)) AS t,
                coalesce(%(stop)s::timestamptz, 'infinity') AS u
-    )
+    ), candidates (reason, conversation_id, message_id, question, topic, ledger_id, at, saved)
+    AS (
     SELECT 'inquiry', i.conversation_id, um.id, coalesce(um.content, q.question),
            q.question, q.id, i.created_at,
            EXISTS (SELECT 1 FROM document_chunks c WHERE c.unanswered_question_id = q.id)
@@ -71,6 +89,14 @@ _GAPS = f"""
            false
     FROM messages m {_ASKED}, since
     WHERE m.rating = -1 AND m.rated_at >= since.t AND m.rated_at < since.u
+    ), found AS (
+        SELECT * FROM candidates r
+        WHERE r.reason <> 'handoff' OR EXISTS (
+            SELECT 1 FROM candidates o
+            WHERE o.reason <> 'handoff' AND o.conversation_id = r.conversation_id
+              AND o.message_id = r.message_id)
+    )
+    SELECT * FROM found
     ORDER BY 7 DESC
     LIMIT %(limit)s
 """
@@ -109,7 +135,8 @@ def gap_rows(days=DEFAULT_DAYS, start=None, stop=None, include_saved=False):
         gap["asked_at"] = max(gap["asked_at"], at)
     for gap in gaps.values():
         gap["reasons"].sort(key=REASONS.index)
-    return list(gaps.values())
+    # a handoff whose other reason was a saved inquiry (skipped above) is handoff-only now
+    return [gap for gap in gaps.values() if gap["reasons"] != ["handoff"]]
 
 
 def _default_embed(texts):
@@ -182,7 +209,9 @@ def _topic(group):
 
 
 def summary(group):
-    """One group as the Knowledge gaps page shows it."""
+    """One group as the Knowledge gaps page shows it. "count" is the number of
+    customer messages, "conversations" the number of distinct conversations they come
+    from (see the module docstring for how this differs from the Inquiries pages)."""
     ordered = sorted(group, key=lambda g: g["asked_at"], reverse=True)
     reasons = Counter(r for g in group for r in g["reasons"])
     return {
