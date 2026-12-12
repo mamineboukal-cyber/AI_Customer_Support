@@ -307,3 +307,74 @@ def test_refresh_rebuilds_only_the_documents_of_another_embedding_model(tmp_path
     ).fetchall())
     assert rows["k1"] == "kept" and rows["x1"] != "stale"
     assert ingest.refresh(db) == (0, 0)
+
+
+# ------------------------------------------------ seed ingestion never overwrites an upload
+
+def origin(conn, source_name):
+    return conn.execute(
+        "SELECT origin FROM documents WHERE source_name = %s", (source_name,)
+    ).fetchone()[0]
+
+
+def test_a_seed_file_creates_a_seed_document_and_an_unchanged_one_is_skipped(tmp_path, db, db2):
+    path = write(tmp_path, "x1.md", V1)
+
+    assert ingest_file(path, db, origin="seed") == "created"
+    assert origin(db2, "x1") == "seed"
+    assert ingest_file(path, db, origin="seed") == "skipped"
+
+
+def test_a_changed_seed_file_updates_the_seed_document(tmp_path, db, db2):
+    ingest_file(write(tmp_path, "x1.md", V1), db, origin="seed")
+
+    assert ingest_file(write(tmp_path, "x1.md", V2), db, origin="seed") == "updated"
+
+    assert document(db2, "x1")[2] == V2
+    assert origin(db2, "x1") == "seed"
+
+
+def test_a_seed_file_does_not_overwrite_an_uploaded_document(tmp_path, db, db2):
+    ingest_file(write(tmp_path / "up", "x1.md", V2), db)  # the admin's version
+    before = document(db2, "x1")
+    chunks_before = chunk_ids(db2, "x1")
+
+    status = ingest_file(write(tmp_path / "seed", "x1.md", V1), db, origin="seed")
+
+    assert status == "protected"
+    assert document(db2, "x1") == before  # text, hash and updated_at untouched
+    assert chunk_ids(db2, "x1") == chunks_before
+    assert origin(db2, "x1") == "upload"
+
+
+def test_an_upload_replaces_a_seed_document_and_keeps_it_from_then_on(tmp_path, db, db2):
+    ingest_file(write(tmp_path / "seed", "x1.md", V1), db, origin="seed")
+
+    assert ingest_file(write(tmp_path / "up", "x1.md", V2), db) == "updated"
+    assert origin(db2, "x1") == "upload"
+
+    assert ingest_file(write(tmp_path / "seed", "x1.md", V1), db, origin="seed") == "protected"
+    assert document(db2, "x1")[2] == V2
+
+
+def test_a_document_with_the_seed_text_is_the_seeds_again(tmp_path, db, db2):
+    """A database filled before documents.origin existed holds 'upload' rows. When the
+    seed file says the same, the row is the seed's, so later seed changes reach it."""
+    ingest_file(write(tmp_path / "up", "x1.md", V1), db)  # stored as an upload
+    assert origin(db2, "x1") == "upload"
+
+    assert ingest_file(write(tmp_path / "seed", "x1.md", V1), db, origin="seed") == "skipped"
+    assert origin(db2, "x1") == "seed"
+    assert ingest_file(write(tmp_path / "seed", "x1.md", V2), db, origin="seed") == "updated"
+    assert document(db2, "x1")[2] == V2
+
+
+def test_a_protected_document_does_not_load_the_embedding_model(tmp_path, db, monkeypatch):
+    ingest_file(write(tmp_path / "up", "x1.md", V2), db)
+
+    def no_embedding(texts):
+        raise AssertionError("a protected document must not be embedded")
+
+    monkeypatch.setattr(ingest, "embed_passages", no_embedding)
+
+    assert ingest_file(write(tmp_path / "seed", "x1.md", V1), db, origin="seed") == "protected"

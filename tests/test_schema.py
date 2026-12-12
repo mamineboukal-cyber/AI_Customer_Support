@@ -858,3 +858,22 @@ def test_0017_adds_sources_and_ratings_and_goes_down_and_up(db, migrate):
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, "
         "document_chunks, documents RESTART IDENTITY CASCADE"
     )
+
+
+# ------------------------------------------------ 0020: documents.origin
+
+def test_0020_marks_existing_documents_as_uploads_and_goes_down_and_up(db, migrate):
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
+    migrate(command.downgrade, "0019_handoff_notice_text")
+    assert _column(db, "documents", "origin") is None
+    _insert_document(db, "old", "f" * 64)
+
+    migrate(command.upgrade, "0020_document_origin")
+
+    assert db.execute("SELECT origin FROM documents").fetchall() == [("upload",)]
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute("UPDATE documents SET origin = 'robot'")
+    migrate(command.downgrade, "0019_handoff_notice_text")
+    assert _column(db, "documents", "origin") is None
+    migrate(command.upgrade, "head")
+    db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")

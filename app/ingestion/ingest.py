@@ -50,9 +50,19 @@ def connect() -> psycopg.Connection:
 
 
 def ingest_file(
-    path: Path, conn: psycopg.Connection, category: str | None = None
-) -> Literal["created", "updated", "skipped"]:
-    """category=None derives it from the file name (category_for)."""
+    path: Path,
+    conn: psycopg.Connection,
+    category: str | None = None,
+    origin: Literal["seed", "upload"] = "upload",
+) -> Literal["created", "updated", "skipped", "protected"]:
+    """category=None derives it from the file name (category_for).
+
+    origin="seed" is the start-up ingestion of data/knowledge_base. It must never
+    overwrite a document an admin uploaded: such a document is left alone and the
+    status is "protected" (see documents.origin, migration 0020). A document whose
+    stored text equals the seed file's is the seed's own, whoever stored it.
+    Every other caller (the dashboard upload, the inbox) is an "upload": it replaces
+    any document of the same name and takes it over."""
     if not conn.autocommit:
         raise ValueError("ingest_file needs an autocommit connection (use connect())")
     # Read and validate before touching the database: an unsupported or empty
@@ -67,10 +77,14 @@ def ingest_file(
 
     with conn.transaction():
         existing = conn.execute(
-            "SELECT id, content_hash, title, category FROM documents "
+            "SELECT id, content_hash, title, category, origin FROM documents "
             "WHERE source_name = %s FOR UPDATE",
             (source_name,),
         ).fetchone()
+        if existing and origin == "seed" and existing[4] != "seed":
+            if existing[1] != content_hash:
+                return "protected"
+            conn.execute("UPDATE documents SET origin = 'seed' WHERE id = %s", (existing[0],))
         if existing and existing[1] == content_hash:
             if (existing[2], existing[3]) == (title, category):
                 return "skipped"
@@ -82,13 +96,14 @@ def ingest_file(
             return "updated"
 
         document_id = conn.execute(
-            "INSERT INTO documents (title, category, content, source_name, content_hash) "
-            "VALUES (%s, %s, %s, %s, %s) "
+            "INSERT INTO documents (title, category, content, source_name, content_hash, origin) "
+            "VALUES (%s, %s, %s, %s, %s, %s) "
             "ON CONFLICT (source_name) DO UPDATE SET "
             "title = EXCLUDED.title, category = EXCLUDED.category, "
-            "content = EXCLUDED.content, content_hash = EXCLUDED.content_hash "
+            "content = EXCLUDED.content, content_hash = EXCLUDED.content_hash, "
+            "origin = EXCLUDED.origin "
             "RETURNING id",
-            (title, category, text, source_name, content_hash),
+            (title, category, text, source_name, content_hash, origin),
         ).fetchone()[0]
 
         _rebuild_chunks(conn, document_id, text)

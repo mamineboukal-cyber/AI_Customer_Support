@@ -322,3 +322,22 @@ def test_main_exit_code_is_1_when_a_pdf_fails(inbox, processed, db, make_pdf):
     make_pdf(inbox / "scan.pdf", [[]])
 
     assert main([str(inbox), "--processed", str(processed)], conn=db) == 1
+
+
+def test_keep_is_the_seed_mode_and_reports_protected_documents(inbox, db, db2, capsys):
+    # an admin's upload of x1 (any extension: the name without it is the document)
+    put(inbox, "x1.md", V1)
+    ingest_folder(inbox, None, db)  # not a seed run: an upload
+    seed = inbox.parent / "seed"
+    seed.mkdir()
+    put(seed, "x1.md", OTHER)
+    put(seed, "x2.md", V1)
+
+    code = main([str(seed), "--keep"], conn=db)
+
+    out = capsys.readouterr().out
+    assert code == 0  # protecting a document is not a failure
+    assert "protected x1.md" in out and "created  x2.md" in out
+    assert "1 created, 0 updated, 0 skipped, 1 protected, 0 failed" in out
+    assert db2.execute("SELECT content, origin FROM documents WHERE source_name = 'x1'").fetchone() == (V1, "upload")
+    assert db2.execute("SELECT origin FROM documents WHERE source_name = 'x2'").fetchone() == ("seed",)
