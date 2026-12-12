@@ -37,7 +37,7 @@ from app.rag.sources import (
     product_sources,
     save_sources_safely,
 )
-from app.settings import store_block, store_facts, ui_text
+from app.settings import assistant_block, store_block, store_facts, ui_text
 from app.tracing import chunk_documents, traceable, wrap_gemini
 
 load_dotenv()
@@ -69,7 +69,7 @@ HISTORY_LIMIT = 6
 # check must not leave the customer waiting for the team)
 MAX_CORRECTIONS = 1
 
-SYSTEM_PROMPT = """You are a customer support employee for MoroccoTech, an electronics store in Morocco.
+SYSTEM_PROMPT = """You are the customer support assistant of MoroccoTech, an electronics store in Morocco.
 
 You have four tools:
 - lookup_products: looks up the product catalog (each product's price, stock, color, warranty and short description, and the list of what we sell).
@@ -79,6 +79,7 @@ You have four tools:
 
 Rules:
 - If the customer's message is only a greeting (for example "hello") or a thank-you (for example "thanks a lot"), reply politely and ask how you can help. Do not use any tool.
+- If the customer asks about you (for example "what is your name?", "who are you?", "are you a bot?"): reply in one or two sentences with your name from the ASSISTANT NAME block, say that you are the store's AI assistant for questions about MoroccoTech, and ask how you can help. Do not use any tool and do not raise an inquiry. Say nothing else about yourself: never invent an age, a creator, a company behind you, a model name or a personal life.
 - If the message is not about the store (for example "i love you", a poem, homework or general questions), it is not a greeting or a thank-you: reply politely, in one or two sentences, that you can only help with questions about MoroccoTech, and ask what they need from the store. Do not use any tool and do not answer the off-topic request.
 - For any question about the store, look it up BEFORE answering: lookup_products for a product, its price, stock, color, warranty or whether we sell something; search_documents for delivery, returns, payment, orders and the store's rules. Use both when the question needs both. Answer ONLY from the results. Never use outside knowledge and never invent prices, stock, features, policies or delays.
 - Use the conversation so far to understand what the customer refers to (for example "it" or "that one"), and put the product name or code in your query.
@@ -190,15 +191,18 @@ TOOLS = [
 ]
 
 
-def system_instructions(facts):
-    """The rules, then the store facts as a labelled data block (app/settings.py)."""
-    return SYSTEM_PROMPT + "\n" + store_block(facts) + "\n"
+def system_instructions(facts, bot_name):
+    """The rules, then the store facts and the assistant's name as labelled data blocks
+    (app/settings.py)."""
+    return (SYSTEM_PROMPT + "\n" + store_block(facts) + "\n\n" + assistant_block(bot_name)
+            + "\n")
 
 
-def support_config(facts):
-    """The support agent's config for one question, with the current store facts."""
+def support_config(facts, bot_name):
+    """The support agent's config for one question, with the current store facts and
+    the assistant's name."""
     return types.GenerateContentConfig(
-        system_instruction=system_instructions(facts),
+        system_instruction=system_instructions(facts, bot_name),
         tools=TOOLS,
         # we run the tool loop ourselves
         automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
@@ -303,8 +307,8 @@ def invented_numbers(reply, documents, conversation):
 
 # Words of the instructions that a normal reply never uses.
 _PROMPT_MARKERS = ("search_documents", "lookup_products", "raise_admin_inquiry",
-                   "transfer_to_human", "store_information", "search_results",
-                   "catalog_results", "STORE INFORMATION")
+                   "transfer_to_human", "store_information", "assistant_name",
+                   "search_results", "catalog_results", "STORE INFORMATION")
 _LEAK_SPAN = 60  # this many characters copied from the instructions is a leak
 
 
@@ -618,10 +622,12 @@ def respond(question, history=None):
     try:
         # read on every question, so an admin's change applies to the next one
         facts = store_facts()
+        # the name the chat page shows (ui setting bot_name): "what is your name?"
+        bot_name = ui_text("bot_name")
         state = agent_graph().invoke(
             {
                 "contents": contents,
-                "config": support_config(facts),
+                "config": support_config(facts, bot_name),
                 "conversation": conversation,
                 "documents": list(facts.values()),
                 "retrieved": [],
