@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 220" width="820" height="220">
+  <title>PolyChat AI</title>
+  <g transform="translate(0 0)">
+    <path fill="#14B8A6" d="M88 72H204a28 28 0 0 1 28 28v56a28 28 0 0 1-28 28h-12l8 28-36-28h-48a28 28 0 0 1-28-28Z"/>
+    <path fill="#7C3AED" stroke="white" stroke-width="10" stroke-linejoin="round" d="M36 12H152a28 28 0 0 1 28 28v60a28 28 0 0 1-28 28H84l-40 31 8-31H36a28 28 0 0 1-28-28V40a28 28 0 0 1 28-28Z"/>
+    <circle cx="64" cy="70" r="12" fill="white"/>
+    <circle cx="96" cy="70" r="12" fill="white"/>
+    <circle cx="128" cy="70" r="12" fill="#F97316"/>
+  </g>
+  <text x="274" y="144" font-family="Arial, sans-serif" font-weight="700" font-size="94" fill="#1E1B4B" textLength="524" lengthAdjust="spacingAndGlyphs">PolyChat AI</text>
+</svg>

@@ -30,7 +30,7 @@ export default function LoginPage({ onSignedIn, notice = null }) {
   return (
     <main className="login" dir={STRINGS.dir} lang={STRINGS.locale}>
       <form className="card login__card" onSubmit={submit}>
-        <h1 className="login__title">{STRINGS.appName} {STRINGS.appSubtitle}</h1>
+        <h1 className="login__title"><img src="/brand/polychat-logo.svg" width="180" alt={STRINGS.appName} /> {STRINGS.appSubtitle}</h1>
         <p className="muted">{T.intro}</p>
         {notice && !error && <p className="notice notice--info">{notice}</p>}
         {error && <p className="notice notice--error" role="alert">{error}</p>}

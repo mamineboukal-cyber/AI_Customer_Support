@@ -1,4 +1,4 @@
-# MoroccoTech support bot: reference
+# PolyChat AI: reference
 
 The details behind the [README](../README.md): settings, every route, the evaluation
 and the two React apps.
@@ -284,7 +284,7 @@ key are needed) and restart the API:
 ```bash
 LANGSMITH_TRACING=true
 LANGSMITH_API_KEY=lsv2_...
-LANGSMITH_PROJECT=moroccotech-support
+LANGSMITH_PROJECT=polychat-ai-support
 ```
 
 The code is in `app/tracing.py` (`traceable` on `respond()` and the search, and the
@@ -402,9 +402,11 @@ through `admin-frontend/src/api.js`.
 
 ### Design tokens
 
-Every colour, radius, shadow, spacing step and font size of the dashboard is a CSS
-variable at the top of `admin-frontend/src/styles.css` (the `:root` block). Change the
-look there; the rest of the file only uses those variables. The main ones:
+Both pages use the palette and font stack in `assets/brand/theme.css`. After editing
+the theme or logos, copy `assets/brand/` into each frontend's `public/brand/`
+directory so each Docker build has its own static files.
+
+Dashboard variables in `admin-frontend/src/styles.css` include
 `--c-navy-900` (sidebar), `--c-blue-600` (the accent: primary buttons, the active
 section, focus rings, chart bars), `--c-page` (page background), `--c-text` /
 `--c-text-2` / `--c-text-3` (text, from strongest to lightest), and the status pairs

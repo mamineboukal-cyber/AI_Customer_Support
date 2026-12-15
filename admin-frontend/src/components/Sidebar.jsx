@@ -42,9 +42,9 @@ export default function Sidebar({ collapsed, onToggle, open = false }) {
       className={`sidebar${collapsed ? " sidebar--collapsed" : ""}${open ? " sidebar--open" : ""}`}
     >
       <div className="sidebar__brand">
-        <span className="sidebar__logo" aria-hidden="true">M</span>
+        <img className="sidebar__logo" src="/brand/polychat-icon.svg" alt="" />
         <span className="sidebar__brand-text">
-          {STRINGS.appName} <small>{STRINGS.appSubtitle}</small>
+          {STRINGS.appSubtitle}
         </span>
       </div>
 

@@ -7,7 +7,7 @@ const STRINGS = {
   locale: "en",
   dir: "ltr",
 
-  title: "MoroccoTech Support",
+  title: "PolyChat AI",
   greeting: "Hi! I'm Zelli, how can I help you today?",
   newChat: "New chat",
   you: "You",

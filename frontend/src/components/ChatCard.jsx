@@ -1,5 +1,4 @@
 import STRINGS from "../strings";
-import BotIcon from "./BotIcon";
 import MessageList from "./MessageList";
 import ModeBanner from "./ModeBanner";
 import Composer from "./Composer";
@@ -10,9 +9,8 @@ export default function ChatCard({ messages, waiting, mode = "bot", onSend, onRe
   return (
     <section className="card card-chat" aria-label={STRINGS.title}>
       <header className="chat-header">
-        <BotIcon size={40} />
         <div className="chat-header-text">
-          <h1>{STRINGS.title}</h1>
+          <h1><img src="/brand/polychat-logo.svg" alt={STRINGS.title} /></h1>
           <p>{texts.botName}</p>
         </div>
         <button type="button" className="new-chat-button" onClick={onNewChat}>

@@ -130,6 +130,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t moroccotech-api .
-      - run: docker build -t moroccotech-chat frontend
-      - run: docker build -t moroccotech-admin admin-frontend
+      - run: docker build -t polychat-ai-api .
+      - run: docker build -t polychat-ai-chat frontend
+      - run: docker build -t polychat-ai-admin admin-frontend

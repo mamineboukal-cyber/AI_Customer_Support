@@ -31,7 +31,7 @@ async def lifespan(_app):
     close_pools()
 
 
-app = FastAPI(title="MoroccoTech support bot", lifespan=lifespan)
+app = FastAPI(title="PolyChat AI", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded)
 # POST /admin/login is open; every other admin route needs the admin's token (app/auth.py)

@@ -141,7 +141,7 @@ describe("App", () => {
   });
 
   test("corrupt saved data still shows the greeting", () => {
-    localStorage.setItem("moroccotech-chat-v1", "{oops");
+    localStorage.setItem("polychat-ai-chat-v1", "{oops");
 
     render(<App />);
 
@@ -154,7 +154,7 @@ describe("App with old saved data", () => {
 
   test("a saved message without a time does not break the page", () => {
     localStorage.setItem(
-      "moroccotech-chat-v1",
+      "polychat-ai-chat-v1",
       JSON.stringify({ sessionId: "A", messages: [{ id: "1", role: "bot", text: "old" }] }),
     );
 
@@ -166,7 +166,7 @@ describe("App with old saved data", () => {
   test("a question left without a reply (page closed while waiting) gets a Retry", async () => {
     const api = controlledFetch();
     localStorage.setItem(
-      "moroccotech-chat-v1",
+      "polychat-ai-chat-v1",
       JSON.stringify({
         sessionId: "A",
         messages: [

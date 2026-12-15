@@ -83,12 +83,12 @@ describe("the token on requests", () => {
     setToken("old");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { detail: "your session has expired" })));
     const signedOut = vi.fn();
-    window.addEventListener("moroccotech-admin-signed-out", signedOut);
+    window.addEventListener("polychat-ai-admin-signed-out", signedOut);
 
     await expect(listDocuments()).rejects.toMatchObject({ status: 401, message: T.expired });
 
     expect(getToken()).toBeNull();
     expect(signedOut).toHaveBeenCalledTimes(1);
-    window.removeEventListener("moroccotech-admin-signed-out", signedOut);
+    window.removeEventListener("polychat-ai-admin-signed-out", signedOut);
   });
 });

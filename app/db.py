@@ -62,7 +62,7 @@ def pool() -> ConnectionPool:
         if found is None:
             found = ConnectionPool(
                 info, min_size=POOL_MIN, max_size=POOL_MAX, configure=_configure,
-                reset=_reset, open=True, name="moroccotech",
+                reset=_reset, open=True, name="polychat-ai",
             )
             _pools[info] = found
     return found

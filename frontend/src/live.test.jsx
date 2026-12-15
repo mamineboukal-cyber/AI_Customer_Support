@@ -6,8 +6,8 @@ import App from "./App";
 import useChat, { MAX_BACKOFF_MS, POLL_FAST_MS, POLL_MS } from "./useChat";
 import STRINGS from "./strings";
 
-const CHAT_KEY = "moroccotech-chat-v1";
-const VISITOR_KEY = "moroccotech-visitor-v1";
+const CHAT_KEY = "polychat-ai-chat-v1";
+const VISITOR_KEY = "polychat-ai-visitor-v1";
 const V = "11111111-1111-4111-8111-111111111111";
 const S = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const time = "2026-12-09T10:00:00.000Z";
