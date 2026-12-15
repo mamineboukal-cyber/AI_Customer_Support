@@ -2,12 +2,14 @@
 // while the tab is open and is gone when the browser is closed. api.js sends it with
 // every request; a 401 from the server clears it and tells the AuthGate to show the
 // sign-in page again.
-const KEY = "moroccotech-admin-token";
-export const SIGNED_OUT = "moroccotech-admin-signed-out";
+// Keep sessions opened before the rebrand signed in.
+const OLD_KEY = "moroccotech-admin-token";
+const KEY = "polychat-ai-admin-token";
+export const SIGNED_OUT = "polychat-ai-admin-signed-out";
 
 export function getToken() {
   try {
-    return sessionStorage.getItem(KEY);
+    return sessionStorage.getItem(KEY) ?? sessionStorage.getItem(OLD_KEY);
   } catch {
     return null;
   }
@@ -24,6 +26,7 @@ export function setToken(token) {
 export function signOut() {
   try {
     sessionStorage.removeItem(KEY);
+    sessionStorage.removeItem(OLD_KEY);
   } catch {
     // nothing stored
   }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the whole MoroccoTech app for local development:
+# Start the whole PolyChat AI app for local development:
 #   1. the Postgres + pgvector database (Docker, compose.yaml)
 #   2. the database migrations (alembic upgrade head), the product catalog and the
 #      seed knowledge base (data/knowledge_base)

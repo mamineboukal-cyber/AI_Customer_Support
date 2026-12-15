@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import App from "./App";
 import STRINGS from "./strings";
 
-const VISITOR_KEY = "moroccotech-visitor-v1";
+const VISITOR_KEY = "polychat-ai-visitor-v1";
 const V1 = "11111111-1111-4111-8111-111111111111";
 const V2 = "22222222-2222-4222-8222-222222222222";
 

@@ -1,8 +1,23 @@
-# MoroccoTech AI customer support
+<p align="center">
+  <img src="assets/brand/polychat-logo.svg" width="360" alt="PolyChat AI" />
+</p>
 
-![CI](https://github.com/mamineboukal-cyber/AI_Customer_Support/actions/workflows/ci.yml/badge.svg)
+Multilingual RAG customer support bot, including Moroccan Darija.
 
-An AI support agent for an online electronics store in Morocco. Customers write in
+## Demo
+
+Demo video coming soon.
+
+## Screenshots
+
+- Customer chat page — screenshot coming soon.
+- Admin dashboard — screenshot coming soon.
+
+## About PolyChat AI
+
+MoroccoTech is the fictional Moroccan electronics store used to test the bot.
+
+Customers write in
 English, French, Arabic or Darija (in Arabic or Latin letters); the agent answers from
 the store's own data, asks the team when the data has no answer, and hands angry
 customers to a person. An admin dashboard lets the team answer, edit the knowledge base
@@ -24,14 +39,6 @@ and read weekly reports.
 - **Production basics**: admin sign-in (JWT), rate limits, a deadline per reply,
   personal details masked before the model, Docker Compose, CI running 1,042 Python
   tests and 295 React tests (see [Tests and CI](#tests-and-ci) for how they are counted).
-
-## Demo
-
-https://github.com/user-attachments/assets/09c097ef-6bad-4d6d-bc8a-2aa16d50b644
-
-*Chat with the Zelli assistant, the knowledge base, conversations, settings and the weekly reports, recorded end to end (3:11).*
-
-Or run it yourself: `docker compose up --build` and the two pages below show it live.
 
 ## Architecture
 

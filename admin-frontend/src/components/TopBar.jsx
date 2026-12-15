@@ -22,6 +22,7 @@ export default function TopBar({ slotRef, menuOpen = false, onMenu }) {
       >
         <Icon name="menu" size={22} />
       </button>
+      <img className="topbar__logo" src="/brand/polychat-logo.svg" alt={STRINGS.appName} />
       <div className="topbar__title" ref={slotRef} />
       <div className="topbar__user">
         <span className="avatar" role="img" aria-label={STRINGS.topbar.accountLabel} title={STRINGS.topbar.accountLabel}>

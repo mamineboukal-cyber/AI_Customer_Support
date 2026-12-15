@@ -10,7 +10,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
+  font-family: var(--brand-font);
 }
 
 h1,
@@ -29,7 +29,7 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid var(--blue);
+  outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -106,12 +106,14 @@ button:disabled {
   min-inline-size: 0;
 }
 
-.chat-header h1 {
-  font-size: 1.05rem;
+.chat-header h1 img {
+  display: block;
+  inline-size: min(185px, 100%);
+  block-size: auto;
 }
 
 .chat-header p {
-  color: var(--muted);
+  color: var(--primary);
   font-size: 0.85rem;
 }
 
@@ -119,9 +121,10 @@ button:disabled {
   border: none;
   border-radius: 999px;
   padding: 8px 14px;
-  background: var(--lavender);
-  color: var(--purple-deep);
+  background: var(--primary);
+  color: var(--on-purple);
   font-weight: 600;
+  flex-shrink: 0;
 }
 
 .message-scroll {
@@ -170,13 +173,13 @@ button:disabled {
 
 .message-user .bubble {
   background: var(--user-bubble);
-  color: var(--on-purple);
+  color: var(--dark);
   border-end-end-radius: 6px;
 }
 
 .message-bot .bubble {
   background: var(--bot-bubble);
-  color: var(--text);
+  color: var(--on-purple);
   border-end-start-radius: 6px;
 }
 
@@ -240,6 +243,7 @@ button:disabled {
 
 .message-bot[data-kind="handoff"] .bubble {
   background: var(--sky);
+  color: var(--dark);
   border-inline-start: 4px solid var(--blue);
 }
 
@@ -286,7 +290,7 @@ button:disabled {
   padding: 10px 14px;
   border-radius: var(--radius-bubble);
   background: var(--bot-bubble);
-  color: var(--muted);
+  color: var(--on-purple);
   font-size: 0.85rem;
 }
 
@@ -299,7 +303,7 @@ button:disabled {
   inline-size: 6px;
   block-size: 6px;
   border-radius: 50%;
-  background: var(--purple);
+  background: currentColor;
 }
 
 /* ---------- Composer ---------- */
@@ -371,7 +375,7 @@ button:disabled {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  background: linear-gradient(135deg, var(--purple), var(--blue));
+  background: linear-gradient(135deg, var(--purple), var(--purple-deep));
   color: var(--on-purple);
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, test, vi, afterEach } from "vitest";
 import { clearChat, loadChat, loadVisitorId, saveChat, saveVisitorId } from "./storage";
 
-const KEY = "moroccotech-chat-v1";
+const KEY = "polychat-ai-chat-v1";
 const chat = {
   sessionId: "abc",
   messages: [{ id: "1", role: "bot", text: "Hi", time: "2026-11-27T10:00:00.000Z" }],
@@ -82,7 +82,7 @@ describe("storage", () => {
 });
 
 describe("visitor id storage", () => {
-  const VISITOR_KEY = "moroccotech-visitor-v1";
+  const VISITOR_KEY = "polychat-ai-visitor-v1";
   const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
   test("save then load gives the id back", () => {

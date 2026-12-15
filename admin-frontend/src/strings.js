@@ -8,9 +8,8 @@ const STRINGS = {
   locale: "en",
   dir: "ltr",
 
-  appName: "MoroccoTech",
+  appName: "PolyChat AI",
   appSubtitle: "Admin",
-  documentTitle: (section) => `${section} · MoroccoTech Admin`,
 
   nav: {
     label: "Sections",
@@ -523,7 +522,7 @@ const STRINGS = {
 
   home: {
     greeting: { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening" },
-    bannerText: "Here is how the MoroccoTech support chat is doing.",
+    bannerText: "Here is how the PolyChat AI support chat is doing.",
     bannerDay: (day) => `Today is ${day} in Casablanca.`,
     bannerWaiting: (n) =>
       n === 0

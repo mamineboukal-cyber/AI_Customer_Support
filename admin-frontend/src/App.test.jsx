@@ -29,7 +29,7 @@ describe("App shell", () => {
   it("opens Home at / with its title, and no section is Coming soon", () => {
     renderAt("/");
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
-    expect(document.title).toBe("Home · MoroccoTech Admin");
+    expect(screen.getByRole("img", { name: "PolyChat AI" })).toBeVisible();
     expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
   });
 

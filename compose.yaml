@@ -1,12 +1,13 @@
-# MoroccoTech in containers. Credentials and ports come from .env (see .env.example).
+# PolyChat AI in containers. Credentials and ports come from .env (see .env.example).
 #   docker compose up --build    the whole app: chat on :8080, admin on :8081, API on :8000
 #   docker compose up -d db      only the database (what start.sh uses for local development)
+# Keep the project namespace so existing pgdata and hf-cache volumes are reused.
 name: moroccotech
 
 services:
   db:
     image: pgvector/pgvector:pg16
-    container_name: moroccotech_pg
+    container_name: polychat-ai_pg
     environment:
       POSTGRES_DB: ${DATABASE_NAME:?set DATABASE_NAME in .env}
       POSTGRES_USER: ${DATABASE_USER:?set DATABASE_USER in .env}
