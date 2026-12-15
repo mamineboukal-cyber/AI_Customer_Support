@@ -5,7 +5,6 @@ import useRequest from "../useRequest";
 import Badge from "./Badge";
 import RequestStatus from "./RequestStatus";
 import EmptyState from "./EmptyState";
-import Icon from "./Icon";
 
 const T = STRINGS.home;
 const SHOWN = 5;
@@ -17,7 +16,7 @@ export default function NeedsAttention() {
 
   return (
     <section className="card" aria-labelledby="attention-title" aria-busy={request.loading}>
-      <h2 className="card__title" id="attention-title">{T.attentionTitle}</h2>
+      <h2 className="card__title" id="attention-title">Waiting questions</h2>
       <RequestStatus request={request} loadingText={T.attentionLoading} errorText={T.attentionError} />
       {questions && questions.length === 0 && (
         <EmptyState icon="check">
@@ -33,7 +32,6 @@ export default function NeedsAttention() {
                 <span className="dot dot--warning" aria-hidden="true" />
                 <Link className="row-list__link" to={`/inquiries/${q.id}`}>{q.topic}</Link>
                 <Badge tone="warning">{T.waitingBadge(q.waiting)}</Badge>
-                <span className="row-list__chevron"><Icon name="chevron" size={18} /></span>
               </li>
             ))}
           </ul>
