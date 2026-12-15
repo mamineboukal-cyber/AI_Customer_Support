@@ -183,41 +183,50 @@ def conversation_detail(conversation_id: int):
     }
 
 
-def list_conversations(mode, limit: int, offset: int) -> dict:
-    """Conversations by effective mode (None = every mode), newest activity first (last
-    message, else the start; for every filter). `total` counts the filter; `waiting_human`
-    counts every effectively waiting conversation whatever the filter. Each entry carries
-    the stored mode_updated_at."""
+def list_conversations(mode, limit: int, offset: int, search: str = "") -> dict:
+    """Waiting first, then latest activity. A team reply clears pending customer
+    messages globally. The inbox also tracks the last customer message seen in
+    this browser, so simply reading a thread never writes to the database.
+    """
     with _connect() as conn:
         rows = conn.execute(
             f"""
-            WITH conv AS ({_PER_CONVERSATION})
-            SELECT conv.id, conv.visitor_id, conv.mode, c.mode_updated_at, conv.messages,
-                   coalesce(conv.last_message, conv.created_at) AS last_message_at,
+            WITH activity AS (
+                SELECT c.id, c.visitor_id, {_EFFECTIVE_MODE} AS mode, c.mode_updated_at,
+                       count(m.id) AS messages, coalesce(max(m.created_at), c.started_at) AS last_message_at,
+                       max(m.id) FILTER (WHERE m.role = 'user') AS customer_id,
+                       max(m.id) FILTER (WHERE m.by_admin) AS admin_id,
+                       %(search)s = '' OR bool_or(strpos(lower(m.content), lower(%(search)s)) > 0) AS found
+                FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id
+                GROUP BY c.id
+            ), filtered AS (
+                SELECT * FROM activity
+                WHERE found AND (%(mode)s::text IS NULL OR mode = %(mode)s)
+            ), page AS (
+                SELECT * FROM filtered
+                ORDER BY (mode = 'waiting_human') DESC, last_message_at DESC, id DESC
+                LIMIT %(limit)s OFFSET %(offset)s
+            )
+            SELECT (SELECT count(*) FROM filtered),
+                   (SELECT count(*) FROM activity WHERE mode = 'waiting_human'),
+                   p.id, p.visitor_id, p.mode, p.mode_updated_at, p.messages, p.last_message_at,
                    (SELECT left(m.content, {PREVIEW_CHARS}) FROM messages m
-                    WHERE m.conversation_id = conv.id AND m.role = 'user'
-                    ORDER BY m.id LIMIT 1) AS preview
-            FROM conv JOIN conversations c ON c.id = conv.id
-            WHERE %(mode)s::text IS NULL OR conv.mode = %(mode)s
-            ORDER BY last_message_at DESC, conv.id DESC
-            LIMIT %(limit)s OFFSET %(offset)s
+                    WHERE m.conversation_id = p.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1),
+                   p.customer_id, coalesce(p.customer_id > coalesce(p.admin_id, 0), false)
+            FROM (VALUES (1)) AS anchor(n) LEFT JOIN page p ON true
+            ORDER BY (p.mode = 'waiting_human') DESC, p.last_message_at DESC, p.id DESC
             """,
-            {**_MODE_PARAMS, "mode": mode, "limit": limit, "offset": offset},
+            {**_MODE_PARAMS, "mode": mode, "limit": limit, "offset": offset, "search": search},
         ).fetchall()
-        total, waiting = conn.execute(
-            f"""
-            WITH conv AS ({_PER_CONVERSATION})
-            SELECT count(*) FILTER (WHERE %(mode)s::text IS NULL OR mode = %(mode)s),
-                   count(*) FILTER (WHERE mode = 'waiting_human')
-            FROM conv
-            """,
-            {**_MODE_PARAMS, "mode": mode},
-        ).fetchone()
+    # The outer join preserves both counts even on an empty page.
+    total, waiting = rows[0][:2]
     keys = ("id", "visitor_id", "mode", "mode_updated_at", "messages", "last_message_at",
-            "preview")
+            "preview", "last_customer_id", "unread")
     conversations = []
     for row in rows:
-        entry = dict(zip(keys, row, strict=False))
+        if row[2] is None:
+            continue
+        entry = dict(zip(keys, row[2:], strict=True))
         if entry["visitor_id"] is not None:
             entry["visitor_id"] = str(entry["visitor_id"])
         conversations.append(entry)
