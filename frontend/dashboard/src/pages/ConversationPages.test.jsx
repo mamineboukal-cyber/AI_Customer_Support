@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { json, renderRoute, server } from "../test-utils";
@@ -81,18 +81,39 @@ describe("conversation view", () => {
     renderRoute("/conversations/40");
     expect(await screen.findByRole("link", { name: "do you sell ps5" })).toHaveAttribute("href", "/inquiries/7");
     expect(screen.getByText("Waiting")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: VID })).toHaveAttribute("href", `/conversations/visitors/${VID}`);
-    expect(screen.getByRole("link", { name: "← This visitor's conversations" })).toBeInTheDocument();
-    const main = screen.getByRole("main");
-    // only the reply box's Send (this fixture has no mode)
-    expect(within(main).getAllByRole("button").map((b) => b.textContent)).toEqual(["Send"]);
+    const context = screen.getByRole("complementary", { name: "Conversation context" });
+    expect(within(context).getByRole("link", { name: "All activity of this visitor" })).toHaveAttribute("href", `/conversations/visitors/${VID}`);
+    expect(within(context).getByText("Last handoff").nextElementSibling).toHaveTextContent(formatDate(DETAIL.messages[3].created_at));
+    expect(screen.queryByRole("button", { name: "Return to bot" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
   });
 
   it("links a conversation without a visitor to that group", async () => {
     server({ "GET /admin/conversations/40": [json(200, { ...DETAIL, visitor_id: null, inquiries: [] })] });
     renderRoute("/conversations/40");
-    expect(await screen.findByRole("link", { name: "No visitor" })).toHaveAttribute("href", "/conversations/visitors/null");
+    expect(await screen.findByRole("link", { name: "All conversations without a visitor" })).toHaveAttribute("href", "/conversations/visitors/null");
     expect(screen.getByText("None.")).toBeInTheDocument();
+  });
+
+  it("opens the mobile context as a drawer and returns to the filtered inbox", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    server({
+      "GET /admin/conversations/40": [json(200, DETAIL)],
+      "GET /admin/conversations?mode=human&limit=20&offset=0": [json(200, { total: 0, conversations: [] })],
+    });
+    const { router } = renderRoute("/conversations/40?mode=human");
+    const button = await screen.findByRole("button", { name: "Context" });
+    const drawer = document.querySelector("dialog");
+    // jsdom does not implement all native dialog methods.
+    drawer.showModal = () => drawer.setAttribute("open", "");
+    drawer.close = () => drawer.removeAttribute("open");
+    await userEvent.click(button);
+    expect(screen.getByRole("dialog", { name: "Conversation context" })).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Close context" }));
+    expect(drawer).not.toHaveAttribute("open");
+    await userEvent.click(screen.getByRole("link", { name: "Back to conversations" }));
+    expect(router.state.location.pathname).toBe("/conversations");
+    expect(router.state.location.search).toBe("?mode=human");
   });
 
   it("shows the server's 404 text and retries", async () => {
@@ -111,7 +132,7 @@ describe("conversation view", () => {
       [`GET /admin/visitors/${VID}/conversations`]: [json(200, { visitor_id: VID, total: 1, conversations: [CONV] })],
       "GET /admin/conversations/40": [json(200, DETAIL)],
     });
-    const { router } = renderRoute("/conversations");
+    const { router } = renderRoute("/conversations/visitors");
     await userEvent.click(await screen.findByRole("link", { name: "6f1c2a3b" }));
     await userEvent.click(await screen.findByRole("link", { name: "Conversation 40" }));
     expect(await screen.findByRole("heading", { name: "Messages (4)" })).toBeInTheDocument();

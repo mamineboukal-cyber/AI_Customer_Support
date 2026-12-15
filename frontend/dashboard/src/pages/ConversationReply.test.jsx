@@ -37,11 +37,20 @@ describe("reply box", () => {
     expect(send).toBeDisabled();
     await userEvent.type(box, "Hi there");
     expect(screen.getByText("8 / 2000")).toBeInTheDocument();
-    expect(screen.getByText("Waiting for a human")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for a human", { selector: ".inbox-head .badge" })).toBeInTheDocument();
     await userEvent.click(send);
     expect(await screen.findByText("Hi there", { selector: "p" })).toBeInTheDocument();
     expect(s.body(SEND)).toEqual({ text: "   Hi there" });
     expect(box).toHaveValue("");
+  });
+
+  it("prepares takeover without sending until the admin submits a reply", async () => {
+    const api = server({ [GET]: [json(200, detail("bot"))] });
+    renderRoute("/conversations/40");
+    await userEvent.click(await screen.findByRole("button", { name: "Take over" }));
+    expect(screen.getByLabelText("Your message")).toHaveFocus();
+    expect(screen.getByText(/Send your first reply to take over/)).toBeVisible();
+    expect(api.calls.every((call) => call.startsWith("GET "))).toBe(true);
   });
 
   it("keeps the text and shows the server's detail on error", async () => {
