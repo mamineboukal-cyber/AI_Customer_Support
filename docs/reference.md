@@ -294,9 +294,9 @@ stored in LangSmith: keep it off for real customers unless that is acceptable. I
 LangSmith cannot be reached, the bot still answers; only the trace is lost. A RAGAS run
 with tracing on traces the 50 answers too, so each score can be checked against its trace.
 
-## Customer chat page (`frontend/`)
+## Customer chat page (`frontend/chat/`)
 
-A React page (Vite). `cd frontend && npm ci`, then `npm run dev` (port 5173; `/chat`
+A React page (Vite). `cd frontend/chat && npm ci`, then `npm run dev` (port 5173; `/chat`
 and `/settings` are forwarded to the API on port `API_PORT`, 8000 by default), `npm test`
 and `npm run build`.
 
@@ -321,9 +321,9 @@ and `npm run build`.
   stays enabled, and a server without `mode` behaves as before.
 
 
-## Admin dashboard (`admin-frontend/`)
+## Admin dashboard (`frontend/dashboard/`)
 
-A separate React app (Vite, same tooling and tests as `frontend/`), with seven sections:
+A separate React app (Vite, same tooling and tests as `frontend/chat/`), with seven sections:
 
 - **Home**: read only. Today's numbers from `GET /admin/stats` ("today" is the
   Casablanca day), the questions with the most customers waiting, the latest
@@ -381,7 +381,7 @@ A separate React app (Vite, same tooling and tests as `frontend/`), with seven s
   is no button: the report is made automatically (see Weekly report).
 
 1. Start the API on the loopback address: `uvicorn app.main:app --host 127.0.0.1 --port 8000`
-2. `cd admin-frontend && npm ci`, then `npm run dev` and open http://localhost:5174
+2. `cd frontend/dashboard && npm ci`, then `npm run dev` and open http://localhost:5174
 
 `npm test` runs the tests (fetch is mocked, no server needed) and `npm run build`
 builds `dist/`.
@@ -397,16 +397,14 @@ the name and password are `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env`. The
 is kept in `sessionStorage` (gone when the browser closes) and sent with every request
 (`src/api.js`); a 401 brings the sign-in page back, and **Sign out** is in the top bar.
 
-Every visible text is in `admin-frontend/src/strings.js`, and every request goes
-through `admin-frontend/src/api.js`.
+Every visible text is in `frontend/dashboard/src/strings.js`, and every request goes
+through `frontend/dashboard/src/api.js`.
 
 ### Design tokens
 
-Both pages use the palette and font stack in `assets/brand/theme.css`. After editing
-the theme or logos, copy `assets/brand/` into each frontend's `public/brand/`
-directory so each Docker build has its own static files.
+Both Vite apps serve the same logos and design tokens from `frontend/shared/public/brand/`. Build each Dockerfile with `frontend/` as its context.
 
-Dashboard variables in `admin-frontend/src/styles.css` include
+Dashboard variables in `frontend/dashboard/src/styles.css` include
 `--c-navy-900` (sidebar), `--c-blue-600` (the accent: primary buttons, the active
 section, focus rings, chart bars), `--c-page` (page background), `--c-text` /
 `--c-text-2` / `--c-text-3` (text, from strongest to lightest), and the status pairs

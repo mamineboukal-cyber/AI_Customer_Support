@@ -52,7 +52,7 @@ def test_start_sh_starts_the_api_on_api_port():
     assert "--port 8000" not in script
 
 
-@pytest.mark.parametrize("app", ["frontend", "admin-frontend"])
+@pytest.mark.parametrize("app", ["frontend/chat", "frontend/dashboard"])
 def test_both_vite_configs_forward_to_api_port_with_8000_as_default(app):
     config = (ROOT / app / "vite.config.js").read_text(encoding="utf-8")
     assert 'process.env.API_PORT || "8000"' in config

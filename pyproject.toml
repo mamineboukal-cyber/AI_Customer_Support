@@ -2,7 +2,7 @@
 [tool.ruff]
 target-version = "py313"
 line-length = 100
-extend-exclude = ["admin-frontend", "frontend"]
+extend-exclude = ["frontend"]
 
 [tool.ruff.lint]
 # pyflakes, the pycodestyle errors, import order, bugbear and pyupgrade

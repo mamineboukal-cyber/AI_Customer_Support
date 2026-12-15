@@ -1,0 +1,57 @@
+/* PolyChat interface primitives shared by both Vite entry points. */
+:root {
+  --brand-font: "Inter", "Segoe UI", sans-serif;
+  --light: #f6f6f8;
+  --surface: #fff;
+  --subtle: #f2f2f5;
+  --divider: #e1e1e7;
+  --dark: #22222a;
+  --body-text: #494953;
+  --caption: #666672;
+  --primary: #6934ce;
+  --primary-hover: #5225aa;
+  --selection: #f0ebfc;
+  --secondary: #117866;
+  --accent: #b05d10;
+  --control-radius: 8px;
+  --panel-radius: 16px;
+  --panel-shadow: 0 2px 4px rgb(20 20 30 / 4%);
+  --feedback: 140ms ease-out;
+  font-variant-numeric: tabular-nums;
+}
+button, a {
+  transition: background-color var(--feedback), color var(--feedback), border-color var(--feedback);
+}
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+button svg, nav svg { flex-shrink: 0; }
+h1, h2, h3, strong, b { font-weight: 600; }
+
+/* Keep sender identity consistent in the inbox, chat and settings preview. */
+.bubble, .message__text, .chat-mock__bubble {
+  padding: 12px 16px;
+  border-radius: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message-user .bubble, .message--user .message__text {
+  background: var(--primary);
+  color: white;
+  border-end-end-radius: 4px;
+}
+.message-bot .bubble, .message--assistant .message__text, .chat-mock__bubble {
+  background: var(--subtle);
+  color: var(--dark);
+  border-end-start-radius: 4px;
+}
+.message-meta, .message__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--caption);
+  font-size: .8125rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
