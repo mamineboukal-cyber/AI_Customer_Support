@@ -24,9 +24,9 @@ export const routes = [
       { path: "inquiries", element: <InquiriesPage /> },
       { path: "inquiries/:id", element: <InquiryPage /> },
       { path: "knowledge-gaps", element: <KnowledgeGapsPage /> },
-      { path: "conversations", element: <VisitorsPage /> },
+      { path: "conversations/visitors", element: <VisitorsPage /> },
       { path: "conversations/visitors/:visitorId", element: <VisitorPage /> },
-      { path: "conversations/:id", element: <ConversationPage /> },
+      { path: "conversations/:id?", element: <ConversationPage /> },
       // the documents, then the admin answers saved to the knowledge base (own requests)
       {
         path: "documents",

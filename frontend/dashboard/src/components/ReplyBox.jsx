@@ -9,7 +9,7 @@ export const REPLY_MAX_LENGTH = 2000; // the server's limit for a message
 
 // A message to the customer, sent as the support team. No confirmation. The text stays
 // when the server refuses it; on success it is cleared and `onSent` reloads the page.
-export default function ReplyBox({ conversationId, onSent }) {
+export default function ReplyBox({ conversationId, onSent, inputRef }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
@@ -42,9 +42,9 @@ export default function ReplyBox({ conversationId, onSent }) {
     <section className="card answer" aria-labelledby="reply-title">
       <h2 className="card__title" id="reply-title">{T.replyTitle}</h2>
       <label htmlFor={fieldId} className="field__label">{T.replyLabel}</label>
-      <p className="muted small">{T.replyHint}</p>
+      <p className="muted small" title={T.replyHint}>Sending a reply pauses the bot for up to 30 minutes.</p>
       <div className="reply-field">
-        <textarea dir="auto" id={fieldId} rows={3} value={text} onChange={(e) => setText(e.target.value)} disabled={sending} />
+        <textarea ref={inputRef} placeholder="Reply as the support team" dir="auto" id={fieldId} rows={3} value={text} onChange={(e) => setText(e.target.value)} disabled={sending} />
         <div className="field__foot">
         <span className={over ? "counter counter--over" : "counter"} aria-live="polite">
           {T.replyCounter(n, REPLY_MAX_LENGTH)}
