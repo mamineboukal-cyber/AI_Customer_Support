@@ -101,7 +101,7 @@ log "Loading the seed knowledge base (data/knowledge_base; unchanged files are s
 log "Rebuilding the chunks an upgrade left stale (usually none)..."
 "$PYTHON" -m app.ingestion.ingest refresh
 
-for app in frontend admin-frontend; do
+for app in frontend/chat frontend/dashboard; do
   if [ ! -d "$app/node_modules" ]; then
     log "Installing $app packages (first run only)..."
     (cd "$app" && npm ci)
@@ -113,11 +113,11 @@ log "Starting the API on http://127.0.0.1:$API_PORT ..."
 PIDS+=($!)
 
 log "Starting the chat page on http://localhost:5173 ..."
-(cd frontend && npm run dev) &
+(cd frontend/chat && npm run dev) &
 PIDS+=($!)
 
 log "Starting the admin dashboard on http://localhost:5174 ..."
-(cd admin-frontend && npm run dev) &
+(cd frontend/dashboard && npm run dev) &
 PIDS+=($!)
 
 log "All running. Press Ctrl+C to stop everything."

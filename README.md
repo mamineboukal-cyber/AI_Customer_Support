@@ -300,8 +300,9 @@ migrations/             Alembic, the only source of the schema
 data/knowledge_base/    the seed knowledge base: the store's policies (20 Markdown documents and 2 PDFs)
 data/catalog/           products.csv (104 products, prices in MAD, stock)
 evaluation/             RAGAS set and runner, embedding benchmark
-frontend/               customer chat (React, Vite)
-admin-frontend/         admin dashboard (React, Vite)
+frontend/chat/          customer chat (React, Vite)
+frontend/dashboard/     admin dashboard (React, Vite)
+frontend/shared/        shared icons, brand assets and interface styles
 tests/                  pytest: API, agent, attacks, schema, security
 ```
 
@@ -319,7 +320,7 @@ How many (2026-12-12, this branch):
   deselected)`. CI runs the 1,042; the 51 deselected are the `live` tests
   (`pytest.ini` excludes them), which call the real Gemini and never run in CI. A
   parametrized test counts once per parameter set, as pytest counts it.
-- React: `npx vitest run` reports 179 tests in `admin-frontend` and 116 in `frontend`.
+- React: `npx vitest run` reports 179 tests in `frontend/dashboard` and 116 in `frontend/chat`.
 
 ## More
 

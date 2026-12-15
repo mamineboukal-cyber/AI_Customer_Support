@@ -45,14 +45,18 @@ services:
     restart: unless-stopped
 
   chat:
-    build: frontend
+    build:
+      context: frontend
+      dockerfile: chat/Dockerfile
     depends_on: [api]
     ports:
       - "127.0.0.1:8080:80"
     restart: unless-stopped
 
   admin:
-    build: admin-frontend
+    build:
+      context: frontend
+      dockerfile: dashboard/Dockerfile
     depends_on: [api]
     ports:
       - "127.0.0.1:8081:80"
