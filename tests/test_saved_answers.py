@@ -15,12 +15,11 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import admin_data
 from app.main import app
-from app.rag import admin_answers, saved_answers
-from app.rag.inquiries import record_inquiry
 from app.retrieval import search as search_module
 from app.retrieval.embeddings import MODEL_NAME
+from app.services import admin_answers, dashboard, saved_answers
+from app.services.inquiries import record_inquiry
 from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
     ADMIN_ANSWER,
     ASKED,
@@ -471,7 +470,7 @@ def test_documents_routes_ignore_saved_answers(memory_db, saved):
     docs = client.get("/admin/documents").json()["documents"]
     assert [(d["id"], d["chunks"]) for d in docs] == [(document_id, 2)]
     assert client.get("/admin/stats").json()["documents"] == 1
-    assert admin_data.list_documents()[0]["chunks"] == 2
+    assert dashboard.list_documents()[0]["chunks"] == 2
 
     assert client.delete(f"/admin/documents/{document_id}").status_code == 204
     assert client.get("/admin/documents").json()["documents"] == []

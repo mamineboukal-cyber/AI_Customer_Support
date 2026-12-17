@@ -40,7 +40,7 @@ def test_a_missing_env_file_is_not_an_error(tmp_path):
 
 
 def test_importing_app_db_alone_reads_the_env_file(tmp_path):
-    """What `python -m app.catalog` does: only app.core.db is imported. A copy of the package
+    """What `python -m app.services.catalog` does: only app.core.db is imported. A copy of the package
     next to a .env of its own proves the import reads it (a fresh interpreter run
     from that folder, so nothing was loaded before)."""
     package = tmp_path / "app"

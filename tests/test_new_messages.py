@@ -9,10 +9,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.rag.answer as rag
-from app import settings
 from app.main import MESSAGES_PER_CALL, app
-from app.rag.admin_answers import answer_inquiry
-from app.settings import SETTINGS
+from app.services import settings
+from app.services.admin_answers import answer_inquiry
+from app.services.settings import SETTINGS
 from tests.test_settings import reset
 
 client = TestClient(app)
@@ -212,10 +212,10 @@ def test_reading_never_writes(chat_data):
 
 
 def test_the_connection_is_read_only(chat_data, monkeypatch):
-    from app.rag import memory
+    from app.services import conversations
 
     seen = []
-    real = memory._connect
+    real = conversations.connect
 
     @contextmanager
     def spy():
@@ -224,7 +224,7 @@ def test_the_connection_is_read_only(chat_data, monkeypatch):
             # read while the connection is still ours: the pool resets it afterwards
             seen.append(conn.read_only)
 
-    monkeypatch.setattr(memory, "_connect", spy)
+    monkeypatch.setattr(conversations, "connect", spy)
     get(chat_data.session, chat_data.visitor)
 
     assert seen == [True]
@@ -326,7 +326,7 @@ def test_without_a_readable_settings_table_the_defaults_are_used(model, monkeypa
     def broken():
         raise psycopg.OperationalError("relation settings does not exist")
 
-    monkeypatch.setattr(settings, "_connect", broken)
+    monkeypatch.setattr(settings, "connect", broken)
 
     model("transfer_to_human")
     handoff = rag.respond("i love you")
@@ -412,7 +412,7 @@ def test_polling_after_the_reply_id_shows_only_what_came_later(sdb, model):
 
 
 def test_save_message_returns_the_new_id(sdb):
-    from app.rag.memory import save_message
+    from app.services.conversations import save_message
 
     cid, _, _ = new_conversation(sdb, new_visitor(sdb))
     first = save_message(cid, "user", "a")

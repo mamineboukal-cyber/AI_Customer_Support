@@ -1,16 +1,11 @@
 from dotenv import load_dotenv
 
 from app.core.db import connect
-from app.rag.handoff import effective_mode
+from app.services.handoff import effective_mode
 
 load_dotenv()
 
 HISTORY_LIMIT = 6
-
-# `with _connect() as conn:` is one transaction on a pooled connection (app/core/db.py). The
-# other modules import this name, so tests can replace it in one place per module.
-_connect = connect
-
 
 def _visitor(conn, visitor_id):
     """The id of an existing visitor, else of a new one. An unknown id is never
@@ -34,7 +29,7 @@ def open_conversation(session_id=None, visitor_id=None):
     - Missing or unknown session_id: a new conversation, linked to the visitor sent
       if it exists, else to a new visitor.
     Unknown ids are never reused: the database creates every id."""
-    with _connect() as conn:
+    with connect() as conn:
         if session_id is not None:
             row = conn.execute(
                 "SELECT id, session_id, visitor_id FROM conversations WHERE session_id = %s "
@@ -64,7 +59,7 @@ def session_owner(session_id):
     request from a customer page: there the visitor id must come from the page."""
     if session_id is None:
         return None
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             "SELECT visitor_id FROM conversations WHERE session_id = %s", (session_id,)
         ).fetchone()
@@ -81,7 +76,7 @@ def get_or_create_conversation(session_id=None):
 def save_message(conversation_id, role, content, reply_kind=None):
     """Store one message; returns its id. reply_kind is required for assistant
     messages and must be None for the others (enforced by the database)."""
-    with _connect() as conn:
+    with connect() as conn:
         return insert_message(conn, conversation_id, role, content, reply_kind)
 
 
@@ -97,7 +92,7 @@ def insert_message(conn, conversation_id, role, content, reply_kind=None, create
 
 def get_history(conversation_id, limit=HISTORY_LIMIT):
     # newest `limit` messages, returned oldest first
-    with _connect() as conn:
+    with connect() as conn:
         return conn.execute(
             "SELECT role, content FROM ("
             "  SELECT id, role, content FROM messages"
@@ -123,11 +118,11 @@ def messages_after(session_id, visitor_id, after=0, limit=100):
 
 def messages_and_mode(session_id, visitor_id, after=0, limit=100, now=None):
     """messages_after() plus the conversation's mode: (messages, has_more, mode), or
-    None. The mode is the one the customer's next message would meet (app/rag/handoff.py):
+    None. The mode is the one the customer's next message would meet (app/services/handoff.py):
     a waiting_human or human mode that has run out by `now` (None: the database's now())
     is reported as 'bot', although it is only stored as 'bot' at that next message."""
     after = min(after, MESSAGE_ID_MAX)
-    with _connect() as conn:
+    with connect() as conn:
         conn.read_only = True
         owned = conn.execute(
             "SELECT id, mode, mode_updated_at, COALESCE(%s::timestamptz, now()) "
@@ -170,7 +165,7 @@ def rate_message(session_id, visitor_id, message_id, rating):
     if not 0 < message_id <= MESSAGE_ID_MAX:
         return NOT_RATABLE
     value = None if rating is None else RATINGS[rating]
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             "UPDATE messages m SET rating = %s, "
             "rated_at = CASE WHEN %s::smallint IS NULL THEN NULL ELSE now() END "

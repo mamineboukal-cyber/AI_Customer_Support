@@ -1,4 +1,4 @@
-"""Knowledge gaps (app/knowledge_gaps.py, GET /admin/knowledge-gaps): the questions
+"""Knowledge gaps (app/services/knowledge_gaps.py, GET /admin/knowledge-gaps): the questions
 the bot could not answer, from inquiries and thumbs-down replies (a handoff alone is
 not a gap), grouped by topic. Throwaway test DB (conftest.py); a fake embedder, no model."""
 from datetime import UTC, datetime, timedelta
@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from app import knowledge_gaps as gaps_module
-from app.knowledge_gaps import group_by_meaning, group_by_text, knowledge_gaps
 from app.main import app
+from app.services import knowledge_gaps as gaps_module
+from app.services.knowledge_gaps import group_by_meaning, group_by_text, knowledge_gaps
 
 client = TestClient(app)
 NOW = datetime.now(UTC)

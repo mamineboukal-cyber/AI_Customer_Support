@@ -44,7 +44,7 @@ def document_sources(query, documents):
 
 
 def product_sources(query, products):
-    """Sources of one catalog lookup: the products found (app.catalog.Product)."""
+    """Sources of one catalog lookup: the products found (app.services.catalog.Product)."""
     return [
         {"kind": "product", "name": f"{p.name} ({p.sku})", "content": p.text(),
          "query": query, "score": None, "similarity": None, "chunk_id": None}

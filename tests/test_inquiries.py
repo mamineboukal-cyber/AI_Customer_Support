@@ -7,10 +7,10 @@ import pytest
 from google.genai import types
 
 import app.rag.answer as rag
-from app.rag import inquiries
-from app.rag.inquiries import normalize_question
-from app.rag.memory import get_or_create_conversation
-from app.settings import SETTINGS, STORE_KEYS
+from app.services import inquiries
+from app.services.conversations import get_or_create_conversation
+from app.services.inquiries import normalize_question
+from app.services.settings import SETTINGS, STORE_KEYS
 
 STORE_FACTS = {k: SETTINGS[k].default for k in STORE_KEYS}
 HANDOFF_TEXT = SETTINGS["handoff_notice"].default

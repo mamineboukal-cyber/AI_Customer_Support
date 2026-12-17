@@ -17,7 +17,7 @@ from google.genai import types
 
 import app.rag.answer as rag
 from app.main import app
-from app.rag.admin_answers import compose_reply
+from app.services.admin_answers import compose_reply
 
 client = TestClient(app)
 

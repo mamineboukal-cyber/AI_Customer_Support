@@ -8,9 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.rag.answer as rag
-from app.knowledge_gaps import knowledge_gaps
 from app.main import app
-from app.settings import SETTINGS, assistant_block
+from app.services.knowledge_gaps import knowledge_gaps
+from app.services.settings import SETTINGS, assistant_block
 from tests.test_settings import reset
 
 client = TestClient(app)

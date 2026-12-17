@@ -19,7 +19,7 @@ The ledger row goes to 'reviewed' (not 'resolved': that needs an approved answer
 row that is already 'resolved' or 'ignored' is left as it is.
 
 With save_to_knowledge the admin answer is also saved as knowledge for later customers
-(app/rag/saved_answers.py): approved_answer, status 'resolved' and one searchable
+(app/services/saved_answers.py): approved_answer, status 'resolved' and one searchable
 chunk. It is saved only when the model judged that it covers the question for at
 least one waiting customer (a reply was written for them); otherwise saving is
 skipped and the result says why (save_skipped_reason): every reply was "not covered",
@@ -37,9 +37,10 @@ from datetime import datetime
 
 from google.genai import types
 
+from app.core.db import connect
 from app.core.plain_text import plain_text
-from app.rag import saved_answers
-from app.rag.memory import HISTORY_LIMIT, _connect, get_history
+from app.services import saved_answers
+from app.services.conversations import HISTORY_LIMIT, get_history
 
 REPLY_INSTRUCTION = """You write one message from MoroccoTech's customer support (an electronics store in Morocco) to a customer.
 Earlier the customer asked something we could not answer, and we promised to come back. A store admin has now given the answer.
@@ -119,7 +120,7 @@ class Delivery:
 
 def list_waiting():
     """Every waiting inquiry, oldest first."""
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             "SELECT i.id, q.id, q.question, q.frequency, i.conversation_id, i.created_at "
             "FROM admin_inquiries i JOIN unanswered_questions q "
@@ -162,7 +163,7 @@ def compose_reply(history, topic, admin_answer):
 def _store(inquiry_id, conversation_id, admin_answer, reply, error=None):
     """One transaction. Returns False if the inquiry is no longer waiting.
     `error` is why an undelivered reply (reply None) was not sent (migration 0007)."""
-    with _connect() as conn:
+    with connect() as conn:
         if reply is None:
             row = conn.execute(
                 "UPDATE admin_inquiries SET status = 'answered', admin_answer = %s, "
@@ -238,7 +239,7 @@ def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
             to_save = saved_answers.clean(admin_answer)
         except saved_answers.SavedAnswerError as e:
             raise AdminAnswerError(str(e), "invalid") from e
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             "SELECT question FROM unanswered_questions WHERE id = %s", (ledger_id,)
         ).fetchone()
@@ -260,7 +261,7 @@ def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
 
     # 2. one transaction: the ledger status and, if decided, the saved answer
     save, skipped_reason = _save_decision(composed) if to_save is not None else (False, None)
-    with _connect() as conn:
+    with connect() as conn:
         conn.execute("SELECT 1 FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,))
         conn.execute(
             "UPDATE unanswered_questions SET status = 'reviewed', reviewed_at = now() "
@@ -305,7 +306,7 @@ def list_questions(include_all=False):
     first_asked is when the ledger row was created (the first customer); last_asked is
     the newest inquiry. A customer who asks an ignored question gets no inquiry (see
     record_inquiry), so they do not move last_asked."""
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             f"SELECT {_QUESTION_COLUMNS} "
             "FROM unanswered_questions q "
@@ -370,7 +371,7 @@ def question_detail(ledger_id):
     each with the last messages of its conversation. None for an unknown id."""
     if not 0 < ledger_id <= LEDGER_ID_MAX:
         return None
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             f"SELECT {_QUESTION_COLUMNS}, q.approved_answer, q.reviewed_at "
             "FROM unanswered_questions q "
@@ -432,7 +433,7 @@ def set_question_status(ledger_id, status):
         raise AdminAnswerError(f"status must be one of: {', '.join(TRANSITIONS)}", "invalid")
     if not 0 < ledger_id <= LEDGER_ID_MAX:
         raise AdminAnswerError(f"ledger question {ledger_id} does not exist", "not_found")
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             "SELECT status FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,)
         ).fetchone()
@@ -467,7 +468,7 @@ def requeue_undelivered(ledger_id):
     Returns the re-queued inquiry ids."""
     if not 0 < ledger_id <= LEDGER_ID_MAX:
         raise AdminAnswerError(f"ledger question {ledger_id} does not exist", "not_found")
-    with _connect() as conn:
+    with connect() as conn:
         if conn.execute(
             "SELECT 1 FROM unanswered_questions WHERE id = %s FOR UPDATE", (ledger_id,)
         ).fetchone() is None:

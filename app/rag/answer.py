@@ -12,24 +12,10 @@ from google import genai
 from google.genai import errors, types
 from langgraph.graph import END, START, StateGraph
 
-from app.catalog import lookup_results
+from app.core.db import connect
 from app.core.plain_text import plain_text
 from app.core.privacy import mask_pii
 from app.core.tracing import chunk_documents, traceable, wrap_gemini
-from app.rag.handoff import close_turn, open_turn
-from app.rag.inquiries import (
-    link_inquiry_message,
-    normalize_question,
-    record_inquiry,
-    take_new_inquiry_id,
-)
-from app.rag.memory import (
-    _connect,
-    get_history,
-    insert_message,
-    open_conversation,
-    session_owner,
-)
 from app.retrieval.search import search_chunks
 from app.retrieval.sources import (
     document_sources,
@@ -38,7 +24,21 @@ from app.retrieval.sources import (
     product_sources,
     save_sources_safely,
 )
-from app.settings import assistant_block, store_block, store_facts, ui_text
+from app.services.catalog import lookup_results
+from app.services.conversations import (
+    get_history,
+    insert_message,
+    open_conversation,
+    session_owner,
+)
+from app.services.handoff import close_turn, open_turn
+from app.services.inquiries import (
+    link_inquiry_message,
+    normalize_question,
+    record_inquiry,
+    take_new_inquiry_id,
+)
+from app.services.settings import assistant_block, store_block, store_facts, ui_text
 
 load_dotenv()
 
@@ -193,7 +193,7 @@ TOOLS = [
 
 def system_instructions(facts, bot_name):
     """The rules, then the store facts and the assistant's name as labelled data blocks
-    (app/settings.py)."""
+    (app/services/settings.py)."""
     return (SYSTEM_PROMPT + "\n" + store_block(facts) + "\n\n" + assistant_block(bot_name)
             + "\n")
 
@@ -679,7 +679,7 @@ class ChatTurn:
     # with after=reply_message_id to see later messages (an admin's answer)
     user_message_id: int | None = None
     reply_message_id: int | None = None
-    # the conversation's mode after this turn (app/rag/handoff.py): "bot",
+    # the conversation's mode after this turn (app/services/handoff.py): "bot",
     # "waiting_human" or "human"
     mode: str = "bot"
     # True when the bot did not answer (mode waiting_human or human): only the customer's
@@ -699,7 +699,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
     conversation_id, session_id, visitor_id = open_conversation(session_id, visitor_id)
     # the mode is read, and a run-out mode ended, in the same transaction that saves a
     # silent turn's message, with the conversation row locked (handoff.open_turn)
-    with _connect() as conn:
+    with connect() as conn:
         mode = open_turn(conn, conversation_id, now)
         if mode != "bot":
             user_message_id = insert_message(conn, conversation_id, "user", question,
@@ -728,7 +728,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
             reply, kind = ui_text("error_message"), "error"
     # saved after answering, so `history` never contains the current question; the mode
     # change (a handoff starts waiting_human) is in the same transaction, row locked
-    with _connect() as conn:
+    with connect() as conn:
         mode = close_turn(conn, conversation_id, kind, now)
         user_message_id = insert_message(conn, conversation_id, "user", question,
                                          created_at=now)

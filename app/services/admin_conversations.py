@@ -2,14 +2,20 @@
 and the two writes of the human handoff: the team's message and return-to-bot.
 
 Every `mode` shown here is the EFFECTIVE mode, as on the customer side
-(app.rag.handoff.effective_mode): a waiting_human or human conversation whose time has
+(app.services.handoff.effective_mode): a waiting_human or human conversation whose time has
 run out counts as "bot", and a non-bot mode without mode_updated_at counts as run out.
 """
 import uuid
 
-from app.rag.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME, effective_mode, lock_mode
-from app.rag.memory import _connect, rating_name
+from app.core.db import connect
 from app.retrieval.sources import sources_by_message
+from app.services.conversations import rating_name
+from app.services.handoff import (
+    HUMAN_SILENCE_RESUME,
+    WAITING_HUMAN_RESUME,
+    effective_mode,
+    lock_mode,
+)
 
 PREVIEW_CHARS = 100
 CONVERSATION_ID_MAX = 2**63 - 1  # conversations.id is a bigint
@@ -58,7 +64,7 @@ def list_visitors(limit: int, offset: int) -> dict:
     """One entry per visitor, most recently active first; conversations without a
     visitor are one entry whose id is None. A visitor with no conversation yet is
     listed too (activity = when the visitor was created)."""
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             f"""
             WITH conv AS ({_PER_CONVERSATION}), per_visitor AS (
@@ -100,7 +106,7 @@ def visitor_conversations(visitor):
     """The conversations of one visitor (a uuid.UUID, or ANONYMOUS), newest first.
     None when that visitor does not exist; ANONYMOUS always exists (maybe empty)."""
     anonymous = visitor == ANONYMOUS
-    with _connect() as conn:
+    with connect() as conn:
         if not anonymous:
             known = conn.execute("SELECT 1 FROM visitors WHERE id = %s", (visitor,)).fetchone()
             if known is None:
@@ -138,7 +144,7 @@ def conversation_detail(conversation_id: int):
     None for an unknown id."""
     if not 0 < conversation_id <= CONVERSATION_ID_MAX:
         return None
-    with _connect() as conn:
+    with connect() as conn:
         head = conn.execute(
             f"SELECT c.id, c.session_id, c.visitor_id, c.started_at, {_EFFECTIVE_MODE} "
             "FROM conversations c WHERE c.id = %(id)s",
@@ -188,7 +194,7 @@ def list_conversations(mode, limit: int, offset: int, search: str = "") -> dict:
     messages globally. The inbox also tracks the last customer message seen in
     this browser, so simply reading a thread never writes to the database.
     """
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             f"""
             WITH activity AS (
@@ -241,7 +247,7 @@ def add_admin_message(conversation_id: int, text: str):
     has trimmed and checked `text`."""
     if not 0 < conversation_id <= CONVERSATION_ID_MAX:
         return None
-    with _connect() as conn:
+    with connect() as conn:
         locked = lock_mode(conn, conversation_id)
         if locked is None:
             return None
@@ -286,7 +292,7 @@ def mark_inquiry_answered(conversation_id: int, inquiry_id: int):
     conversation; raises MarkAnsweredError (nothing written) otherwise."""
     if not (0 < conversation_id <= CONVERSATION_ID_MAX and 0 < inquiry_id <= INQUIRY_ID_MAX):
         return None
-    with _connect() as conn:
+    with connect() as conn:
         found = conn.execute(
             "SELECT status, created_at FROM admin_inquiries "
             "WHERE id = %s AND conversation_id = %s FOR UPDATE",
@@ -320,7 +326,7 @@ def return_to_bot(conversation_id: int):
     not 'bot'. None for an unknown id."""
     if not 0 < conversation_id <= CONVERSATION_ID_MAX:
         return None
-    with _connect() as conn:
+    with connect() as conn:
         locked = lock_mode(conn, conversation_id)
         if locked is None:
             return None

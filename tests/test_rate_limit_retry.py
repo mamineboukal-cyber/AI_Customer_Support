@@ -6,7 +6,7 @@ import pytest
 from google.genai import errors
 
 import app.rag.answer as rag
-from app.settings import SETTINGS
+from app.services.settings import SETTINGS
 
 ERROR_TEXT = SETTINGS["error_message"].default
 

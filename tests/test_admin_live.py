@@ -28,7 +28,7 @@ CASES = {
 
 @pytest.mark.parametrize("case", CASES)
 def test_admin_reply(memory_db, case):
-    from app.rag.admin_answers import answer_inquiry
+    from app.services.admin_answers import answer_inquiry
 
     question, promise, must, must_not = CASES[case]
     db = memory_db
@@ -68,8 +68,8 @@ def test_saved_answer_answers_a_later_customer(memory_db):
     The seed documents are ingested into the throwaway DB, so the saved answer has to
     win the search against them. Run with: pytest -m live -s -k saved_answer"""
     from app.ingestion.ingest_folder import KNOWLEDGE_BASE, ingest_folder
-    from app.rag.admin_answers import answer_inquiry
     from app.rag.answer import chat_turn
+    from app.services.admin_answers import answer_inquiry
 
     db = memory_db
     ingest_folder(KNOWLEDGE_BASE, None, db)

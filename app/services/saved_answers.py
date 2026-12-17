@@ -17,7 +17,7 @@ row back to 'reviewed' (the status an answered question has without a saved answ
 record_inquiry() is not changed: a 'resolved' question still gets a waiting inquiry
 when the bot raises one, so nobody is left without an answer.
 """
-from app.rag.memory import _connect
+from app.core.db import connect
 from app.retrieval.embeddings import MODEL_NAME, embed_passages
 
 # The same limit as the longest store fact the bot is given (settings.store_about):
@@ -63,7 +63,7 @@ def write(conn, ledger_id, question, answer):
     text, mark the row 'resolved' and replace (or create) its one chunk. `answer` is
     already clean(). The embedding runs before any write, so when it fails nothing of
     this is written (and the caller's transaction rolls back)."""
-    # As text with a ::vector cast: the app's connections (memory._connect) do not
+    # As text with a ::vector cast: the app's connections (app.core.db.connect) do not
     # register the pgvector type.
     vector = "[" + ",".join(repr(float(x)) for x in embed(chunk_text(question, answer))) + "]"
     conn.execute(
@@ -100,7 +100,7 @@ def _read(conn, ledger_id):
 
 def list_saved():
     """Every saved answer, most recently saved first."""
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             f"SELECT {_COLUMNS} FROM unanswered_questions q "
             "LEFT JOIN document_chunks c ON c.unanswered_question_id = q.id "
@@ -128,7 +128,7 @@ def _locked_saved(conn, ledger_id):
 def edit_saved(ledger_id, text):
     """Replace the saved answer's text and re-embed its chunk. Returns the saved answer."""
     answer = clean(text)
-    with _connect() as conn:  # one transaction: commits at the end, rolls back on error
+    with connect() as conn:  # one transaction: commits at the end, rolls back on error
         question = _locked_saved(conn, ledger_id)
         write(conn, ledger_id, question, answer)
         return _read(conn, ledger_id)
@@ -136,7 +136,7 @@ def edit_saved(ledger_id, text):
 
 def remove_saved(ledger_id):
     """Delete the chunk and clear the text; the question goes back to 'reviewed'."""
-    with _connect() as conn:
+    with connect() as conn:
         _locked_saved(conn, ledger_id)
         conn.execute("DELETE FROM document_chunks WHERE unanswered_question_id = %s", (ledger_id,))
         conn.execute(

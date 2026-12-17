@@ -11,7 +11,7 @@ import logging
 import unicodedata
 from dataclasses import dataclass
 
-from app.rag.memory import _connect
+from app.core.db import connect
 
 log = logging.getLogger(__name__)
 
@@ -138,7 +138,7 @@ def validate(changes) -> dict:
 def list_settings() -> list[dict]:
     """Every setting with its value, kind, max_length, rule and updated_at, in the order
     of SETTINGS."""
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute("SELECT key, value, kind, updated_at FROM settings").fetchall()
     by_key = {key: (value, kind, at) for key, value, kind, at in rows}
     return [
@@ -151,7 +151,7 @@ def list_settings() -> list[dict]:
 
 def ui_settings() -> dict:
     """The public texts for the chat page: ui keys only, as {key: value}."""
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             "SELECT key, value FROM settings WHERE kind = 'ui' AND key = ANY(%s)",
             (list(UI_KEYS),),
@@ -163,7 +163,7 @@ def update_settings(changes) -> list[dict]:
     """Validate, then write every change in ONE transaction: all or nothing. A value
     that does not change keeps its updated_at. Returns list_settings()."""
     clean = validate(changes)
-    with _connect() as conn:  # commits at the end, rolls back on any exception
+    with connect() as conn:  # commits at the end, rolls back on any exception
         for key, value in clean.items():
             updated = conn.execute(
                 "UPDATE settings SET value = %s, "
@@ -182,7 +182,7 @@ def store_facts() -> dict:
     be read (for example migration 0008 not applied yet) the bot still answers, with
     the defaults, and the problem is printed."""
     try:
-        with _connect() as conn:
+        with connect() as conn:
             rows = conn.execute(
                 "SELECT key, value FROM settings WHERE kind = 'store' AND key = ANY(%s)",
                 (list(STORE_KEYS),),
@@ -201,7 +201,7 @@ def ui_text(key: str) -> str:
     if key not in UI_KEYS:
         raise KeyError(key)
     try:
-        with _connect() as conn:
+        with connect() as conn:
             row = conn.execute(
                 "SELECT value FROM settings WHERE key = %s AND kind = 'ui'", (key,)
             ).fetchone()

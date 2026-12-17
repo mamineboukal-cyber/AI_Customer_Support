@@ -1,4 +1,4 @@
-"""Weekly report (app/reports.py, /admin/reports, python -m app.admin report) on the
+"""Weekly report (app/services/reports.py, /admin/reports, python -m app.admin report) on the
 throwaway test DB (conftest.py). Gaps are grouped with a fake embedder: no model."""
 from datetime import UTC, date, datetime, timedelta
 
@@ -8,8 +8,9 @@ import pytest
 from alembic import command
 from fastapi.testclient import TestClient
 
-from app import admin, knowledge_gaps, reports
+from app import admin
 from app.main import app
+from app.services import knowledge_gaps, reports
 
 client = TestClient(app)
 WEEK = date(2026, 11, 23)  # a Monday
@@ -315,7 +316,7 @@ def test_the_report_is_saved_and_listed_and_readable(weeks):
 
 
 def test_the_list_makes_the_last_finished_weeks_report_once(rdb):
-    with reports._connect() as conn:
+    with reports.connect() as conn:
         last = reports.last_full_week(conn)
 
     first = client.get("/admin/reports").json()["reports"]
@@ -389,7 +390,7 @@ def test_an_unknown_report_is_404(rdb, bad):
 def local_midnight_utc(day):
     """When `day` starts in Casablanca, as a UTC instant: Postgres's time-zone data
     decides (Morocco is UTC+1, or UTC+0 during Ramadan, by its own rules)."""
-    with reports._connect() as conn:
+    with reports.connect() as conn:
         return conn.execute("SELECT (%s::date)::timestamp AT TIME ZONE 'Africa/Casablanca'",
                             (day,)).fetchone()[0]
 
@@ -409,7 +410,7 @@ def test_the_week_ends_at_local_midnight_between_sunday_and_monday(rdb):
         message(rdb, bare_inquiry(rdb, q, when), "user", when)
 
     r = post(week_start=str(WEEK)).json()
-    with reports._connect() as conn:
+    with reports.connect() as conn:
         next_week_over = WEEK + timedelta(days=7) <= reports.last_full_week(conn)
     nxt = post(week_start=str(WEEK + timedelta(days=7))).json() if next_week_over else None
 
@@ -459,7 +460,7 @@ def test_the_week_starts_at_local_midnight_on_monday(rdb):
 
 
 def test_the_default_is_the_last_full_week(rdb):
-    with reports._connect() as conn:
+    with reports.connect() as conn:
         today = conn.execute("SELECT (now() AT TIME ZONE 'Africa/Casablanca')::date").fetchone()[0]
 
     r = client.post("/admin/reports/weekly").json()
@@ -491,7 +492,7 @@ def test_a_malformed_body_is_a_detail_error(rdb, body):
 
 
 def test_the_current_week_is_not_over(rdb):
-    with reports._connect() as conn:
+    with reports.connect() as conn:
         monday = reports.last_full_week(conn) + timedelta(days=7)
 
     assert post(week_start=str(monday)).status_code == 422

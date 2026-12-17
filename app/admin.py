@@ -13,7 +13,7 @@ import argparse
 import sys
 from datetime import date
 
-from app.rag.admin_answers import AdminAnswerError, answer_inquiry, list_waiting
+from app.services.admin_answers import AdminAnswerError, answer_inquiry, list_waiting
 
 
 def _list():
@@ -49,7 +49,7 @@ def _percent(value):
 
 
 def _report(week_start, replace):
-    from app.reports import ReportError, build_weekly_report
+    from app.services.reports import ReportError, build_weekly_report
 
     try:
         report = build_weekly_report(week_start, replace)

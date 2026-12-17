@@ -1,7 +1,7 @@
 """Database reads and writes behind the admin dashboard routes (app/admin_api.py)."""
 from datetime import datetime
 
-from app.rag.memory import _connect
+from app.core.db import connect
 
 # "Today" on the dashboard is this calendar day, not the UTC day. Postgres converts
 # with its own time-zone database, so Morocco's clock changes (Ramadan) are handled
@@ -18,7 +18,7 @@ def stats(now: datetime | None = None) -> dict:
     """The numbers for the dashboard home page. `now` (timezone-aware) picks the day;
     None means the database's now(). The day is [local midnight, next local midnight),
     computed by Postgres, so a 23- or 25-hour day around a clock change is right too."""
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             """
             WITH local_day AS (
@@ -84,7 +84,7 @@ def stats(now: datetime | None = None) -> dict:
 
 def list_documents() -> list[dict]:
     """Every document, most recently added or updated first, with its chunk count."""
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             """
             SELECT d.id, d.source_name, d.title, d.category, count(c.id),
@@ -104,7 +104,7 @@ def delete_document(document_id: int) -> bool:
     such document (nothing is written then)."""
     if not 0 < document_id <= PG_INTEGER_MAX:
         return False
-    with _connect() as conn:  # one transaction: commits at the end, rolls back on error
+    with connect() as conn:  # one transaction: commits at the end, rolls back on error
         # Locks the row first: an ingestion of the same document waits for this
         # transaction (ingest_file also locks it with FOR UPDATE) and then sees no row.
         found = conn.execute(

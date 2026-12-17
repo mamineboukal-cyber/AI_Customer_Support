@@ -12,9 +12,17 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
-from app import admin_conversations, admin_data, knowledge_gaps, reports, settings
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
-from app.rag import admin_answers, handoff, saved_answers
+from app.services import (
+    admin_answers,
+    admin_conversations,
+    dashboard,
+    handoff,
+    knowledge_gaps,
+    reports,
+    saved_answers,
+    settings,
+)
 
 # Room for the multipart boundaries and part headers around the file itself; the
 # exact 10 MB limit on the file is enforced again while it is copied.
@@ -79,7 +87,7 @@ router.add_api_route(
 def stats():
     """Numbers for the dashboard home page; "today" is the Africa/Casablanca day."""
     try:
-        return admin_data.stats()
+        return dashboard.stats()
     except Exception as e:
         return _error(500, f"could not read the statistics: {type(e).__name__}: {e}")
 
@@ -88,7 +96,7 @@ def stats():
 def documents():
     """The knowledge base documents, most recently added or updated first."""
     try:
-        return {"documents": admin_data.list_documents()}
+        return {"documents": dashboard.list_documents()}
     except Exception as e:
         return _error(500, f"could not list the documents: {type(e).__name__}: {e}")
 
@@ -102,7 +110,7 @@ def delete_document(document_id: str):
     if not (document_id.isascii() and document_id.isdigit()):
         return not_found
     try:
-        deleted = admin_data.delete_document(int(document_id))
+        deleted = dashboard.delete_document(int(document_id))
     except Exception as e:
         return _error(500, f"could not delete the document: {type(e).__name__}: {e}")
     if not deleted:
@@ -110,7 +118,7 @@ def delete_document(document_id: str):
     return Response(status_code=204)
 
 
-# --- inquiries: the same answer path as `python -m app.admin` (app.rag.admin_answers) ---
+# --- inquiries: the same answer path as `python -m app.admin` (app.services.admin_answers) ---
 
 class DetailErrorRoute(APIRoute):
     """FastAPI answers a malformed body or query with a 422 whose detail is a list;
@@ -266,7 +274,7 @@ def requeue(ledger_id: str):
 router.include_router(inquiries, prefix="/inquiries")
 
 
-# --- saved answers: admin answers kept as knowledge (app.rag.saved_answers) ---
+# --- saved answers: admin answers kept as knowledge (app.services.saved_answers) ---
 
 saved = APIRouter(route_class=DetailErrorRoute)
 

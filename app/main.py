@@ -10,14 +10,14 @@ from pydantic import BaseModel, Field
 from slowapi.errors import RateLimitExceeded
 
 from app.admin_api import router as admin_router
-from app.admin_conversations import MESSAGE_MAX_CHARS
 from app.core.auth import require_admin
 from app.core.auth import router as auth_router
 from app.core.db import close_pools
 from app.core.limits import CHAT_RATE_LIMIT, RATING_RATE_LIMIT, limiter, rate_limit_exceeded
 from app.rag.answer import chat_turn
-from app.rag.memory import NOT_RATABLE, messages_and_mode, rate_message
-from app.settings import ui_settings
+from app.services.admin_conversations import MESSAGE_MAX_CHARS
+from app.services.conversations import NOT_RATABLE, messages_and_mode, rate_message
+from app.services.settings import ui_settings
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO").upper(),

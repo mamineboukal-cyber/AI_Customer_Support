@@ -11,13 +11,13 @@ from fastapi.testclient import TestClient
 from google.genai import types
 
 import app.rag.answer as rag
-from app.catalog import Product
 from app.main import app
 from app.retrieval import search as search_module
 from app.retrieval import sources as sources_module
 from app.retrieval.embeddings import MODEL_NAME
 from app.retrieval.sources import merge, save_sources, sources_by_message
-from app.settings import SETTINGS, STORE_KEYS
+from app.services.catalog import Product
+from app.services.settings import SETTINGS, STORE_KEYS
 
 client = TestClient(app)
 STORE_FACTS = {k: SETTINGS[k].default for k in STORE_KEYS}

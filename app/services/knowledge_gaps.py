@@ -40,8 +40,8 @@ from collections import Counter
 
 import numpy as np
 
-from app.rag.inquiries import normalize_question
-from app.rag.memory import _connect
+from app.core.db import connect
+from app.services.inquiries import normalize_question
 
 log = logging.getLogger(__name__)
 
@@ -109,7 +109,7 @@ def gap_rows(days=DEFAULT_DAYS, start=None, stop=None, include_saved=False):
     whose question has a saved answer by now is no longer a gap; include_saved keeps
     it, with saved true (the weekly report looks back at last week's gaps)."""
     params = {"days": days, "start": start, "stop": stop, "limit": MAX_GAPS * 3}
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(_GAPS, params).fetchall()
     gaps = {}
     for reason, conversation_id, message_id, question, topic, ledger_id, at, saved in rows:

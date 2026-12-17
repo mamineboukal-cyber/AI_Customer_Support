@@ -1,4 +1,4 @@
-"""The product catalog (app/catalog.py): the CSV loader, the lookup the bot uses, and
+"""The product catalog (app/services/catalog.py): the CSV loader, the lookup the bot uses, and
 how its results reach the model. No Gemini call: the model is scripted."""
 from dataclasses import replace
 from pathlib import Path
@@ -8,8 +8,8 @@ import pytest
 from google.genai import types
 
 import app.rag.answer as rag
-from app import catalog
-from app.catalog import CatalogError, Product
+from app.services import catalog
+from app.services.catalog import CatalogError, Product
 
 CSV = Path(__file__).parents[1] / "data" / "catalog" / "products.csv"
 HEADER = "sku,name,category,price_mad,stock,color,warranty_months,description\n"
@@ -109,7 +109,7 @@ def test_loading_the_same_file_twice_changes_nothing(products, memory_db):
 
 
 def test_the_shipped_catalog_loads(products):
-    catalog.main(["app.catalog", str(CSV)])
+    catalog.main(["app.services.catalog", str(CSV)])
     assert len(catalog.all_products()) == len(catalog.read_csv(CSV))
 
 

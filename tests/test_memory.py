@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import pytest
 
 import app.rag.answer as rag
-from app.rag import memory
-from app.rag.memory import get_history, get_or_create_conversation, save_message
-from app.settings import SETTINGS, STORE_KEYS
+from app.services import conversations
+from app.services.conversations import get_history, get_or_create_conversation, save_message
+from app.services.settings import SETTINGS, STORE_KEYS
 
 HANDOFF_TEXT = SETTINGS["handoff_notice"].default
 ERROR_TEXT = SETTINGS["error_message"].default
@@ -77,7 +77,7 @@ def test_history_keeps_only_the_last_6_messages(memory_db):
     conversation_id, _ = get_or_create_conversation()
     save_turns(conversation_id, 4)  # 8 messages
 
-    assert memory.HISTORY_LIMIT == 6
+    assert conversations.HISTORY_LIMIT == 6
     assert get_history(conversation_id) == [
         ("user", "q2"), ("assistant", "r2"),
         ("user", "q3"), ("assistant", "r3"),

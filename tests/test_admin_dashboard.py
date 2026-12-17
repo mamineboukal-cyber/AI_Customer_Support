@@ -7,8 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.ingestion.upload as upload
-from app.admin_data import DASHBOARD_TIME_ZONE, stats
 from app.main import app
+from app.services.dashboard import DASHBOARD_TIME_ZONE, stats
 
 client = TestClient(app)
 UTC = UTC

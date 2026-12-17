@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 import app.rag.answer as rag
 from app.main import app
-from app.rag.memory import open_conversation
-from app.settings import SETTINGS
+from app.services.conversations import open_conversation
+from app.services.settings import SETTINGS
 
 HANDOFF_TEXT = SETTINGS["handoff_notice"].default
 ERROR_TEXT = SETTINGS["error_message"].default

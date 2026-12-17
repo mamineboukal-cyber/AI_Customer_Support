@@ -16,7 +16,7 @@ Ledger rows that are no longer `pending` are never changed here:
 import re
 from contextvars import ContextVar
 
-from app.rag.memory import _connect
+from app.core.db import connect
 
 # Punctuation, symbols and "_" become spaces; letters and digits of any script stay.
 _NOT_WORD = re.compile(r"[\W_]+")
@@ -77,7 +77,7 @@ def record_inquiry(conversation_id, topic):
     normalized = normalize_question(topic)
     if not normalized:
         raise ValueError(f"empty inquiry topic: {topic!r}")
-    with _connect() as conn:  # commits on success, rolls back on any exception
+    with connect() as conn:  # commits on success, rolls back on any exception
         question_id, status, created = _ledger_row(conn, topic.strip(), normalized)
         if status == "ignored":
             return False
@@ -95,7 +95,7 @@ def record_inquiry(conversation_id, topic):
 def link_inquiry_message(inquiry_id, message_id):
     """Point inquiry `inquiry_id` (a row this turn just inserted) at the customer message
     that raised it (admin_inquiries.message_id). Returns True when a row was updated."""
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             "UPDATE admin_inquiries SET message_id = %s WHERE id = %s RETURNING id",
             (message_id, inquiry_id),

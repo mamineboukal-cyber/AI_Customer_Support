@@ -11,7 +11,7 @@ from google.genai import types
 
 import app.rag.answer as rag
 from app.ingestion.loaders import load_text
-from app.settings import SETTINGS, STORE_KEYS
+from app.services.settings import SETTINGS, STORE_KEYS
 from evaluation import run_ragas
 
 DATA = Path(__file__).resolve().parents[1] / "data"

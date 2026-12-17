@@ -6,7 +6,7 @@ A report holds, for one finished week:
   handoffs and the satisfaction rate (thumbs up out of all the ratings customers gave
   the bot's replies that week);
 - the top 3 knowledge gaps of the week, the same gaps as the Knowledge gaps page
-  (app/knowledge_gaps.py) but for that week only, each with what to do about it. A
+  (app/services/knowledge_gaps.py) but for that week only, each with what to do about it. A
   handoff alone is not a gap there, so it is not here either: handoffs are counted in
   the week's numbers;
 - what improved: the gaps of the previous week that no customer ran into again this
@@ -29,9 +29,9 @@ from datetime import date, timedelta
 
 from psycopg.types.json import Jsonb
 
-from app import knowledge_gaps
-from app.admin_data import DASHBOARD_TIME_ZONE
-from app.rag.memory import _connect
+from app.core.db import connect
+from app.services import knowledge_gaps
+from app.services.dashboard import DASHBOARD_TIME_ZONE
 
 # the shape and rules of reports.data; older rows are rebuilt when opened
 # (3: a handoff alone is no longer a knowledge gap)
@@ -225,7 +225,7 @@ def _gaps_of(conn, week_start, label):
 
 def _data(week_start, embed=None):
     previous_start = week_start - timedelta(days=7)
-    with _connect() as conn:
+    with connect() as conn:
         this_week = _week_numbers(conn, week_start)
         previous_week = _week_numbers(conn, previous_start)
         per_day = _inquiries_per_day(conn, week_start)
@@ -259,7 +259,7 @@ def build_weekly_report(week_start: date | None = None, replace: bool = False,
     """Build and save the report of one week (default: the last full week). Without
     replace, a week that has a report in the current format is refused; one in an
     older format is rebuilt. Raises ReportError; then nothing was saved."""
-    with _connect() as conn:
+    with connect() as conn:
         if week_start is None:
             week_start = last_full_week(conn)
         _check_week(conn, week_start)
@@ -276,7 +276,7 @@ def build_weekly_report(week_start: date | None = None, replace: bool = False,
         # another request may have saved this week in the meantime: keep that one
         sql += "WHERE reports.data->>'version' IS DISTINCT FROM %s "
         params.append(str(VERSION))
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(sql + "RETURNING id, created_at", params).fetchone()
     if row is None:
         raise ReportError(f"a report for the week of {week_start} already exists", "exists",
@@ -298,7 +298,7 @@ def ensure_last_week(embed=None):
 def list_reports() -> list[dict]:
     """Saved reports, newest week first, with the figures the list shows (None for a
     report in an older format, rebuilt when opened)."""
-    with _connect() as conn:
+    with connect() as conn:
         rows = conn.execute(
             "SELECT id, week_start, week_end, created_at, "
             "       coalesce(data->>'version' = %s, false), "
@@ -323,7 +323,7 @@ def get_report(report_id: int, embed=None):
     """One report; a report saved in an older format is rebuilt first (same id)."""
     if not 0 < report_id <= REPORT_ID_MAX:
         return None
-    with _connect() as conn:
+    with connect() as conn:
         row = conn.execute(
             "SELECT id, created_at, week_start, data FROM reports WHERE id = %s", (report_id,)
         ).fetchone()

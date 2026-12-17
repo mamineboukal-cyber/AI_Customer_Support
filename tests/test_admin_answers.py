@@ -8,8 +8,8 @@ import pytest
 
 import app.rag.answer as rag
 from app import admin
-from app.rag import admin_answers
-from app.rag.admin_answers import AdminAnswerError, answer_inquiry, list_waiting
+from app.services import admin_answers
+from app.services.admin_answers import AdminAnswerError, answer_inquiry, list_waiting
 
 ADMIN_ANSWER = "Yes, members get 10% off after the third order."
 

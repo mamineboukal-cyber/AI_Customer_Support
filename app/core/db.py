@@ -85,5 +85,5 @@ def close_pools() -> None:
         p.close()
 
 
-# command line tools (python -m app.catalog...) end without waiting on the pool's threads
+# command line tools (python -m app.services.catalog...) end without waiting on the pool's threads
 atexit.register(close_pools)

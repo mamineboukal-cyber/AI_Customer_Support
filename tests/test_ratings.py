@@ -10,8 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.rag.answer as rag
-from app.admin_data import SATISFACTION_DAYS, stats
 from app.main import app
+from app.services.dashboard import SATISFACTION_DAYS, stats
 
 client = TestClient(app)
 

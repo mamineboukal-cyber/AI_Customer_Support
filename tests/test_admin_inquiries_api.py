@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.rag.inquiries import record_inquiry
+from app.services.inquiries import record_inquiry
 
 # Shared with the CLI tests: the same data helpers and the same scripted model.
 from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 import app.rag.answer as rag
 from app.main import app
-from app.rag.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME
+from app.services.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME
 
 client = TestClient(app)
 EPS = timedelta(minutes=1)

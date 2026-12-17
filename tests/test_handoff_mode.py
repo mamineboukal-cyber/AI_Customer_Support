@@ -10,9 +10,9 @@ from fastapi.testclient import TestClient
 
 import app.rag.answer as rag
 from app.main import app
-from app.rag import handoff
-from app.rag.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME
-from app.settings import SETTINGS
+from app.services import handoff
+from app.services.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME
+from app.services.settings import SETTINGS
 
 client = TestClient(app)
 
@@ -324,8 +324,8 @@ def test_the_mode_check_locks_the_conversation_row(mdb, model, db2):
     cid = mdb.execute("SELECT id FROM conversations").fetchone()[0]
     db2.execute("SET lock_timeout = '200ms'")
 
-    from app.rag.memory import _connect
-    with _connect() as conn:
+    from app.core.db import connect
+    with connect() as conn:
         handoff.lock_mode(conn, cid)
         with pytest.raises(psycopg.errors.LockNotAvailable):
             db2.execute("UPDATE conversations SET mode = 'human' WHERE id = %s", (cid,))

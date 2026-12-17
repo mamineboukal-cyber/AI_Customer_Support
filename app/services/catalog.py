@@ -4,7 +4,7 @@ The bot reads it with the lookup_products tool (app/rag/answer.py), so an exact 
 like a price comes from a row, not from a text chunk found by similarity.
 data/catalog/products.csv is the source of truth; load it with:
 
-    python -m app.catalog data/catalog/products.csv
+    python -m app.services.catalog data/catalog/products.csv
 
 Loading upserts by sku and deletes the products that are no longer in the file.
 """
