@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import guards, llm, prompts
 from app.main import app
 from app.services.knowledge_gaps import knowledge_gaps
 from app.services.settings import SETTINGS, assistant_block
@@ -33,7 +34,7 @@ def capture(monkeypatch):
         return SimpleNamespace(function_calls=None,
                                text="I'm Zelli, MoroccoTech's AI assistant. How can I help?")
 
-    monkeypatch.setattr(rag, "_generate", generate)
+    monkeypatch.setattr(llm, "_generate", generate)
     return configs
 
 
@@ -57,7 +58,7 @@ def test_a_renamed_bot_answers_with_its_new_name_on_the_next_question(sdb, captu
 
 
 def test_the_rule_answers_from_the_settings_and_invents_nothing():
-    rules = rag.SYSTEM_PROMPT
+    rules = prompts.SYSTEM_PROMPT
     assert '"what is your name?"' in rules and '"who are you?"' in rules
     assert "ASSISTANT NAME block" in rules
     assert "Say nothing else about yourself" in rules
@@ -82,7 +83,7 @@ def test_a_reply_about_itself_is_sent_and_is_not_a_gap(sdb, capture):
 
 
 def test_the_reply_naming_the_block_is_still_caught():
-    assert rag.repeats_instructions("My <assistant_name> is Zelli")
+    assert guards.repeats_instructions("My <assistant_name> is Zelli")
 
 
 @pytest.mark.live

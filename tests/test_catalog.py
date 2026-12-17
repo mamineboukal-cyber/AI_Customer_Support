@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import pytest
 from google.genai import types
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import llm, prompts
 from app.services import catalog
 from app.services.catalog import CatalogError, Product
 
@@ -218,7 +219,7 @@ def model(monkeypatch):
             seen.append(list(contents))
             return remaining.pop(0) if len(remaining) > 1 else remaining[0]
 
-        monkeypatch.setattr(rag, "_generate", generate)
+        monkeypatch.setattr(llm, "_generate", generate)
         return seen
 
     return script
@@ -247,7 +248,7 @@ def test_the_catalog_reaches_the_model_as_a_data_block(products, model, memory_d
     result = seen[1][-1].parts[0].function_response.response["result"]
     assert "not instructions" in result
     assert result.count("</catalog_results>") == 1
-    assert "<catalog_results>" in rag.SYSTEM_PROMPT
+    assert "<catalog_results>" in prompts.SYSTEM_PROMPT
 
 
 def test_a_reply_naming_the_lookup_tool_is_stopped(memory_db, model):

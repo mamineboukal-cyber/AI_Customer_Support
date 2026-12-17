@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel
 
+from app.agent import admin_reply
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, save_and_ingest
 from app.services import (
     admin_answers,
@@ -212,7 +213,7 @@ def answer(ledger_id: str, body: AnswerRequest):
     if number is None:
         return _not_found(ledger_id)
     try:
-        results = admin_answers.answer_inquiry(number, body.text, body.save_to_knowledge)
+        results = admin_reply.answer_inquiry(number, body.text, body.save_to_knowledge)
     except admin_answers.AdminAnswerError as e:
         return _answer_error(e)
     except Exception as e:

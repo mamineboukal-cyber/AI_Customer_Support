@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.rag.answer as rag
+from app.agent import tools
 from app.core import tracing
 
 
@@ -48,11 +48,11 @@ def test_search_results_become_retriever_documents():
 
 
 def test_the_traced_search_still_returns_the_texts(tracing_off, monkeypatch):
-    monkeypatch.setattr(rag, "search_chunks", lambda query, limit=3: [
+    monkeypatch.setattr(tools, "search_chunks", lambda query, limit=3: [
         {"id": 7, "text": "Price: 499 MAD", "score": 0.2, "similarity": 0.8,
          "kind": "document", "name": "Products"}])
 
-    block, texts, sources = rag._run_search("X1 price")
+    block, texts, sources = tools._run_search("X1 price")
 
     assert texts == ["Price: 499 MAD"]
     assert "Price: 499 MAD" in block

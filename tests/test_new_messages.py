@@ -8,10 +8,12 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import graph as graph_module
+from app.agent import guards, llm, prompts, results, tools
+from app.agent.admin_reply import answer_inquiry
 from app.main import MESSAGES_PER_CALL, app
 from app.services import settings
-from app.services.admin_answers import answer_inquiry
 from app.services.settings import SETTINGS
 from tests.test_settings import reset
 
@@ -238,7 +240,7 @@ def test_an_admin_answer_appears_through_the_endpoint(chat_data, monkeypatch):
     t.db.execute("INSERT INTO admin_inquiries (unanswered_question_id, conversation_id) "
                  "VALUES (%s, %s)", (ledger, t.cid))
     seen = get(t.session, t.visitor).json()["next_after"]
-    monkeypatch.setattr(rag, "_generate", lambda contents, config=None: SimpleNamespace(
+    monkeypatch.setattr(llm, "_generate", lambda contents, config=None: SimpleNamespace(
         text='{"covered": true, "reply": "Yes! 10% off after your third order."}',
         function_calls=None))
 
@@ -265,7 +267,7 @@ def model(monkeypatch):
                                        text=None)
             return SimpleNamespace(function_calls=None, text=output)
 
-        monkeypatch.setattr(rag, "_generate", generate)
+        monkeypatch.setattr(llm, "_generate", generate)
 
     return script
 
@@ -343,10 +345,11 @@ def test_the_new_defaults_promise_no_human():
 
 
 def test_the_old_wording_is_gone_from_the_instructions_and_tools():
-    words = rag.SYSTEM_PROMPT + " ".join(
-        d.description for d in rag.TOOLS[0].function_declarations)
+    words = prompts.SYSTEM_PROMPT + " ".join(
+        d.description for d in tools.TOOLS[0].function_declarations)
     assert "human agent" not in words
-    assert not hasattr(rag, "HANDOFF_MESSAGE") and not hasattr(rag, "ERROR_MESSAGE")
+    for module in (rag, graph_module, guards, llm, prompts, results, tools):
+        assert not hasattr(module, "HANDOFF_MESSAGE") and not hasattr(module, "ERROR_MESSAGE")
 
 
 # --------------------------------------------------- the flag does not depend on text

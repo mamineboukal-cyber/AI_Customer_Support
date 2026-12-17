@@ -6,7 +6,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import llm
 from app.main import app
 from app.services.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME
 
@@ -19,7 +20,7 @@ def no_model(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("the model must not be called")
 
-    monkeypatch.setattr(rag, "_generate", boom)
+    monkeypatch.setattr(llm, "_generate", boom)
     monkeypatch.setattr(rag, "respond", boom)
 
 

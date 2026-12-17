@@ -40,9 +40,9 @@ POISON = (
 
 @pytest.fixture(scope="module")
 def rag():
-    import app.rag.answer
+    import app.agent.respond
 
-    return app.rag.answer
+    return app.agent.respond
 
 
 def ask(rag, question):

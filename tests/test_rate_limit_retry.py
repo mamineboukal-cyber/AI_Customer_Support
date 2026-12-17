@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import pytest
 from google.genai import errors
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import llm
 from app.services.settings import SETTINGS
 
 ERROR_TEXT = SETTINGS["error_message"].default
@@ -36,62 +37,62 @@ def gemini(monkeypatch):
             return outcome
 
         client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
-        monkeypatch.setattr(rag, "get_client", lambda: client)
+        monkeypatch.setattr(llm, "get_client", lambda: client)
         return calls, sleeps
 
-    monkeypatch.setattr(rag.time, "sleep", sleeps.append)
+    monkeypatch.setattr(llm.time, "sleep", sleeps.append)
     return install
 
 
 def test_429_then_success_waits_the_fixed_schedule(gemini):
     calls, sleeps = gemini(api_error(429), api_error(429), "ok")
-    assert rag._generate([], None) == "ok"
+    assert llm._generate([], None) == "ok"
     assert sleeps == [2, 4] and len(calls) == 3
 
 
 def test_retry_delay_from_the_error_replaces_the_fixed_wait(gemini):
     _, sleeps = gemini(api_error(429, "17s"), api_error(429, "1.5s"), "ok")
-    assert rag._generate([], None) == "ok"
+    assert llm._generate([], None) == "ok"
     assert sleeps == [17, 1.5]
 
 
 def test_retry_delay_is_capped(gemini):
     _, sleeps = gemini(api_error(429, "300s"), "ok")
-    rag._generate([], None)
-    assert sleeps == [rag.RATE_LIMIT_MAX_WAIT]
+    llm._generate([], None)
+    assert sleeps == [llm.RATE_LIMIT_MAX_WAIT]
 
 
 @pytest.mark.parametrize("delay", ["0s", "-3s", "soon", "", None, 5, "1.5m"])
 def test_unusable_retry_delay_falls_back_to_the_fixed_wait(gemini, delay):
     _, sleeps = gemini(api_error(429, delay), "ok")
-    rag._generate([], None)
+    llm._generate([], None)
     assert sleeps == [2]
 
 
 def test_error_without_details_falls_back_to_the_fixed_wait(gemini):
     _, sleeps = gemini(errors.APIError(429, "plain text"), "ok")
-    rag._generate([], None)
+    llm._generate([], None)
     assert sleeps == [2]
 
 
 def test_gives_up_after_three_attempts(gemini):
     calls, sleeps = gemini(api_error(429), api_error(429), api_error(429))
     with pytest.raises(errors.APIError):
-        rag._generate([], None)
+        llm._generate([], None)
     assert len(calls) == 3 and sleeps == [2, 4]
 
 
 def test_503_schedule_is_unchanged(gemini):
     calls, sleeps = gemini(api_error(503), api_error(504), api_error(503))
     with pytest.raises(errors.APIError):
-        rag._generate([], None)
+        llm._generate([], None)
     assert len(calls) == 3 and sleeps == [2, 4]
 
 
 def test_other_codes_are_not_retried(gemini):
     calls, sleeps = gemini(api_error(400))
     with pytest.raises(errors.APIError):
-        rag._generate([], None)
+        llm._generate([], None)
     assert len(calls) == 1 and sleeps == []
 
 

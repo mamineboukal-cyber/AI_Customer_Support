@@ -13,7 +13,8 @@ import argparse
 import sys
 from datetime import date
 
-from app.services.admin_answers import AdminAnswerError, answer_inquiry, list_waiting
+from app.agent.admin_reply import answer_inquiry
+from app.services.admin_answers import AdminAnswerError, list_waiting
 
 
 def _list():

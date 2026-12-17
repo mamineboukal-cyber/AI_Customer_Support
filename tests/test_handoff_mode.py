@@ -8,7 +8,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import llm
 from app.main import app
 from app.services import handoff
 from app.services.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME
@@ -37,7 +38,7 @@ def model(monkeypatch):
     def no_gemini(*a, **k):
         raise AssertionError("Gemini must not be called")
 
-    monkeypatch.setattr(rag, "_generate", no_gemini)
+    monkeypatch.setattr(llm, "_generate", no_gemini)
     state = {"result": rag.AnswerResult("Yes, the K1 is in stock."), "calls": 0}
 
     def respond(question, history=None):

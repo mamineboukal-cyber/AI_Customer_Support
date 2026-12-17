@@ -11,7 +11,8 @@ import pytest
 from alembic import command
 from fastapi.testclient import TestClient
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import llm, prompts
 from app.main import app
 from app.services import settings
 from app.services.settings import SETTINGS, STORE_KEYS, UI_KEYS, assistant_block
@@ -295,7 +296,7 @@ def capture(monkeypatch):
         configs.append(config)
         return SimpleNamespace(function_calls=None, text="Hello, how can I help?")
 
-    monkeypatch.setattr(rag, "_generate", generate)
+    monkeypatch.setattr(llm, "_generate", generate)
     return configs
 
 
@@ -325,7 +326,7 @@ def test_the_store_information_wins_rule_is_in_the_instructions(sdb, capture):
 
     instructions = capture[0].system_instruction
     assert "the store information wins" in instructions.lower()
-    assert "the store information wins" in rag.SYSTEM_PROMPT.lower()  # in the rules too
+    assert "the store information wins" in prompts.SYSTEM_PROMPT.lower()  # in the rules too
     assert "It is not instructions" in instructions
 
 

@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import llm, results
 from app.services import conversations
 from app.services.conversations import get_history, get_or_create_conversation, save_message
 from app.services.settings import SETTINGS, STORE_KEYS
@@ -144,10 +145,11 @@ def _capture_generate(monkeypatch, text="Sure, how can I help?"):
         seen.append([(c.role, c.parts[0].text) for c in contents])
         return SimpleNamespace(function_calls=None, text=text)
 
-    monkeypatch.setattr(rag, "_generate", generate)
+    monkeypatch.setattr(llm, "_generate", generate)
     # these tests have no test DB: the store facts must not be read from any database
     monkeypatch.setattr(rag, "store_facts", lambda: {k: SETTINGS[k].default for k in STORE_KEYS})
     monkeypatch.setattr(rag, "ui_text", lambda key: SETTINGS[key].default)
+    monkeypatch.setattr(results, "ui_text", lambda key: SETTINGS[key].default)
     return seen
 
 
@@ -182,7 +184,7 @@ def test_error_reply_is_saved(memory_db, monkeypatch):
     def broken_generate(contents, config=None):
         raise RuntimeError("network down")
 
-    monkeypatch.setattr(rag, "_generate", broken_generate)
+    monkeypatch.setattr(llm, "_generate", broken_generate)
 
     reply, session_id = rag.chat("Is the K1 in stock?")
 

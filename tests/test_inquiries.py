@@ -6,7 +6,9 @@ from types import SimpleNamespace
 import pytest
 from google.genai import types
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import graph as graph_module
+from app.agent import llm, prompts, results
 from app.services import inquiries
 from app.services.conversations import get_or_create_conversation
 from app.services.inquiries import normalize_question
@@ -43,13 +45,14 @@ def model(monkeypatch):
                 function_calls=turn, text=None, candidates=[SimpleNamespace(content=content)]
             )
 
-        monkeypatch.setattr(rag, "_generate", generate)
+        monkeypatch.setattr(llm, "_generate", generate)
         return seen
 
-    monkeypatch.setattr(rag, "_run_search", lambda query: (SEARCH_RESULT, [SEARCH_RESULT]))
+    monkeypatch.setattr(graph_module, "_run_search", lambda query: (SEARCH_RESULT, [SEARCH_RESULT]))
     # fixed store facts: tests without the test DB must not read any database
     monkeypatch.setattr(rag, "store_facts", lambda: dict(STORE_FACTS))
     monkeypatch.setattr(rag, "ui_text", lambda key: SETTINGS[key].default)
+    monkeypatch.setattr(results, "ui_text", lambda key: SETTINGS[key].default)
     return script
 
 
@@ -348,4 +351,4 @@ def test_the_bot_reply_is_plain_text(model):
 
 
 def test_the_rules_ask_for_plain_text():
-    assert "plain text" in rag.SYSTEM_PROMPT and "markdown" in rag.SYSTEM_PROMPT.lower()
+    assert "plain text" in prompts.SYSTEM_PROMPT and "markdown" in prompts.SYSTEM_PROMPT.lower()

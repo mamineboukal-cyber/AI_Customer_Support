@@ -130,11 +130,10 @@ def list_waiting():
     return [WaitingInquiry(*row) for row in rows]
 
 
-def compose_reply(history, topic, admin_answer):
+def compose_reply(history, topic, admin_answer, write):
     """The reply text, or None when the admin answer does not cover the question.
-    Raises when the model fails or its reply is unusable."""
-    from app.rag import answer as rag  # loads the search model: only when replying
-
+    Raises when the model fails or its reply is unusable. `write(prompt, config)` is the
+    model call, given by the caller (app/agent/admin_reply.py)."""
     conversation = "\n".join(
         f"{'customer' if role == 'user' else 'support'}: {text}" for role, text in history
     )
@@ -144,7 +143,7 @@ def compose_reply(history, topic, admin_answer):
         f"Admin answer: {admin_answer}\n\n"
         "Write the reply to the customer."
     )
-    response = rag._generate([rag._text_content("user", prompt)], REPLY_CONFIG)
+    response = write(prompt, REPLY_CONFIG)
     try:
         data = json.loads(response.text or "")
     except json.JSONDecodeError as e:
@@ -189,12 +188,12 @@ def _store(inquiry_id, conversation_id, admin_answer, reply, error=None):
         return True
 
 
-def _compose(conversation_id, topic, admin_answer):
+def _compose(conversation_id, topic, admin_answer, write):
     """(reply, status, error) for one conversation; writes nothing. status is
     delivered (a usable reply), not_covered or failed."""
     try:
         history = get_history(conversation_id, HISTORY_LIMIT)
-        reply = compose_reply(history, topic, admin_answer)
+        reply = compose_reply(history, topic, admin_answer, write)
     except Exception as e:
         return None, "failed", str(e)
     if reply is None:
@@ -224,13 +223,13 @@ def _save_decision(composed):
     return False, SKIP_UNKNOWN
 
 
-def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
+def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False, *, write):
     """Answer ledger question `ledger_id` for every conversation waiting on it.
     Returns AnswerResults: one Delivery per conversation, plus saved_to_knowledge and
     save_skipped_reason. Raises AdminAnswerError, before writing anything or calling
     the model, for an empty answer, an unknown id, or no waiting inquiries, and with
     save_to_knowledge for an answer too long to save. See the module docstring for
-    the order of the steps and when the answer is saved."""
+    the order of the steps and when the answer is saved, and compose_reply for `write`."""
     if not (admin_answer or "").strip():
         raise AdminAnswerError("the admin answer is empty", "empty")
     to_save = None
@@ -257,7 +256,7 @@ def answer_inquiry(ledger_id, admin_answer, save_to_knowledge=False):
         )
 
     # 1. every reply, nothing written yet
-    composed = [_compose(c, topic, admin_answer) for _, c in waiting]
+    composed = [_compose(c, topic, admin_answer, write) for _, c in waiting]
 
     # 2. one transaction: the ledger status and, if decided, the saved answer
     save, skipped_reason = _save_decision(composed) if to_save is not None else (False, None)

@@ -9,7 +9,9 @@ from types import SimpleNamespace
 import pytest
 from google.genai import types
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import graph as graph_module
+from app.agent import llm, tools
 from app.ingestion.loaders import load_text
 from app.services.settings import SETTINGS, STORE_KEYS
 from evaluation import run_ragas
@@ -82,8 +84,8 @@ def test_respond_returns_the_search_results_as_contexts(monkeypatch):
         return SimpleNamespace(function_calls=turn, text=None,
                                candidates=[SimpleNamespace(content=content)])
 
-    monkeypatch.setattr(rag, "_generate", generate)
-    monkeypatch.setattr(rag, "_run_search", lambda query: (rag.search_block(found), found))
+    monkeypatch.setattr(llm, "_generate", generate)
+    monkeypatch.setattr(graph_module, "_run_search", lambda query: (tools.search_block(found), found))
     monkeypatch.setattr(rag, "store_facts", lambda: {k: SETTINGS[k].default for k in STORE_KEYS})
 
     result = rag.respond("How much is the X1?")

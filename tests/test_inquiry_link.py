@@ -3,7 +3,7 @@ it, and the inquiry detail builds its window around that message. Throwaway test
 model is replaced (no Gemini call)."""
 import pytest
 
-import app.rag.answer as rag
+import app.agent.respond as rag
 from app.services.admin_answers import question_detail
 from tests.test_admin_answers import _conversation, _inquiry, _ledger
 

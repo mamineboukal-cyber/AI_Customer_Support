@@ -1,6 +1,6 @@
 """The product catalog: prices, stock, colors and warranties as rows of the products table.
 
-The bot reads it with the lookup_products tool (app/rag/answer.py), so an exact fact
+The bot reads it with the lookup_products tool (app/agent/tools.py), so an exact fact
 like a price comes from a row, not from a text chunk found by similarity.
 data/catalog/products.csv is the source of truth; load it with:
 

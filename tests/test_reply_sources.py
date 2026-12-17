@@ -10,7 +10,9 @@ import pytest
 from fastapi.testclient import TestClient
 from google.genai import types
 
-import app.rag.answer as rag
+import app.agent.respond as rag
+from app.agent import graph as graph_module
+from app.agent import llm, results, tools
 from app.main import app
 from app.retrieval import search as search_module
 from app.retrieval import sources as sources_module
@@ -55,21 +57,22 @@ def model(monkeypatch):
             return SimpleNamespace(function_calls=turn, text=None,
                                    candidates=[SimpleNamespace(content=content)])
 
-        monkeypatch.setattr(rag, "_generate", generate)
+        monkeypatch.setattr(llm, "_generate", generate)
 
     monkeypatch.setattr(rag, "store_facts", lambda: dict(STORE_FACTS))
     monkeypatch.setattr(rag, "ui_text", lambda key: SETTINGS[key].default)
+    monkeypatch.setattr(results, "ui_text", lambda key: SETTINGS[key].default)
     return script
 
 
 @pytest.fixture
 def found(monkeypatch):
     """The knowledge base and the catalog the tools see, whatever the query."""
-    monkeypatch.setattr(rag, "search_chunks", lambda query, limit=3: [
+    monkeypatch.setattr(tools, "search_chunks", lambda query, limit=3: [
         hit(11, "Delivery to Tangier takes 2 to 3 business days.", 0.032, 0.74),
         hit(12, "Free shipping above 500 MAD.", 0.016, 0.41),
     ])
-    monkeypatch.setattr(rag, "lookup_results",
+    monkeypatch.setattr(tools, "lookup_results",
                         lambda query: (K1.text(), [K1.text()], [K1]))
 
 
@@ -151,7 +154,7 @@ def test_a_chunk_found_twice_is_one_source_with_its_best_score():
 
 def test_a_tool_that_returns_only_texts_still_works(model, monkeypatch):
     """An older _run_search (result, texts) is accepted: its texts become unnamed sources."""
-    monkeypatch.setattr(rag, "_run_search", lambda query: ("Price: 499 MAD", ["Price: 499 MAD"]))
+    monkeypatch.setattr(graph_module, "_run_search", lambda query: ("Price: 499 MAD", ["Price: 499 MAD"]))
     model([call("search_documents", query="X1")], "It is 499 MAD.")
 
     result = rag.respond("X1 price?")

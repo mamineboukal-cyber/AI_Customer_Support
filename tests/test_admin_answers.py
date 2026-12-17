@@ -6,10 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 
-import app.rag.answer as rag
 from app import admin
+from app.agent import llm
+from app.agent.admin_reply import answer_inquiry, write
 from app.services import admin_answers
-from app.services.admin_answers import AdminAnswerError, answer_inquiry, list_waiting
+from app.services.admin_answers import AdminAnswerError, list_waiting
 
 ADMIN_ANSWER = "Yes, members get 10% off after the third order."
 
@@ -34,7 +35,7 @@ def model(monkeypatch):
             text = json.dumps(out) if isinstance(out, dict) else out
             return SimpleNamespace(text=text, function_calls=None)
 
-        monkeypatch.setattr(rag, "_generate", generate)
+        monkeypatch.setattr(llm, "_generate", generate)
         return calls
 
     return script
@@ -354,6 +355,6 @@ def test_the_reply_written_from_an_admin_answer_is_plain_text(model):
     model(reply("Yes: **10% off** for members."))
 
     text = admin_answers.compose_reply([("user", "loyalty program?")], "loyalty program",
-                                       "Members get 10% off.")
+                                       "Members get 10% off.", write)
 
     assert text == "Yes: 10% off for members."

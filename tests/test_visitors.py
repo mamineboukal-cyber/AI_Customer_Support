@@ -5,7 +5,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-import app.rag.answer as rag
+import app.agent.respond as rag
 from app.main import app
 from app.services.conversations import open_conversation
 from app.services.settings import SETTINGS

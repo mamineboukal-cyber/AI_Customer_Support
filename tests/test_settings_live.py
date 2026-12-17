@@ -11,7 +11,7 @@ NEW_HOURS = "Every day from 07:15 to 23:45, Sunday included"
 
 
 def test_edited_support_hours_reach_the_answer(memory_db):
-    from app.rag.answer import respond
+    from app.agent.respond import respond
 
     reset(memory_db)
     memory_db.execute("UPDATE settings SET value = %s WHERE key = 'support_hours'", (NEW_HOURS,))

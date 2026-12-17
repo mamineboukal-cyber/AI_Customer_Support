@@ -3,8 +3,8 @@ routes. Throwaway test DB (conftest.py); the model is scripted, no Gemini call."
 import pytest
 from fastapi.testclient import TestClient
 
+from app.agent.admin_reply import answer_inquiry
 from app.main import app
-from app.services.admin_answers import answer_inquiry
 from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
     ADMIN_ANSWER,
     _conversation,
