@@ -97,8 +97,10 @@ describe("home", () => {
   });
 
   it("counts distinct conversations per Casablanca day and skips inactive days", async () => {
-    const start = "2026-12-03T23:30:00Z";
-    const end = "2026-12-08T15:00:00Z";
+    // June, not December: Morocco left UTC+1 for UTC+0 on 2026-09-20, and only newer
+    // Node versions know it. In June 23:30 UTC is the next day in Casablanca on all of them.
+    const start = "2026-06-03T23:30:00Z";
+    const end = "2026-06-08T15:00:00Z";
     allOk({
       [VISITORS]: [json(200, { total: 1, visitors: [
         { id: null, conversations: 2, messages: 5, first_activity: start, last_activity: end },
@@ -108,10 +110,10 @@ describe("home", () => {
         { id: 3, first_message: end, last_message: end, messages: 1 },
       ] })],
       "GET /admin/conversations/2": [json(200, { id: 2, inquiries: [],
-        messages: [start, start, "2026-12-06T12:00:00Z", end].map((created_at) => ({ created_at })),
+        messages: [start, start, "2026-06-06T12:00:00Z", end].map((created_at) => ({ created_at })),
       })],
     });
-    const days = await conversationDays(STATS.day, STATS.time_zone, new AbortController().signal);
+    const days = await conversationDays("2026-06-09", STATS.time_zone, new AbortController().signal);
     expect(days.map((d) => d.count)).toEqual([0, 1, 0, 1, 0, 2, 0]);
   });
 
