@@ -134,6 +134,42 @@ def test_a_general_word_returns_every_product_it_names(products):
     assert {p.sku for p in catalog.lookup("mouse")} == {"M1", "A2"}
 
 
+B1 = Product("B1", "Book B1 Laptop 14 inch", "Laptops", 4299, 12, "Silver", 24)
+B2 = Product("B2", "Book B2 Laptop 15.6 inch", "Laptops", 5999, 16, "Grey", 24)
+B3 = Product("B3", "Book B3 Air Laptop 13 inch", "Laptops", 8499, 8, "Silver", 24)
+B4 = Product("B4", "Book B4 Pro Laptop 16 inch", "Laptops", 12999, 5, "Space Grey", 24)
+B5 = Product("B5", "Book B5 Gaming Laptop", "Laptops", 10999, 6, "Black", 24)
+B7 = Product("B7", "Book B7 Chromebook 11.6 inch", "Laptops", 2799, 21, "Blue", 24)
+STAND = Product("Z1", "Laptop Stand Z1", "Desk accessories", 249, 29, "Silver", 6,
+                "Adjustable aluminium laptop stand for laptops up to 17 inches.")
+N1 = Product("N1", "Nova N1 Smartphone 64 GB", "Smartphones", 1299, 34, "Black", 24)
+N8 = Product("N8", "Nova N8 Lite Smartphone 64 GB", "Smartphones", 999, 52, "White", 24)
+N9 = Product("N9", "Nova N9 Senior Phone", "Smartphones", 599, 23, "Black", 24)
+CASE = Product("A1", "Phone Case A1", "Phone accessories", 79, 140, "Clear", 3)
+
+
+@pytest.mark.parametrize("query", ["laptop", "laptops", "cheaper laptop",
+                                   "laptop cheaper than 4299 MAD"])
+def test_a_category_query_returns_the_whole_category_cheapest_first(products, query):
+    # more laptops than MAX_RESULTS, and a stand whose name says "laptop": the cheapest
+    # laptop must not be cut off
+    products(B1, B2, B3, B4, B5, B7, STAND)
+    assert [p.sku for p in catalog.lookup(query)] == ["B7", "B1", "B2", "B3", "B5", "B4"]
+
+
+@pytest.mark.parametrize("query", ["smartphone under 1500", "telephone", "smartphones"])
+def test_a_phone_query_returns_every_smartphone(products, query):
+    products(N1, N8, N9, B1)
+    assert [p.sku for p in catalog.lookup(query)] == ["N9", "N8", "N1"]
+
+
+def test_a_category_word_with_a_product_word_still_finds_the_product(products):
+    products(B1, B7, STAND, N1, CASE)
+    assert [p.sku for p in catalog.lookup("laptop stand")] == ["Z1"]
+    assert [p.sku for p in catalog.lookup("phone case")] == ["A1"]
+    assert [p.sku for p in catalog.lookup("Book B1")] == ["B1"]
+
+
 def test_all_returns_the_whole_catalog(products):
     products(X1, K1, M1)
     assert {p.sku for p in catalog.lookup("all")} == {"X1", "K1", "M1"}
