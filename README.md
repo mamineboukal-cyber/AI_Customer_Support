@@ -264,6 +264,34 @@ to know:
 
 The full list is in `.env.example`.
 
+## Embed the widget
+
+A store adds the chat to its own site with one line, before `</body>`:
+
+```html
+<script src="https://CHAT_HOST/widget.js" defer></script>
+```
+
+`CHAT_HOST` is wherever the chat page is served (http://localhost:8080 with Docker,
+http://localhost:5173 with `start.sh`). The script draws a round chat button in the
+bottom-right corner; clicking it opens a 380×600 panel (full screen on phones) with the
+chat page in an iframe (`/?embed=1`). Optional attributes on the script tag:
+
+| Attribute | Values | Default |
+|---|---|---|
+| `data-position` | `right` or `left` | `right` |
+| `data-color` | a hex colour such as `#0f3d3e` | `#6934ce` |
+| `data-label` | the button's accessible name | `Open chat` |
+
+Try it on the demo store page: http://localhost:8080/demo/store.html (Docker) or
+http://localhost:5173/demo/store.html (`start.sh`).
+
+The widget lives in `frontend/chat/public/widget.js` (plain JavaScript, no build step,
+drawn in a Shadow DOM). It only reacts to messages from the chat's own origin.
+
+Known limit: any website can embed the widget, and its visitors talk to your bot. A
+per-store allowlist of domains is a future feature.
+
 ## Design decisions
 
 - **Products in SQL, policies in RAG.** Prices and stock change and must be exact, so
@@ -321,7 +349,8 @@ How many (2026-12-12, this branch):
   deselected)`. CI runs the 1,042; the 51 deselected are the `live` tests
   (`pytest.ini` excludes them), which call the real Gemini and never run in CI. A
   parametrized test counts once per parameter set, as pytest counts it.
-- React: `npx vitest run` reports 179 tests in `frontend/dashboard` and 116 in `frontend/chat`.
+- React: `npx vitest run` reports 179 tests in `frontend/dashboard` and 141 in `frontend/chat`
+  (the chat count is from 2026-12-17).
 
 ## More
 

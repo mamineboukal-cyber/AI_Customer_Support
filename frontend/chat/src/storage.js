@@ -2,6 +2,35 @@
 // localStorage can be full, blocked (private mode) or hold old data, so
 // every access is wrapped: a problem means "no saved chat", never a crash.
 // Read pre-rebrand browser data until the next save or reset.
+
+// Where the data goes: localStorage when the browser allows it, else a Map that
+// lives as long as the page. In a third-party iframe (the widget) some browsers
+// refuse localStorage, and even reading window.localStorage throws there.
+// Decided once, on first use: a page's storage does not come and go.
+function memoryStorage() {
+  const items = new Map();
+  return {
+    getItem: (key) => (items.has(key) ? items.get(key) : null),
+    setItem: (key, value) => items.set(key, String(value)),
+    removeItem: (key) => items.delete(key),
+  };
+}
+
+let chosen = null;
+function store() {
+  if (chosen) return chosen;
+  try {
+    const local = window.localStorage;
+    const probe = "polychat-ai-probe";
+    local.setItem(probe, probe);
+    local.removeItem(probe);
+    chosen = local;
+  } catch {
+    chosen = memoryStorage();
+  }
+  return chosen;
+}
+
 const OLD_KEY = "moroccotech-chat-v1";
 const KEY = "polychat-ai-chat-v1";
 
@@ -45,7 +74,7 @@ function isValidMessage(message) {
 
 export function loadChat() {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY));
+    const data = JSON.parse(store().getItem(KEY) ?? store().getItem(OLD_KEY));
     if (!data || !Array.isArray(data.messages)) return null;
     const messages = data.messages.filter(isValidMessage).map(cleanMessage);
     if (messages.length === 0) return null;
@@ -60,7 +89,7 @@ export function loadChat() {
 
 export function saveChat({ sessionId, cursor = null, messages }) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ sessionId, cursor, messages }));
+    store().setItem(KEY, JSON.stringify({ sessionId, cursor, messages }));
   } catch {
     // nothing to do: the chat still works, it just won't survive a reload
   }
@@ -68,8 +97,8 @@ export function saveChat({ sessionId, cursor = null, messages }) {
 
 export function clearChat() {
   try {
-    localStorage.removeItem(KEY);
-    localStorage.removeItem(OLD_KEY);
+    store().removeItem(KEY);
+    store().removeItem(OLD_KEY);
   } catch {
     // same as above
   }
@@ -89,7 +118,7 @@ export function isVisitorId(value) {
 
 export function loadVisitorId() {
   try {
-    const value = localStorage.getItem(VISITOR_KEY) ?? localStorage.getItem("moroccotech-visitor-v1");
+    const value = store().getItem(VISITOR_KEY) ?? store().getItem("moroccotech-visitor-v1");
     return isVisitorId(value) ? value : null;
   } catch {
     return null;
@@ -98,7 +127,7 @@ export function loadVisitorId() {
 
 export function saveVisitorId(visitorId) {
   try {
-    localStorage.setItem(VISITOR_KEY, visitorId);
+    store().setItem(VISITOR_KEY, visitorId);
   } catch {
     // the page keeps it in memory; it just won't survive a reload
   }

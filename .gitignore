@@ -23,6 +23,8 @@ evaluation/results/
 
 # local demo recordings and scripts (record.py holds admin credentials)
 demo/
+# ...but the widget demo store page is part of the app
+!frontend/chat/public/demo/
 # dev run leftovers
 dev.log
 .dev.pids
