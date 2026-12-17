@@ -325,6 +325,9 @@ How many (2026-12-12, this branch):
 
 ## More
 
+[docs/architecture.md](docs/architecture.md) follows one customer message through the files and
+gives the rule between the layers.
+
 [docs/reference.md](docs/reference.md) covers the rest: the settings, every customer
 and admin route, conversation modes and handoff, saved answers, weekly reports, attack
 tests, RAGAS metrics, tracing and both React apps.
