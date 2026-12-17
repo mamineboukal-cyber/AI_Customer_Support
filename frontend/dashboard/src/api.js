@@ -257,9 +257,13 @@ export async function getVisitorConversations(visitorId) {
 // GET /admin/conversations?mode=bot|waiting_human|human&limit=&offset= -> {total,
 //   waiting_human (all of them, whatever the filter), conversations: [{id, visitor_id,
 //   mode (the effective one: an expired mode reads "bot"), mode_updated_at, messages,
-//   last_message_at, preview}]}. 422 for an unknown mode.
-export async function listConversations(mode, limit, offset) {
-  const query = new URLSearchParams({ mode, limit: String(limit), offset: String(offset) });
+//   last_message_at, preview, unread, last_customer_id}]}. 422 for an unknown mode.
+export async function listConversations(mode, limit, offset, search = "") {
+  const query = new URLSearchParams();
+  if (mode) query.set("mode", mode);
+  query.set("limit", limit);
+  query.set("offset", offset);
+  if (search) query.set("q", search);
   const data = await request(`/admin/conversations?${query}`);
   if (!Array.isArray(data?.conversations) || !Number.isSafeInteger(data.total)) throw unexpected();
   return data;

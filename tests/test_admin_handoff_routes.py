@@ -163,23 +163,68 @@ def mixed(memory_db):
     return ids
 
 
-def test_list_all_newest_activity_first_with_effective_modes(mixed):
+def test_list_waiting_first_then_newest_activity_with_effective_modes(mixed):
     r = client.get("/admin/conversations")
 
     assert r.status_code == 200, r.text
     body = r.json()
     assert [c["id"] for c in body["conversations"]] == [
-        mixed[k] for k in ("human", "bot", "wait", "human_dead", "wait_dead", "wait_null")]
+        mixed[k] for k in ("wait", "human", "bot", "human_dead", "wait_dead", "wait_null")]
     modes = {c["id"]: c["mode"] for c in body["conversations"]}
     assert modes[mixed["wait"]] == "waiting_human" and modes[mixed["human"]] == "human"
     for k in ("wait_dead", "wait_null", "human_dead", "bot"):
         assert modes[mixed[k]] == "bot"
     assert body["total"] == 6 and body["waiting_human"] == 1
-    first = body["conversations"][0]
+    first = body["conversations"][1]
     assert set(first) == {"id", "visitor_id", "mode", "mode_updated_at", "messages",
-                          "last_message_at", "preview"}
-    assert first["messages"] == 2 and first["preview"] == "human q"
+                          "last_message_at", "preview", "unread", "last_customer_id"}
+    assert first["messages"] == 2 and first["preview"] == "two"
     assert first["visitor_id"] is None and first["mode_updated_at"] is not None
+
+
+def test_inbox_search_filters_before_paging_and_previews_last_message(memory_db, mixed):
+    db = memory_db
+    recent = conv(db, texts=["Price 50%_OFF", "last"], start=now())
+    conv(db, texts=["Price 50xxOFF"])
+    body = client.get("/admin/conversations", params={"q": " 50%_off ", "mode": "bot"}).json()
+    assert body["total"] == 1 and body["waiting_human"] == 1
+    assert [(c["id"], c["preview"]) for c in body["conversations"]] == [(recent, "last")]
+    assert client.get("/admin/conversations", params={"q": "50%", "mode": "human"}).json()["total"] == 0
+    assert client.get("/admin/conversations", params={"q": "x" * 201}).status_code == 422
+    page = client.get("/admin/conversations?limit=1&offset=1&q=50").json()
+    assert page["total"] == 2 and len(page["conversations"]) == 1
+    assert client.get("/admin/conversations?offset=100").json() == {
+        "total": 8, "waiting_human": 1, "conversations": [],
+    }
+
+
+def test_inbox_unread_after_customer_until_team_reply(memory_db):
+    db = memory_db
+    cid = conv(db)
+    empty = conv(db, texts=[])
+    db.execute("INSERT INTO messages (conversation_id, role, content, reply_kind) "
+               "VALUES (%s, 'assistant', 'bot reply', 'normal')", (cid,))
+
+    def row(key):
+        rows = client.get("/admin/conversations").json()["conversations"]
+        return next(item for item in rows if item["id"] == key)
+
+    assert row(empty)["unread"] is False and row(empty)["preview"] is None
+    initial = row(cid)
+    assert initial["preview"] == "bot reply" and initial["unread"] is True
+    assert client.post(f"/admin/conversations/{cid}/messages", json={"text": "Team answer"}).status_code == 200
+    assert row(cid)["unread"] is False
+    assert client.get("/admin/conversations?q=team").json()["total"] == 1
+    db.execute("INSERT INTO messages (conversation_id, role, content) VALUES (%s, 'user', 'again')", (cid,))
+    assert row(cid)["unread"] is True
+    assert row(cid)["last_customer_id"] > initial["last_customer_id"]
+
+
+def test_inbox_stable_ties_across_pages(memory_db):
+    start = now()
+    ids = [conv(memory_db, start=start) for _ in range(3)]
+    pages = [client.get(f"/admin/conversations?limit=1&offset={i}").json() for i in range(3)]
+    assert [page["conversations"][0]["id"] for page in pages] == ids[::-1]
 
 
 def test_list_entry_keeps_the_stored_mode_updated_at_when_expired(mixed, memory_db):

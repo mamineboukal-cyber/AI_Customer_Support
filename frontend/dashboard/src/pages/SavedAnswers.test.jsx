@@ -237,10 +237,22 @@ describe("approved answer on the question page", () => {
 describe("saved answers on the Documents page", () => {
   const documents = { "GET /admin/documents": [json(200, { documents: [] })] };
 
-  it("lists question, answer and last updated under the documents", async () => {
-    server({ ...documents, [LIST]: [json(200, { answers: [PS5, WRAP] })] });
+  it("shows both knowledge sources at the same level with matching date and action columns", async () => {
+    server({
+      "GET /admin/documents": [json(200, { documents: [
+        { id: 1, name: "faq.md", chunks: 2, updated_at: PS5.updated_at },
+      ] })],
+      [LIST]: [json(200, { answers: [PS5, WRAP] })],
+    });
     renderRoute("/documents");
     const table = await screen.findByRole("table", { name: "Saved answers" });
+    const files = await screen.findByRole("table", { name: "Knowledge base documents" });
+    for (const list of [files, table]) {
+      expect(list.closest("section").querySelector("h2")).toHaveTextContent(list.getAttribute("aria-label"));
+      expect(within(list).getAllByRole("columnheader").slice(-2).map((h) => h.textContent))
+        .toEqual(["Last updated", "Actions"]);
+    }
+    expect(files.querySelector("time").title).toBe(table.querySelector("time").title);
     const rows = within(table).getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(within(rows[1]).getByRole("link", { name: "do you sell ps5" })).toHaveAttribute("href", "/inquiries/7");

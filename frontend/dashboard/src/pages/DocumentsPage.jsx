@@ -83,24 +83,22 @@ export default function DocumentsPage() {
   return (
     <>
       <PageTitle>{STRINGS.nav.documents}</PageTitle>
-      <p className="page__intro">{T.intro}</p>
-
-      <UploadBox
-        uploading={uploading}
-        onFile={upload}
-        onTooMany={() => setNotice({ kind: "error", text: T.oneFileOnly })}
-      />
-      {notice && (
-        <Notice kind={notice.kind} onDismiss={() => setNotice(null)}>
-          {notice.text}
-        </Notice>
-      )}
-
-      <section className="card documents-list" aria-labelledby="documents-title" aria-busy={loading}>
+      <section className="card library-section" aria-labelledby="documents-title" aria-busy={loading}>
         <div className="card__head">
           <h2 className="card__title" id="documents-title">{T.tableLabel}</h2>
           {documents && <span className="muted">{T.count(documents.length)}</span>}
         </div>
+
+        <UploadBox
+          uploading={uploading}
+          onFile={upload}
+          onTooMany={() => setNotice({ kind: "error", text: T.oneFileOnly })}
+        />
+        {notice && (
+          <Notice kind={notice.kind} onDismiss={() => setNotice(null)}>
+            {notice.text}
+          </Notice>
+        )}
 
         {loading && documents === null && <p className="muted" role="status">{T.loading}</p>}
         {loadError && (

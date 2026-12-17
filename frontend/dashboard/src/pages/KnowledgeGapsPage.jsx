@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from "react-router";
 import STRINGS from "../strings";
 import { getKnowledgeGaps } from "../api";
-import { formatDate } from "../format";
+import Timestamp from "../components/Timestamp";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
@@ -37,7 +37,7 @@ function Gap({ gap }) {
       <div className="gap__facts">
         <Reasons counts={gap.reasons} />
         <span className="muted small">
-          {T.conversations(gap.conversations)}, {T.lastAsked(formatDate(gap.last_asked_at))}
+          {T.conversations(gap.conversations)}, <Timestamp iso={gap.last_asked_at} label={T.lastAsked} />
         </span>
       </div>
       {gap.ledger_ids.length > 0 && (
@@ -55,7 +55,7 @@ function Gap({ gap }) {
               <span className="gap__text">{q.text}</span>
               <span className="gap__meta">
                 <Reasons reasons={q.reasons} />
-                <time dateTime={q.asked_at}>{formatDate(q.asked_at)}</time>
+                <Timestamp iso={q.asked_at} />
                 <Link to={`/conversations/${q.conversation_id}`}>{T.openConversation}</Link>
               </span>
             </li>
@@ -82,7 +82,6 @@ export default function KnowledgeGapsPage() {
   return (
     <>
       <PageTitle>{STRINGS.nav.gaps}</PageTitle>
-      <p className="page__intro">{T.intro}</p>
 
       <section aria-labelledby="gaps-title" aria-busy={request.loading}>
         <div className="card__head">

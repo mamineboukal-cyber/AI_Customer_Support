@@ -368,12 +368,12 @@ def conversation_detail(conversation_id: str):
 
 @conversations.get("/conversations")
 def list_conversations(mode: str | None = Query(None), limit: int = Query(20, ge=1, le=100),
-                       offset: int = Query(0, ge=0)):
-    """Conversations by (effective) mode, newest activity first for every filter."""
+                       offset: int = Query(0, ge=0), q: str = Query("", max_length=200)):
+    """Search message text, prioritizing conversations waiting for a human."""
     if mode is not None and mode not in handoff.MODES:
         return _error(422, f"invalid request: mode: must be one of {', '.join(handoff.MODES)}")
     try:
-        return admin_conversations.list_conversations(mode, limit, offset)
+        return admin_conversations.list_conversations(mode, limit, offset, q.strip())
     except Exception as e:
         return _error(500, f"could not list the conversations: {type(e).__name__}: {e}")
 

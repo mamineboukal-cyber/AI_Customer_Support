@@ -1,70 +1,97 @@
-import { Link } from "react-router";
-import STRINGS from "../strings";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { listConversations } from "../api";
-import { formatDate, formatNumber } from "../format";
+import Timestamp from "./Timestamp";
+import STRINGS from "../strings";
 import useRequest from "../useRequest";
-import RequestStatus from "./RequestStatus";
-import EmptyState from "./EmptyState";
+import useLiveRefresh from "../useLiveRefresh";
 import ModeBadge from "./ModeBadge";
 
 const T = STRINGS.conversations;
+const SIZE = 20;
+const filters = { waiting_human: "Waiting for a human", human: "With a human", bot: "Bot only" };
 
-// The conversations in one mode (GET /admin/conversations), newest message first.
-// `pageTo(n)` gives the link to page n.
-export default function ConversationsByMode({ mode, page, pageSize, pageTo }) {
-  const offset = (page - 1) * pageSize;
-  const request = useRequest(() => listConversations(mode, pageSize, offset), [mode, offset]);
-  const data = request.data;
-  const list = data?.conversations;
+export function visitorLabel(row) {
+  return row.visitor_id ? `Visitor ${row.visitor_id.slice(0, 4)}` : `Guest · #${row.id}`;
+}
+
+export default function ConversationsByMode({ selected, seen, revision }) {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const mode = Object.hasOwn(filters, params.get("mode")) ? params.get("mode") : "";
+  const query = params.get("q") ?? "";
+  const [draft, setDraft] = useState(query);
+  useEffect(() => setDraft(query), [query]);
+  const page = Math.max(1, Math.min(1000000, parseInt(params.get("page"), 10) || 1));
+  const offset = (page - 1) * SIZE;
+  const load = () => listConversations(mode, SIZE, offset, query);
+  const key = JSON.stringify([mode, offset, query, revision]);
+  const request = useRequest(load, [key]);
+  const live = useLiveRefresh(load, request.data, key);
+  const data = live.data;
+
+  function path(changes) {
+    const next = new URLSearchParams(params);
+    for (const [k, v] of Object.entries(changes)) {
+      if (v) next.set(k, v);
+      else next.delete(k);
+    }
+    return "/conversations" + (next.size ? "?" + next : "");
+  }
 
   return (
-    <>
-      {data && list.length > 0 && (
-        <p className="muted">{T.pageInfo(offset + 1, offset + list.length, data.total)}</p>
-      )}
-      <RequestStatus request={request} loadingText={T.modeLoading} errorText={T.modeError} />
-      {list && list.length === 0 && (
-        <EmptyState icon="conversations">
-          <p className="muted">{page > 1 ? T.beyondEnd : T.noModeConversations}</p>
-        </EmptyState>
-      )}
-      {list && list.length > 0 && (
-        <table className="table" aria-label={T.modes[mode]}>
-          <thead>
-            <tr>
-              <th scope="col">{T.colConversation}</th>
-              <th scope="col">{T.colPreview}</th>
-              <th scope="col" className="num">{T.colMessages}</th>
-              <th scope="col">{T.colLastMessageAt}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((c) => (
-              <tr key={c.id}>
-                <td>
-                  <Link to={`/conversations/${c.id}`}>{T.conversationLink(c.id)}</Link>
-                  <span className="mode-inline"><ModeBadge mode={c.mode} /></span>
-                </td>
-                <td dir="auto">{c.preview ?? <span className="muted">{T.noPreview}</span>}</td>
-                <td className="num">{formatNumber(c.messages)}</td>
-                <td>{formatDate(c.last_message_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {data && (page > 1 || offset + list.length < data.total) && (
-        <nav className="pager" aria-label={T.pageLabel}>
-          {page > 1 ? (
-            <Link className="btn btn--small" to={pageTo(page - 1)}>{STRINGS.common.previous}</Link>
-          ) : (
-            <span />
-          )}
-          {offset + list.length < data.total && (
-            <Link className="btn btn--small" to={pageTo(page + 1)}>{STRINGS.common.next}</Link>
-          )}
+    <section className="inbox-list" aria-label="Conversation list">
+      <header>
+        <form role="search" onSubmit={(event) => {
+          event.preventDefault();
+          navigate(path({ q: draft.trim(), page: null }));
+        }}>
+          <input aria-label="Search message text" type="search" maxLength={200} value={draft}
+            placeholder="Search messages" onChange={(event) => setDraft(event.target.value)} />
+          <button className="btn btn--small">Search</button>
+        </form>
+        <div className="inbox-controls">
+          <select aria-label="Conversation status" value={mode}
+            onChange={(event) => navigate(path({ mode: event.target.value, page: null }))}>
+            <option value="">All</option>
+            {Object.entries(filters).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <Link to="/conversations/visitors">Visitors</Link>
+        </div>
+        {query && <Link className="inbox-clear" to={path({ q: null, page: null })}>Clear search</Link>}
+      </header>
+      <div className="inbox-rows">
+        {!data && request.loading && <p>{T.modeLoading}</p>}
+        {!data && request.error && (
+          <p role={selected ? undefined : "alert"}>{T.modeError(request.error)}{" "}
+            <button className="btn btn--small" onClick={request.reload}>Retry list</button>
+          </p>
+        )}
+        {data?.conversations.length === 0 && <p>{page > 1 ? T.beyondEnd : "No matching conversations"}</p>}
+        {data?.conversations.map((row) => {
+          const active = String(row.id) === selected;
+          const unread = row.unread && (seen[row.id] ?? 0) < row.last_customer_id;
+          return (
+            <Link key={row.id} className="inbox-row" aria-current={active ? "page" : undefined}
+              to={`/conversations/${row.id}${params.size ? "?" + params : ""}`}>
+              <span className="inbox-line">
+                <strong>{visitorLabel(row)}</strong>
+                {unread && <span className="inbox-unread" role="img" aria-label="Unread" />}
+                <Timestamp iso={row.last_message_at} />
+              </span>
+              <span className="inbox-preview" dir="auto">{row.preview || "No messages yet"}</span>
+              <ModeBadge mode={row.mode} />
+            </Link>
+          );
+        })}
+      </div>
+      {data && (
+        <nav className="inbox-pager" aria-label="Conversation pages">
+          {page > 1 && <Link to={path({ page: page === 2 ? null : page - 1 })}>Previous</Link>}
+          {data.conversations.length > 0 && <span>{T.pageInfo(offset + 1, offset + data.conversations.length, data.total)}</span>}
+          {offset + SIZE < data.total && <Link to={path({ page: page + 1 })}>Next</Link>}
         </nav>
       )}
-    </>
+    </section>
   );
 }

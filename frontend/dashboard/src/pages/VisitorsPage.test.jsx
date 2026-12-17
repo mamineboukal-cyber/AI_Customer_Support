@@ -12,7 +12,7 @@ const PAGE2 = "GET /admin/visitors?limit=20&offset=20";
 describe("visitors list", () => {
   it("lists visitors with their counts, and the group without a visitor", async () => {
     server({ [PAGE1]: [json(200, { total: 2, limit: 20, offset: 0, visitors: [V1, ANON] })] });
-    renderRoute("/conversations");
+    renderRoute("/conversations/visitors");
     expect(screen.getByText("Loading visitors…")).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: "Visitors" });
     const [, first, second] = within(table).getAllByRole("row");
@@ -35,7 +35,7 @@ describe("visitors list", () => {
       [PAGE1]: [json(200, { total: 21, limit: 20, offset: 0, visitors: many })],
       [PAGE2]: [json(200, { total: 21, limit: 20, offset: 20, visitors: [ANON] })],
     });
-    const { router } = renderRoute("/conversations");
+    const { router } = renderRoute("/conversations/visitors");
     expect(await screen.findByText("1–20 of 21")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Previous" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Next" }));
@@ -49,7 +49,7 @@ describe("visitors list", () => {
 
   it("shows an empty state", async () => {
     server({ [PAGE1]: [json(200, { total: 0, limit: 20, offset: 0, visitors: [] })] });
-    renderRoute("/conversations");
+    renderRoute("/conversations/visitors");
     expect(await screen.findByText("No visitors yet: nobody has used the chat.")).toBeInTheDocument();
   });
 
@@ -60,7 +60,7 @@ describe("visitors list", () => {
         json(200, { total: 1, limit: 20, offset: 0, visitors: [V1] }),
       ],
     });
-    renderRoute("/conversations");
+    renderRoute("/conversations/visitors");
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not load the visitors: could not list the visitors: OperationalError: down",
     );

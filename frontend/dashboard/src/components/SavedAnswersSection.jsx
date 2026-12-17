@@ -1,8 +1,9 @@
+import LibraryTable from "./LibraryTable";
 import { useState } from "react";
 import { Link } from "react-router";
 import STRINGS from "../strings";
 import { listSavedAnswers } from "../api";
-import { formatDate } from "../format";
+import Timestamp from "./Timestamp";
 import useRequest from "../useRequest";
 import EmptyState from "./EmptyState";
 import Notice from "./Notice";
@@ -24,12 +25,12 @@ export default function SavedAnswersSection() {
   }
 
   return (
-    <section className="card saved-answers" aria-labelledby="saved-title" aria-busy={request.loading}>
+    <section className="card library-section" aria-labelledby="saved-title" aria-busy={request.loading}>
       <div className="card__head">
         <h2 className="card__title" id="saved-title">{S.title}</h2>
         {answers && <span className="muted">{S.count(answers.length)}</span>}
       </div>
-      <p className="muted small saved-answers__intro">{S.intro}</p>
+      <p className="muted small library-intro">{S.intro}</p>
       <RequestStatus request={request} loadingText={S.loading} errorText={S.loadError} />
       {notice && <Notice kind="success" onDismiss={() => setNotice(null)}>{notice}</Notice>}
 
@@ -39,32 +40,22 @@ export default function SavedAnswersSection() {
         </EmptyState>
       )}
       {answers && answers.length > 0 && (
-        <table className="table" aria-label={S.tableLabel}>
-          <thead>
-            <tr>
-              <th scope="col">{S.colQuestion}</th>
-              <th scope="col">{S.colAnswer}</th>
-              <th scope="col">{S.colUpdated}</th>
-              <th scope="col" className="actions"><span className="visually-hidden">{S.colActions}</span></th>
+        <LibraryTable labels={S}>
+          {answers.map((a) => (
+            <tr key={a.ledger_id}>
+              <td>
+                <Link className="link" to={`/inquiries/${a.ledger_id}`} title={S.openQuestion(a.ledger_id)}>
+                  {a.question}
+                </Link>
+              </td>
+              <td className="pre" dir="auto">{a.answer}</td>
+              <td data-label={STRINGS.documents.colUpdated}><Timestamp iso={a.updated_at} /></td>
+              <td className="actions">
+                <SavedAnswerActions answer={a} onChanged={changed} labelled />
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {answers.map((a) => (
-              <tr key={a.ledger_id}>
-                <td>
-                  <Link className="link" to={`/inquiries/${a.ledger_id}`} title={S.openQuestion(a.ledger_id)}>
-                    {a.question}
-                  </Link>
-                </td>
-                <td className="saved-answers__answer pre" dir="auto">{a.answer}</td>
-                <td>{formatDate(a.updated_at)}</td>
-                <td className="actions">
-                  <SavedAnswerActions answer={a} onChanged={changed} labelled />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </LibraryTable>
       )}
     </section>
   );

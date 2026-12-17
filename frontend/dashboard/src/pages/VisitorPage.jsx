@@ -1,7 +1,8 @@
 import { Link, useParams } from "react-router";
 import STRINGS from "../strings";
 import { getVisitorConversations, NO_VISITOR } from "../api";
-import { formatDate, formatNumber } from "../format";
+import Timestamp from "../components/Timestamp";
+import { formatNumber } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
@@ -61,8 +62,8 @@ export default function VisitorPage() {
                   <td className="num">{formatNumber(c.messages)}</td>
                   <td className="num">{formatNumber(c.handoffs)}</td>
                   <td className="num">{formatNumber(c.inquiries)}</td>
-                  <td>{formatDate(c.first_message)}</td>
-                  <td>{formatDate(c.last_message)}</td>
+                  <td><Timestamp iso={c.first_message} /></td>
+                  <td><Timestamp iso={c.last_message} /></td>
                 </tr>
               ))}
             </tbody>

@@ -181,3 +181,77 @@ def test_summary_averages_per_language_and_skips_failed_scores():
     assert lines[2] == "| en | 2 | 1/2 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 |"
     assert lines[3] == "| ar | 1 | 1/1 | - | - | - | - | - |"
     assert lines[4] == "| all | 3 | 2/3 | 0.75 | 0.75 | 0.75 | 0.75 | 0.75 |"
+
+
+# --- the judge settings ----------------------------------------------------------------
+
+
+def test_the_judge_defaults_to_gemini_with_the_bot_key():
+    settings = run_ragas.judge_settings({"GEMINI_API_KEY": "g"})
+
+    assert settings == {
+        "base_url": run_ragas.GEMINI_OPENAI_URL, "api_key": "g",
+        "model": run_ragas.JUDGE_MODEL, "embeddings": "gemini",
+        "embedding_model": "gemini-embedding-001",
+    }
+
+
+def test_another_provider_uses_its_own_key_and_local_embeddings():
+    settings = run_ragas.judge_settings({
+        "GEMINI_API_KEY": "g", "RAGAS_JUDGE_BASE_URL": "https://api.groq.com/openai/v1",
+        "RAGAS_JUDGE_API_KEY": "k", "RAGAS_JUDGE_MODEL": "some-model",
+    })
+
+    assert settings == {
+        "base_url": "https://api.groq.com/openai/v1", "api_key": "k",
+        "model": "some-model", "embeddings": "local",
+        "embedding_model": run_ragas.LOCAL_EMBEDDING_MODEL,
+    }
+
+
+def test_a_gemini_judge_can_have_its_own_key():
+    settings = run_ragas.judge_settings({"GEMINI_API_KEY": "bot", "RAGAS_JUDGE_API_KEY": "judge"})
+
+    assert settings["api_key"] == "judge"
+    assert settings["base_url"] == run_ragas.GEMINI_OPENAI_URL
+
+
+@pytest.mark.parametrize("env, missing", [
+    ({}, "GEMINI_API_KEY"),
+    ({"GEMINI_API_KEY": "g", "RAGAS_JUDGE_BASE_URL": "https://x/v1",
+      "RAGAS_JUDGE_MODEL": "m"}, "RAGAS_JUDGE_API_KEY"),
+    ({"RAGAS_JUDGE_BASE_URL": "https://x/v1", "RAGAS_JUDGE_API_KEY": "k"},
+     "RAGAS_JUDGE_MODEL"),
+    ({"RAGAS_JUDGE_BASE_URL": "https://x/v1", "RAGAS_JUDGE_API_KEY": "k",
+      "RAGAS_JUDGE_MODEL": "m", "RAGAS_EMBEDDINGS": "gemini"}, "GEMINI_API_KEY"),
+    ({"GEMINI_API_KEY": "g", "RAGAS_EMBEDDINGS": "openai"}, "gemini or local"),
+])
+def test_a_missing_judge_setting_stops_with_its_name(env, missing):
+    with pytest.raises(SystemExit, match=missing):
+        run_ragas.judge_settings(env)
+
+
+
+def test_failed_grades_are_graded_again_and_the_new_line_wins(tmp_path):
+    answers, scores = tmp_path / "answers.jsonl", tmp_path / "scores.jsonl"
+    def answer(i, case, contexts):
+        return {"id": i, "lang": "en", "case": case, "route_ok": True, "kind": "normal",
+                "question": "q", "response": "r", "reference": "ref", "contexts": contexts}
+    for row in (answer("en-01", "answer", ["c"]), answer("en-02", "answer", ["c"]),
+                answer("en-03", "answer", []), answer("en-09", "admin_inquiry", ["c"])):
+        run_ragas.append_jsonl(answers, row)
+    nan = math.nan
+    for i, faith in (("en-01", 1.0), ("en-02", nan), ("en-03", nan), ("en-09", nan)):
+        graded = i != "en-09"
+        run_ragas.append_jsonl(scores, {"id": i, "lang": "en", "case": "x", "route_ok": True,
+                                        **{m: (1.0 if graded else nan) for m in run_ragas.METRICS},
+                                        "faithfulness": faith})
+    metrics = {metric: Judge() for metric in run_ragas.METRICS}
+
+    run_ragas.run_scores(0, answers=answers, out=scores, metrics=metrics)
+
+    # only en-02 failed: en-03 searched nothing, en-09 is not graded
+    assert metrics["faithfulness"].calls == 1
+    assert run_ragas.read_jsonl(scores)["en-02"]["faithfulness"] == 1.0
+    run_ragas.run_scores(0, answers=answers, out=scores, metrics=metrics)
+    assert metrics["faithfulness"].calls == 1  # nothing left to grade

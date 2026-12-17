@@ -30,6 +30,16 @@ STOPWORDS = {
     "what", "which", "your", "any", "color", "colour", "warranty", "product", "products",
 }
 ALL_WORDS = {"all", "catalog", "catalogue", "everything", "list"}
+# words that compare or limit prices: a query of a category plus these ("cheaper laptop",
+# "smartphone under 1500") asks for the whole category
+PRICE_WORDS = {
+    "cheap", "cheaper", "cheapest", "expensive", "budget", "affordable", "low", "lower",
+    "less", "more", "than", "under", "below", "over", "above", "between", "max", "maximum",
+    "alternative", "alternatives", "other", "another", "similar", "option", "options",
+    "model", "models", "mad", "dh", "dhs", "dirham", "dirhams",
+}
+# other names customers give a category (the singular of a word of the category's name)
+CATEGORY_SYNONYMS = {"phone": "smartphone", "telephone": "smartphone", "mobile": "smartphone"}
 
 
 class CatalogError(ValueError):
@@ -152,14 +162,43 @@ def _score(product, words):
     return score
 
 
+def _singular(word):
+    return word[:-1] if len(word) > 3 and word.endswith("s") else word
+
+
+def _named_categories(words, products):
+    """The categories the query names when it names nothing else (price words and
+    numbers aside), else an empty set: "laptops", "cheaper laptop", "telephone"."""
+    rest = [w for w in words if w not in PRICE_WORDS and not w.isdigit()]
+    if not rest:
+        return set()
+    names = {c: {_singular(w) for w in re.findall(r"[a-z]+", c.lower())}
+             for c in categories(products)}
+    found = set()
+    for word in rest:
+        forms = {word, _singular(word)}
+        forms |= {CATEGORY_SYNONYMS[f] for f in forms if f in CATEGORY_SYNONYMS}
+        hits = {c for c, words_of_c in names.items() if forms & words_of_c}
+        if not hits:
+            return set()
+        found |= hits
+    return found
+
+
 def lookup(query):
-    """The products that best match the query, best first (at most MAX_RESULTS), or
-    the whole catalog when the query asks for it. A small catalog is scored in Python;
-    a large one would use Postgres full-text search instead."""
+    """The products that best match the query, best first (at most MAX_RESULTS); every
+    product of a category, cheapest first, when the query only names categories (so
+    "a cheaper laptop" sees every laptop); or the whole catalog when the query asks for
+    it. A small catalog is scored in Python; a large one would use Postgres full-text
+    search instead."""
     products = all_products()
     words = _words(query)
     if not words or ALL_WORDS & set(words):
         return products
+    named = _named_categories(words, products)
+    if named:
+        return sorted((p for p in products if p.category in named),
+                      key=lambda p: (p.category, p.price_mad, p.name))
     scored = [(_score(p, words), p) for p in products]
     best = max((s for s, _ in scored), default=0)
     if best == 0:

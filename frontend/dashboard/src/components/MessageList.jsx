@@ -1,5 +1,6 @@
 import STRINGS from "../strings";
-import { formatDate, formatScore } from "../format";
+import Timestamp from "./Timestamp";
+import { formatScore } from "../format";
 import Badge from "./Badge";
 
 const M = STRINGS.messages;
@@ -8,7 +9,7 @@ const RATING_TONES = { up: "success", down: "danger" };
 
 // What the bot was given before a reply (newer servers), folded by default: each
 // passage or product with its kind, its search and its scores.
-function Sources({ sources }) {
+export function Sources({ sources }) {
   return (
     <details className="sources">
       <summary className="sources__summary">{M.sources(sources.length)}</summary>
@@ -56,6 +57,8 @@ export default function MessageList({ messages, triggeredLabel, showAdminNote = 
           return (
             <li
               key={m.id ?? index}
+              data-sender={m.by_admin ? "admin" : m.role}
+              data-kind={m.reply_kind}
               className={`message message--${m.role}${marked ? " message--marked" : ""}`}
             >
               <div className="message__meta">
@@ -73,7 +76,7 @@ export default function MessageList({ messages, triggeredLabel, showAdminNote = 
                     {M.ratings[m.rating]}
                   </Badge>
                 )}
-                <time dateTime={m.created_at}>{formatDate(m.created_at)}</time>
+                <Timestamp iso={m.created_at} />
               </div>
               <p className="message__text" dir="auto">{m.text}</p>
               {Array.isArray(m.sources) && m.sources.length > 0 && <Sources sources={m.sources} />}

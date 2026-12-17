@@ -2,7 +2,8 @@ import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router";
 import STRINGS from "../strings";
 import { listInquiries } from "../api";
-import { formatDate, formatNumber } from "../format";
+import Timestamp from "../components/Timestamp";
+import { formatNumber } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
@@ -100,8 +101,8 @@ export default function InquiriesPage() {
                   <td><QuestionStatus status={q.status} /></td>
                   <td className="num">{formatNumber(q.waiting)}</td>
                   <td className="num">{formatNumber(q.frequency)}</td>
-                  <td>{formatDate(q.first_asked)}</td>
-                  <td>{formatDate(q.last_asked)}</td>
+                  <td><Timestamp iso={q.first_asked} /></td>
+                  <td><Timestamp iso={q.last_asked} /></td>
                 </tr>
               ))}
             </tbody>

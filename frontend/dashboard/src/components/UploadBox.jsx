@@ -27,44 +27,44 @@ export default function UploadBox({ uploading, onFile, onTooMany }) {
   }
 
   return (
-    <section className="card" aria-labelledby="upload-title">
-      <div className="card__head">
-        <h2 className="card__title" id="upload-title">{T.uploadTitle}</h2>
-      </div>
-      <div
-        className={`dropzone${over ? " dropzone--over" : ""}${busy ? " dropzone--busy" : ""}`}
-        data-testid="dropzone"
-        onDragOver={(e) => {
-          e.preventDefault();
-          if (!busy) setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={onDrop}
-        aria-busy={busy}
+    <div
+      className={`dropzone${over ? " dropzone--over" : ""}${busy ? " dropzone--busy" : ""}`}
+      role="group"
+      aria-label={T.uploadTitle}
+      data-testid="dropzone"
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!busy) setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={onDrop}
+      aria-busy={busy}
+    >
+      <button
+        type="button"
+        className="btn btn--primary btn--small"
+        disabled={busy}
+        title={T.uploadHint}
+        onClick={() => input.current?.click()}
       >
-        <Icon name="upload" size={28} />
-        {busy ? (
-          <p role="status">{T.uploading(uploading)}</p>
-        ) : (
-          <p>
-            {T.dropHere}{" "}
-            <button type="button" className="btn--link" onClick={() => input.current?.click()}>
-              {T.choose}
-            </button>
-          </p>
-        )}
-        <p className="muted">{T.uploadHint}</p>
-        <input
-          ref={input}
-          type="file"
-          accept=".pdf,application/pdf"
-          className="visually-hidden"
-          aria-label={T.choose}
-          tabIndex={-1}
-          disabled={busy}
-          onChange={onChange}
-        />
-      </div>
-    </section>
+        <Icon name="upload" size={17} />
+        {T.uploadTitle}
+      </button>
+      {busy ? (
+        <span role="status">{T.uploading(uploading)}</span>
+      ) : (
+        <span className="muted small">{T.dropHere}</span>
+      )}
+      <input
+        ref={input}
+        type="file"
+        accept=".pdf,application/pdf"
+        className="visually-hidden"
+        aria-label={T.choose}
+        tabIndex={-1}
+        disabled={busy}
+        onChange={onChange}
+      />
+    </div>
   );
 }

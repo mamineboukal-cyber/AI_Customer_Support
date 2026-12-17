@@ -63,8 +63,6 @@ const STRINGS = {
     tableLabel: "Saved answers",
     colQuestion: "Question",
     colAnswer: "Answer",
-    colUpdated: "Last updated",
-    colActions: "Actions",
     count: (n) => (n === 1 ? "1 saved answer" : `${n} saved answers`),
     loading: "Loading the saved answers…",
     loadError: (reason) => `Could not load the saved answers: ${reason}`,
@@ -99,7 +97,6 @@ const STRINGS = {
     overLimit: "over the limit",
   },
   documents: {
-    intro: "The files the bot answers from. Upload a PDF to add or update one.",
     tableLabel: "Knowledge base documents",
     colName: "Name",
     colChunks: "Chunks",
@@ -114,9 +111,9 @@ const STRINGS = {
     delete: "Delete",
     deleteLabel: (name) => `Delete ${name}`,
 
-    uploadTitle: "Upload a PDF",
+    uploadTitle: "Upload PDF",
     uploadHint: "One PDF at a time, at most 10 MB. A file with the same name replaces that document.",
-    dropHere: "Drag and drop a PDF here, or",
+    dropHere: "or drop a PDF here · 10 MB max",
     choose: "choose a file",
     uploading: (name) => `Uploading ${name}… Large files can take a minute.`,
     oneFileOnly: "Drop one file at a time.",
@@ -379,7 +376,6 @@ const STRINGS = {
   },
 
   settings: {
-    intro: "Texts of the customer chat page and facts about the store that the bot is given.",
     groups: {
       ui: "Chat page texts",
       store: "Store facts",
@@ -455,8 +451,6 @@ const STRINGS = {
   },
 
   reports: {
-    intro:
-      "Every Monday the dashboard makes a summary of the week that just ended (Monday to Sunday, Casablanca time): how it went compared with the week before, and what to add to the knowledge base.",
     honesty: "Every number is counted by the server's code; no AI model writes the report.",
     listTitle: "Weekly reports",
     colWeek: "Week",
@@ -591,8 +585,6 @@ const STRINGS = {
   },
 
   gaps: {
-    intro:
-      "The questions the bot could not answer well: those it promised to come back to, and replies the customer marked as unhelpful. Questions with the same meaning are grouped, the most frequent first. Add what is missing to the knowledge base in Documents, or answer the inquiry. Conversations the bot handed to the team (complaints, requests for a person) are not gaps: find them in Conversations.",
     listLabel: "Knowledge gaps",
     periodLabel: "Period",
     periods: { 7: "Last 7 days", 30: "Last 30 days", 90: "Last 90 days" },
@@ -609,7 +601,7 @@ const STRINGS = {
     countsLabel: "What these numbers count",
     countsHelp:
       "Customer messages: every message that raised an inquiry or was rated unhelpful, so a customer who asks again counts again. Conversations: how many different conversations they come from. Inquiries counts conversations instead (one per conversation and question), so its numbers can be lower.",
-    lastAsked: (date) => `last on ${date}`,
+    lastAsked: (date) => `last asked ${date}`,
     questions: "Questions",
     openConversation: "Open the conversation",
     openInquiry: "Open the inquiry",

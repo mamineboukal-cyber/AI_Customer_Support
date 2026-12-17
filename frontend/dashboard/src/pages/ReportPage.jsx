@@ -1,7 +1,8 @@
 import { Link, useParams } from "react-router";
 import STRINGS from "../strings";
 import { getReport } from "../api";
-import { formatDate, formatDay, formatWeek } from "../format";
+import Timestamp from "../components/Timestamp";
+import { formatDay, formatWeek } from "../format";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
@@ -45,7 +46,7 @@ export default function ReportPage() {
       {r && (
         <>
           <p className="page__intro">
-            {T.weekSpan(formatDay(r.week_start), formatDay(r.week_end), r.time_zone)} {T.created(formatDate(r.created_at))}
+            {T.weekSpan(formatDay(r.week_start), formatDay(r.week_end), r.time_zone)} <Timestamp iso={r.created_at} label={T.created} />
             <br />
             {T.honesty}
           </p>
