@@ -25,7 +25,7 @@ the group also holds thumbs-down messages that never raised an inquiry.
 
 Grouping. Gaps are grouped by meaning, not by exact words: each gap's text (the
 inquiry's English topic when there is one, else the customer's message) is embedded
-with the same multilingual model as the search (app/embeddings/embedding.py), and a gap
+with the same multilingual model as the search (app/retrieval/embeddings.py), and a gap
 joins the first group whose centre is at least SIMILARITY close (cosine), else starts a
 new one. Gaps of the same inquiry question are always in the same group. This is
 plain code, with no model call: the page can be opened as often as needed. If the
@@ -140,7 +140,7 @@ def gap_rows(days=DEFAULT_DAYS, start=None, stop=None, include_saved=False):
 
 
 def _default_embed(texts):
-    from app.embeddings.embedding import embed_passages
+    from app.retrieval.embeddings import embed_passages
 
     return embed_passages(texts)
 

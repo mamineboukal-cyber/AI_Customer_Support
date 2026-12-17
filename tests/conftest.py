@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from pgvector.psycopg import register_vector
 from sqlalchemy import URL, create_engine, pool
 
-from app.db import close_pools
+from app.core.db import close_pools
 
 load_dotenv()
 
@@ -185,8 +185,8 @@ def make_pdf():
 def signed_in_admin():
     """Every test calls the admin routes as the signed-in admin, and no rate limit
     applies; test_security.py undoes both to test them."""
-    from app.auth import require_admin
-    from app.limits import limiter
+    from app.core.auth import require_admin
+    from app.core.limits import limiter
     from app.main import app
 
     app.dependency_overrides[require_admin] = lambda: "admin"

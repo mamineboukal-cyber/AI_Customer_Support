@@ -1,5 +1,5 @@
-"""Admin sign-in (app/auth.py), rate limits (app/limits.py) and the masking of personal
-details (app/privacy.py). conftest.py signs every other test in and turns the limits
+"""Admin sign-in (app/core/auth.py), rate limits (app/core/limits.py) and the masking of personal
+details (app/core/privacy.py). conftest.py signs every other test in and turns the limits
 off; these tests undo that. No Gemini call."""
 from datetime import UTC, datetime, timedelta
 
@@ -7,10 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.rag.answer as rag
-from app.auth import create_token, require_admin
-from app.limits import CHAT_RATE_LIMIT, limiter
+from app.core.auth import create_token, require_admin
+from app.core.limits import CHAT_RATE_LIMIT, limiter
+from app.core.privacy import luhn_ok, mask_pii
 from app.main import app
-from app.privacy import luhn_ok, mask_pii
 
 SECRET = "s" * 40
 client = TestClient(app)

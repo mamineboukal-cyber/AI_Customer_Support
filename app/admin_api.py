@@ -1,7 +1,7 @@
 """Admin HTTP routes, mounted by app/main.py under /admin.
 
 Kept out of main.py so they can move to a separate service later.
-main.py mounts them behind app.auth.require_admin: every route needs the admin's token.
+main.py mounts them behind app.core.auth.require_admin: every route needs the admin's token.
 """
 from dataclasses import asdict
 from datetime import date

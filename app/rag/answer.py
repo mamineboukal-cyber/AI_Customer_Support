@@ -13,7 +13,9 @@ from google.genai import errors, types
 from langgraph.graph import END, START, StateGraph
 
 from app.catalog import lookup_results
-from app.privacy import mask_pii
+from app.core.plain_text import plain_text
+from app.core.privacy import mask_pii
+from app.core.tracing import chunk_documents, traceable, wrap_gemini
 from app.rag.handoff import close_turn, open_turn
 from app.rag.inquiries import (
     link_inquiry_message,
@@ -28,9 +30,8 @@ from app.rag.memory import (
     open_conversation,
     session_owner,
 )
-from app.rag.plain_text import plain_text
-from app.rag.search import search_chunks
-from app.rag.sources import (
+from app.retrieval.search import search_chunks
+from app.retrieval.sources import (
     document_sources,
     merge,
     plain_sources,
@@ -38,7 +39,6 @@ from app.rag.sources import (
     save_sources_safely,
 )
 from app.settings import assistant_block, store_block, store_facts, ui_text
-from app.tracing import chunk_documents, traceable, wrap_gemini
 
 load_dotenv()
 
@@ -420,7 +420,7 @@ class AnswerResult:
     # the search results the reply was built from, in order. Read by the RAGAS
     # evaluation (evaluation/run_ragas.py); left out of == so tests compare replies only
     contexts: tuple[str, ...] = field(default=(), compare=False)
-    # where those results come from (app/rag/sources.py), stored with the reply and
+    # where those results come from (app/retrieval/sources.py), stored with the reply and
     # shown under it on the admin conversation page; left out of == like contexts
     sources: tuple[dict, ...] = field(default=(), compare=False)
 
@@ -709,7 +709,7 @@ def chat_turn(question, session_id=None, visitor_id=None, now=None):
                         user_message_id, None, mode, True)
 
     # the model and the traces see the texts without emails, phones and card numbers;
-    # the database keeps them as written (app/privacy.py)
+    # the database keeps them as written (app/core/privacy.py)
     history = [(role, mask_pii(text)) for role, text in get_history(conversation_id,
                                                                      HISTORY_LIMIT)]
     result = respond(mask_pii(question), history)

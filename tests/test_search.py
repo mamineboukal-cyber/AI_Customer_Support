@@ -1,4 +1,4 @@
-"""Hybrid search (app/rag/search.py): vectors and keywords merged by rank. The vectors
+"""Hybrid search (app/retrieval/search.py): vectors and keywords merged by rank. The vectors
 come from a fake embedder (one dimension per word), so no model is loaded."""
 import hashlib
 import re
@@ -6,9 +6,9 @@ import re
 import numpy as np
 import pytest
 
-from app.embeddings.embedding import MODEL_NAME
-from app.rag import search as search_module
-from app.rag.search import MIN_CHUNKS_FOR_COMMON, RRF_K, fuse, keyword_query, search
+from app.retrieval import search as search_module
+from app.retrieval.embeddings import MODEL_NAME
+from app.retrieval.search import MIN_CHUNKS_FOR_COMMON, RRF_K, fuse, keyword_query, search
 
 
 def fake_embed(text):

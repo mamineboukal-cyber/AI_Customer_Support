@@ -6,9 +6,9 @@ from typing import Literal
 
 import psycopg
 
-from app.embeddings.embedding import MODEL_NAME, embed_chunks, embed_passages, get_conn
 from app.ingestion.chunk_documents import split_text
 from app.ingestion.loaders import load_text
+from app.retrieval.embeddings import MODEL_NAME, embed_chunks, embed_passages, get_conn
 
 TITLE_MAX = 50  # documents.title is varchar(50)
 

@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from app import load_env
-from app.db import conninfo
+from app.core.db import conninfo
 
 ROOT = Path(__file__).parents[1]
 
@@ -40,15 +40,15 @@ def test_a_missing_env_file_is_not_an_error(tmp_path):
 
 
 def test_importing_app_db_alone_reads_the_env_file(tmp_path):
-    """What `python -m app.catalog` does: only app.db is imported. A copy of the package
+    """What `python -m app.catalog` does: only app.core.db is imported. A copy of the package
     next to a .env of its own proves the import reads it (a fresh interpreter run
     from that folder, so nothing was loaded before)."""
     package = tmp_path / "app"
-    package.mkdir()
-    for name in ("__init__.py", "db.py"):
+    (package / "core").mkdir(parents=True)
+    for name in ("__init__.py", "core/__init__.py", "core/db.py"):
         (package / name).write_text((ROOT / "app" / name).read_text(encoding="utf-8"), encoding="utf-8")
     (tmp_path / ".env").write_text("DATABASE_PORT=5998\n", encoding="utf-8")
-    code = "import os, app.db; print(os.getenv('DATABASE_PORT'))"
+    code = "import os, app.core.db; print(os.getenv('DATABASE_PORT'))"
     env = {k: v for k, v in os.environ.items() if not k.startswith("DATABASE_")}
 
     out = subprocess.run(

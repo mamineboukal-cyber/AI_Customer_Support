@@ -3,8 +3,8 @@ and seeded (python -m app.ingestion.ingest_folder data/knowledge_base --keep).
 Product facts (prices, stock, colors, warranties) are in the catalog: tests/test_catalog.py."""
 import pytest
 
-from app.embeddings.embedding import get_conn
-from app.rag.search import search
+from app.retrieval.embeddings import get_conn
+from app.retrieval.search import search
 
 CASES = [
     ("Can I pay with cash on delivery?", "Cash on delivery is available everywhere in Morocco"),
@@ -31,7 +31,7 @@ def test_knowledge_base_is_embedded():
     ).fetchone()
     conn.close()
     assert total > 0, "document_chunks is empty: run python -m app.ingestion.ingest_folder data/knowledge_base --keep"
-    assert missing == 0, f"{missing} chunks have no embedding: run app.embeddings.embedding"
+    assert missing == 0, f"{missing} chunks have no embedding: run app.retrieval.embeddings"
 
 
 @pytest.mark.parametrize("question,expected", CASES, ids=[q for q, _ in CASES])

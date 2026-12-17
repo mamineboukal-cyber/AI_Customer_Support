@@ -1,4 +1,4 @@
-"""Sources per answer (app/rag/sources.py, migration 0017): what the bot was given
+"""Sources per answer (app/retrieval/sources.py, migration 0017): what the bot was given
 before each reply is stored next to it and shown on the admin conversation page.
 Throwaway test DB (conftest.py); no Gemini call, no embedding model."""
 import hashlib
@@ -12,11 +12,11 @@ from google.genai import types
 
 import app.rag.answer as rag
 from app.catalog import Product
-from app.embeddings.embedding import MODEL_NAME
 from app.main import app
-from app.rag import search as search_module
-from app.rag import sources as sources_module
-from app.rag.sources import merge, save_sources, sources_by_message
+from app.retrieval import search as search_module
+from app.retrieval import sources as sources_module
+from app.retrieval.embeddings import MODEL_NAME
+from app.retrieval.sources import merge, save_sources, sources_by_message
 from app.settings import SETTINGS, STORE_KEYS
 
 client = TestClient(app)

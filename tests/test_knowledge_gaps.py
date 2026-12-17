@@ -302,7 +302,7 @@ def test_the_admin_route_refuses_a_wrong_period(db, days):
 
 
 def test_the_admin_route_needs_the_admin(db, monkeypatch):
-    from app.auth import require_admin
+    from app.core.auth import require_admin
 
     monkeypatch.setenv("ADMIN_USERNAME", "owner")
     monkeypatch.setenv("ADMIN_PASSWORD", "correct horse")

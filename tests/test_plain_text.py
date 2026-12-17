@@ -2,7 +2,7 @@
 the model still writes is turned into plain text. No database, no model."""
 import pytest
 
-from app.rag.plain_text import plain_text
+from app.core.plain_text import plain_text
 
 
 @pytest.mark.parametrize("raw, clean", [

@@ -37,9 +37,9 @@ from datetime import datetime
 
 from google.genai import types
 
+from app.core.plain_text import plain_text
 from app.rag import saved_answers
 from app.rag.memory import HISTORY_LIMIT, _connect, get_history
-from app.rag.plain_text import plain_text
 
 REPLY_INSTRUCTION = """You write one message from MoroccoTech's customer support (an electronics store in Morocco) to a customer.
 Earlier the customer asked something we could not answer, and we promised to come back. A store admin has now given the answer.

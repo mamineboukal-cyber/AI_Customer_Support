@@ -15,7 +15,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.db import connect
+from app.core.db import connect
 
 log = logging.getLogger(__name__)
 

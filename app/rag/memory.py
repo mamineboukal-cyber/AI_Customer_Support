@@ -1,13 +1,13 @@
 from dotenv import load_dotenv
 
-from app.db import connect
+from app.core.db import connect
 from app.rag.handoff import effective_mode
 
 load_dotenv()
 
 HISTORY_LIMIT = 6
 
-# `with _connect() as conn:` is one transaction on a pooled connection (app/db.py). The
+# `with _connect() as conn:` is one transaction on a pooled connection (app/core/db.py). The
 # other modules import this name, so tests can replace it in one place per module.
 _connect = connect
 

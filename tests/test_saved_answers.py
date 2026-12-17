@@ -16,11 +16,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import admin_data
-from app.embeddings.embedding import MODEL_NAME
 from app.main import app
 from app.rag import admin_answers, saved_answers
-from app.rag import search as search_module
 from app.rag.inquiries import record_inquiry
+from app.retrieval import search as search_module
+from app.retrieval.embeddings import MODEL_NAME
 from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
     ADMIN_ANSWER,
     ASKED,
@@ -333,7 +333,7 @@ def test_ignored_question_answered_with_saving_becomes_resolved(memory_db, fake_
 def test_real_model_finds_a_differently_worded_question(memory_db, model):
     """The real embedding model: the customer's wording shares no word with the saved
     question, and the saved answer still comes first, ahead of the documents."""
-    from app.embeddings.embedding import embed_passages
+    from app.retrieval.embeddings import embed_passages
 
     ledger_id = _ledger(memory_db, topic="loyalty program")
     _inquiry(memory_db, ledger_id, _conversation(memory_db, *ASKED))

@@ -1,11 +1,11 @@
-"""LangSmith tracing (app/tracing.py): off by default, so nothing is sent from tests or
+"""LangSmith tracing (app/core/tracing.py): off by default, so nothing is sent from tests or
 CI; on, the Gemini client is wrapped. No network call: no trace is ever sent here."""
 from types import SimpleNamespace
 
 import pytest
 
 import app.rag.answer as rag
-from app import tracing
+from app.core import tracing
 
 
 @pytest.fixture

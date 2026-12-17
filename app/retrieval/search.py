@@ -18,8 +18,8 @@ MIN_CHUNKS_FOR_COMMON chunks) keeps every word.
 """
 import re
 
-from app.db import connect
-from app.embeddings.embedding import MODEL_NAME, embed_query
+from app.core.db import connect
+from app.retrieval.embeddings import MODEL_NAME, embed_query
 
 CANDIDATES = 20
 RRF_K = 60  # the usual constant: dampens the gap between the first ranks
@@ -90,7 +90,7 @@ def search_chunks(question, limit=3):
     """search() with where each chunk comes from: dicts {id, text, score, similarity,
     kind ("document" or "saved_answer"), name}, best first. `score` is the RRF score
     that orders them; `similarity` the cosine similarity of the chunk to the question
-    (-1 to 1), easier to read on the dashboard (app/rag/sources.py)."""
+    (-1 to 1), easier to read on the dashboard (app/retrieval/sources.py)."""
     vec = embed_query(question)
     params = {"vec": vec, "model": MODEL_NAME, "n": CANDIDATES}
     with connect() as conn:

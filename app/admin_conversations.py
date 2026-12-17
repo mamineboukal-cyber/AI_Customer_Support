@@ -9,7 +9,7 @@ import uuid
 
 from app.rag.handoff import HUMAN_SILENCE_RESUME, WAITING_HUMAN_RESUME, effective_mode, lock_mode
 from app.rag.memory import _connect, rating_name
-from app.rag.sources import sources_by_message
+from app.retrieval.sources import sources_by_message
 
 PREVIEW_CHARS = 100
 CONVERSATION_ID_MAX = 2**63 - 1  # conversations.id is a bigint
@@ -168,7 +168,7 @@ def conversation_detail(conversation_id: int):
         "started_at": started_at,
         "mode": mode,
         # rating: the customer's "up" / "down" / None; sources: what a bot reply was
-        # built from (app/rag/sources.py), [] for other messages and older replies
+        # built from (app/retrieval/sources.py), [] for other messages and older replies
         "messages": [
             {"id": mid, "role": role, "text": text, "created_at": at, "reply_kind": kind,
              "by_admin": by_admin, "rating": rating_name(rating),

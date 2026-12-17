@@ -27,7 +27,7 @@ MAX_SOURCES = 20  # a reply is never built from more: one model run makes few se
 
 def document_sources(query, documents):
     """Sources of one search: `documents` are the retriever documents of
-    app.tracing.chunk_documents (page_content, metadata)."""
+    app.core.tracing.chunk_documents (page_content, metadata)."""
     sources = []
     for doc in documents:
         meta = doc.get("metadata") or {}

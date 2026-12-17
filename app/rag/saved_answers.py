@@ -17,8 +17,8 @@ row back to 'reviewed' (the status an answered question has without a saved answ
 record_inquiry() is not changed: a 'resolved' question still gets a waiting inquiry
 when the bot raises one, so nobody is left without an answer.
 """
-from app.embeddings.embedding import MODEL_NAME, embed_passages
 from app.rag.memory import _connect
+from app.retrieval.embeddings import MODEL_NAME, embed_passages
 
 # The same limit as the longest store fact the bot is given (settings.store_about):
 # long enough for an FAQ-style answer, short enough to stay one searchable chunk.

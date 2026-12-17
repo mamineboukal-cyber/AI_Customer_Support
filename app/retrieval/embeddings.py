@@ -14,7 +14,7 @@ vector(384)). E5 models expect a "query: " or "passage: " prefix: it is added he
 them, never by the callers. Every chunk records the model that made its vector (embedding_model), and
 search only compares vectors of the current model. After changing the model, run
 
-    python -m app.embeddings.embedding
+    python -m app.retrieval.embeddings
 
 which re-embeds every chunk made by another model (and any chunk without a vector).
 """

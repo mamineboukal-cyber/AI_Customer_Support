@@ -760,7 +760,7 @@ def test_0015_marks_the_old_vectors_with_the_old_model_and_goes_down_and_up(db, 
 
 
 def test_reembedding_updates_the_chunks_of_another_model(db, monkeypatch):
-    from app.embeddings import embedding
+    from app.retrieval import embeddings as embedding
 
     db.execute("TRUNCATE document_chunks, documents RESTART IDENTITY")
     _insert_document(db, "old", "c" * 64)

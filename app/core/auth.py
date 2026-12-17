@@ -24,7 +24,7 @@ import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 
-from app.limits import LOGIN_RATE_LIMIT, limiter
+from app.core.limits import LOGIN_RATE_LIMIT, limiter
 
 ALGORITHM = "HS256"
 MIN_SECRET_LENGTH = 32
