@@ -19,7 +19,7 @@ and opening a report saved in the older format rebuilds it. Making a report on f
 view is the usual choice for a summary of a period that is over: it needs no
 scheduler process, never runs twice (one row per week, week_start is unique) and still
 appears after a weekend when the server was down. A cron job can make it ahead of time
-with `python -m app.admin report`.
+with `python -m app.cli.admin report`.
 
 A week is Monday 00:00 to the next Monday 00:00 in DASHBOARD_TIME_ZONE (the same zone
 as GET /admin/stats); Postgres does the time-zone arithmetic, so clock changes are

@@ -1,4 +1,4 @@
-"""Weekly report (app/services/reports.py, /admin/reports, python -m app.admin report) on the
+"""Weekly report (app/services/reports.py, /admin/reports, python -m app.cli.admin report) on the
 throwaway test DB (conftest.py). Gaps are grouped with a fake embedder: no model."""
 from datetime import UTC, date, datetime, timedelta
 
@@ -8,7 +8,7 @@ import pytest
 from alembic import command
 from fastapi.testclient import TestClient
 
-from app import admin
+from app.cli import admin
 from app.main import app
 from app.services import knowledge_gaps, reports
 

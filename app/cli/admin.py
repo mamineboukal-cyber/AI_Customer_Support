@@ -1,8 +1,8 @@
 """Admin command line.
 
-    python -m app.admin list                  waiting inquiries
-    python -m app.admin answer ID "text"      answer ledger question ID for everyone waiting
-    python -m app.admin report [--week-start YYYY-MM-DD] [--replace]
+    python -m app.cli.admin list                  waiting inquiries
+    python -m app.cli.admin answer ID "text"      answer ledger question ID for everyone waiting
+    python -m app.cli.admin report [--week-start YYYY-MM-DD] [--replace]
                                               build and save the weekly report (the
                                               dashboard also makes it on its own; a
                                               cron job can run this every Monday)
@@ -75,7 +75,7 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(prog="python -m app.admin")
+    parser = argparse.ArgumentParser(prog="python -m app.cli.admin")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("list", help="list the waiting inquiries")
     answer = commands.add_parser("answer", help="answer one ledger question")

@@ -6,9 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import admin
 from app.agent import llm
 from app.agent.admin_reply import answer_inquiry, write
+from app.cli import admin
 from app.services import admin_answers
 from app.services.admin_answers import AdminAnswerError, list_waiting
 

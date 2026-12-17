@@ -1,4 +1,4 @@
-"""The Inquiries page: the same answer path as `python -m app.admin`
+"""The Inquiries page: the same answer path as `python -m app.cli.admin`
 (app/services/admin_answers.py)."""
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
