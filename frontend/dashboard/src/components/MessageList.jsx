@@ -1,5 +1,6 @@
 import STRINGS from "../strings";
-import { formatDate, formatScore } from "../format";
+import Timestamp from "./Timestamp";
+import { formatScore } from "../format";
 import Badge from "./Badge";
 
 const M = STRINGS.messages;
@@ -75,7 +76,7 @@ export default function MessageList({ messages, triggeredLabel, showAdminNote = 
                     {M.ratings[m.rating]}
                   </Badge>
                 )}
-                <time dateTime={m.created_at}>{formatDate(m.created_at)}</time>
+                <Timestamp iso={m.created_at} />
               </div>
               <p className="message__text" dir="auto">{m.text}</p>
               {Array.isArray(m.sources) && m.sources.length > 0 && <Sources sources={m.sources} />}

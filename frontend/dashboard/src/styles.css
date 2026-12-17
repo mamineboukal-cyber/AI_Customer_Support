@@ -248,11 +248,11 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 
 /* --- upload --- */
 .dropzone {
-  border: 2px dashed var(--c-border-strong); border-radius: var(--radius-lg);
-  padding: var(--space-6); text-align: center; color: var(--c-text-2);
-  display: grid; justify-items: center; gap: 6px; background: var(--c-surface-2);
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3);
+  margin-bottom: var(--space-4); border-radius: var(--radius-md); overflow-wrap: anywhere;
 }
-.dropzone--over { border-color: var(--c-blue-600); background: var(--c-blue-50); }
+.dropzone .btn { display: inline-flex; align-items: center; gap: var(--space-2); }
+.dropzone--over { background: var(--c-blue-50); outline: 2px solid var(--c-focus); outline-offset: 4px; }
 .dropzone--busy { opacity: 0.7; }
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
@@ -318,7 +318,7 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
   background: var(--c-surface-2); border-top: 1px solid var(--c-border);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
-.documents-list { margin-top: var(--space-5); }
+
 
 /* --- shared: badges, toolbars, links, facts --- */
 /* A badge always carries its word; the dot repeats the tone as a second cue. */
@@ -468,10 +468,39 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
 .dialog .field textarea { max-width: none; }
 .approved { display: grid; gap: var(--space-2); justify-items: start; }
 .saved-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
-.saved-answers__intro { margin: 0 0 var(--space-3); max-width: 75ch; }
-.saved-answers__answer { min-width: 18em; max-width: 48ch; }
-.saved-answers td { vertical-align: top; }
-.table .saved-actions { flex-wrap: nowrap; }
+.library-section { container-type: inline-size; }
+.library-section .card__head { flex-wrap: wrap; }
+.library-intro { margin: 0 0 var(--space-3); max-width: 75ch; }
+.card > .library-table { width: 100%; margin-inline: 0; table-layout: fixed; }
+.library-table th:first-child { width: 28%; }
+.library-table td:first-child { min-width: 0; }
+.library-table th:nth-child(3) { width: 9rem; }
+.library-table th.actions { width: 12rem; }
+.library-table td { overflow-wrap: anywhere; }
+.library-table time { white-space: nowrap; }
+.library-table .saved-actions { flex-wrap: wrap; justify-content: flex-end; }
+@container (max-width: 40rem) {
+  .card > .library-table { display: block; margin: 0; }
+  .library-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .library-table tbody { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .library-table tr {
+    display: grid; gap: var(--space-2); border-top: 1px solid var(--c-border);
+    padding-block: var(--space-4);
+  }
+  .card > .library-table tbody tr td {
+    display: block; padding: 0; border: 0; min-width: 0; width: auto; text-align: start;
+  }
+  /* Stacked rows already sit inside the card padding. */
+  .card > .library-table tbody td:first-child { padding-inline-start: 0; font-weight: 600; }
+  .card > .library-table tbody td:last-child { padding-inline-end: 0; }
+  .library-table td[data-label]::before {
+    content: attr(data-label); color: var(--c-text-2); font-size: var(--fs-sm);
+    margin-inline-end: var(--space-2);
+  }
+  .library-table .saved-actions { justify-content: start; }
+}
+
+
 
 /* --- settings: one card per group, one row per field (what it is | the input) --- */
 .settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); align-items: start; margin-bottom: var(--space-5); }
@@ -747,4 +776,40 @@ a.stat--link:focus-visible { outline: none; border-color: var(--c-focus); box-sh
   .topbar__user .btn { min-height: 36px; }
   .login { padding: 16px; }
   .login__card { padding: 20px; min-width: 0; }
+}
+
+/* Weekly reports use the available card width, including when the sidebar changes. */
+.weekly-reports { container-type: inline-size; }
+.weekly-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.weekly-table :is(th, td) {
+  padding: var(--space-3) var(--space-2); text-align: start;
+  border-bottom: 1px solid var(--c-border);
+}
+.weekly-table th { background: var(--c-surface-2); font-size: var(--fs-sm); color: var(--c-text-2); }
+.weekly-table tbody tr { cursor: pointer; }
+.weekly-table tbody tr:is(:hover, :focus-within) { background: var(--c-blue-50); }
+.weekly-table tbody tr:last-child td { border: 0; }
+.weekly-table :is(.num, .weekly-metric) { text-align: end; white-space: nowrap; }
+.weekly-week { white-space: nowrap; }
+.weekly-week a { color: var(--c-blue-text); font-weight: 600; text-decoration: none; }
+.weekly-gap { width: 33%; overflow-wrap: anywhere; }
+.weekly-trend { margin-inline-start: 5px; font-weight: 600; color: var(--c-text-3); }
+.weekly-trend--up { color: var(--c-blue-text); }
+.weekly-trend--down { color: var(--c-text-2); }
+
+@container (max-width: 40rem) {
+  .weekly-table, .weekly-table tbody { display: grid; gap: var(--space-3); }
+  .weekly-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .weekly-table tbody tr {
+    display: grid; border: 1px solid var(--c-border); border-radius: var(--radius-md);
+    padding: var(--space-3); gap: var(--space-2);
+  }
+  .weekly-table td { width: auto; padding: 0; border: 0; }
+  .weekly-week { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1); }
+  .weekly-table td[data-label] { display: flex; align-items: baseline; }
+  .weekly-table td[data-label]::before {
+    content: attr(data-label); color: var(--c-text-2); font-size: var(--fs-sm);
+    margin-inline-end: auto; padding-inline-end: var(--space-2); flex-shrink: 0;
+  }
+  .weekly-table tbody tr .weekly-gap { border-top: 1px solid var(--c-border); padding-top: var(--space-2); }
 }

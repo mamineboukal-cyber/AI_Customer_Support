@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { useBlocker } from "react-router";
 import STRINGS from "../strings";
 import { getSettings, updateSettings } from "../api";
+import Timestamp from "../components/Timestamp";
 import { formatDate } from "../format";
 import { SETTING_FIELDS, serverLength } from "../settingsFields";
 import useRequest from "../useRequest";
@@ -70,7 +71,7 @@ function Field({ setting, value, onChange, disabled, changed, error }) {
           <label
             htmlFor={id}
             className="field__label"
-            title={setting.updated_at ? T.lastChanged(formatDate(setting.updated_at)) : undefined}
+            title={setting.updated_at ? T.lastChanged(formatDate(setting.updated_at, "full")) : undefined}
           >
             {label(key)}
           </label>
@@ -204,7 +205,6 @@ export default function SettingsPage() {
   return (
     <>
       <PageTitle>{STRINGS.nav.settings}</PageTitle>
-      <p className="page__intro">{T.intro}</p>
       <RequestStatus request={request} loadingText={T.loading} errorText={T.loadError} />
       {settings && settings.length === 0 && <p className="muted">{T.none}</p>}
 
@@ -222,7 +222,7 @@ export default function SettingsPage() {
                         <h2 className="card__title" id={`group-${g.kind}`}>{T.groups[g.kind] ?? g.kind}</h2>
                         {T.groupHelp[g.kind] && <p className="settings-card__help">{T.groupHelp[g.kind]}</p>}
                       </div>
-                      {last && <p className="settings-card__date">{T.lastChanged(formatDate(last))}</p>}
+                      {last && <p className="settings-card__date"><Timestamp iso={last} label={T.lastChanged} /></p>}
                     </div>
                     <div className="settings-card__fields">
                       {g.items.map((s) => (

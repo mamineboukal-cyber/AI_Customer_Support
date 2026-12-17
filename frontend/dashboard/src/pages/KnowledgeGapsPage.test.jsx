@@ -68,18 +68,18 @@ describe("knowledge gaps", () => {
     const [first, second] = within(list).getAllByRole("listitem").filter((li) => li.parentElement === list);
     // 3 messages from 2 conversations: the two numbers are never worded the same way
     expect(within(first).getByText("3 customer messages")).toBeInTheDocument();
-    expect(within(first.querySelector(".gap__facts")).getByText(/^from 2 conversations, last on /)).toBeInTheDocument();
-    expect(within(second).getByText(/^from 1 conversation, last on /)).toBeInTheDocument();
+    expect(within(first.querySelector(".gap__facts")).getByText(/^from 2 conversations/)).toHaveTextContent(/last asked/);
+    expect(within(second).getByText(/^from 1 conversation,/)).toHaveTextContent(/last asked/);
     expect(screen.queryByText(/Asked \d+ times|Asked once/)).not.toBeInTheDocument();
     const help = within(first).getByRole("button", { name: "What these numbers count" });
     expect(help).toHaveAccessibleDescription(/Inquiries counts conversations instead/);
   });
 
-  it("does not list a handoff alone as a gap: the intro sends to Conversations", async () => {
+  it("shows the gaps without an introductory paragraph", async () => {
     server({ [URL30]: [json(200, GAPS)] });
     renderRoute("/knowledge-gaps");
     await screen.findByRole("list", { name: "Knowledge gaps" });
-    expect(screen.getByText(/Conversations the bot handed to the team .* are not gaps/)).toBeInTheDocument();
+    expect(screen.queryByText(/The questions the bot could not answer well/)).not.toBeInTheDocument();
   });
 
   it("links each question to its conversation and says how many are not listed", async () => {

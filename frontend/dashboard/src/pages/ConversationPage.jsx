@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import STRINGS from "../strings";
 import { getConversation, getVisitorConversations, NO_VISITOR } from "../api";
-import { formatDate } from "../format";
+import Timestamp from "../components/Timestamp";
 import useRequest from "../useRequest";
 import useLiveRefresh from "../useLiveRefresh";
 import PageTitle from "../components/PageTitle";
@@ -45,9 +45,9 @@ function Context({ c, refresh }) {
         <h2>{visitorLabel(c)}</h2>
         <p className="small muted">{history.data ? "Visitor activity" : "Thread activity"}</p>
         <dl>
-          <dt>First activity</dt><dd>{formatDate(activity[0])}</dd>
-          <dt>Last activity</dt><dd>{formatDate(activity.at(-1))}</dd>
-          <dt>Last handoff</dt><dd>{lastHandoff ? formatDate(lastHandoff.created_at) : "No handoff recorded"}</dd>
+          <dt>First activity</dt><dd><Timestamp iso={activity[0]} /></dd>
+          <dt>Last activity</dt><dd><Timestamp iso={activity.at(-1)} /></dd>
+          <dt>Last handoff</dt><dd>{lastHandoff ? <Timestamp iso={lastHandoff.created_at} /> : "No handoff recorded"}</dd>
         </dl>
         <Link className="link" to={`/conversations/visitors/${c.visitor_id ?? NO_VISITOR}`}>
           {c.visitor_id ? "All activity of this visitor" : "All conversations without a visitor"}
@@ -56,7 +56,7 @@ function Context({ c, refresh }) {
           <summary>Conversation details</summary>
           <p>{T.visitorId}: {c.visitor_id ?? T.noVisitor}</p>
           <p>{T.session}: {c.session_id}</p>
-          <p>{T.startedAt}: {formatDate(c.started_at)}</p>
+          <p>{T.startedAt}: <Timestamp iso={c.started_at} /></p>
         </details>
       </section>
       <section aria-labelledby="inquiries-title">
@@ -78,7 +78,7 @@ function Context({ c, refresh }) {
         {!replies.length && <p className="muted">No bot replies yet</p>}
         {replies.map((reply, index) => (
           <div className="inbox-source" key={reply.id}>
-            <strong>Reply {index + 1}</strong> · {formatDate(reply.created_at)}
+            <strong>Reply {index + 1}</strong> · <Timestamp iso={reply.created_at} />
             <p dir="auto">“{reply.text}”</p>
             {reply.sources?.length ? <Sources sources={reply.sources} /> : <span className="muted">No sources recorded</span>}
           </div>

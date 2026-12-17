@@ -100,7 +100,7 @@ describe("settings", () => {
     const ui = screen.getByRole("heading", { name: "Chat page texts" }).closest("section");
     const store = screen.getByRole("heading", { name: "Store facts" }).closest("section");
     expect(within(ui).getAllByText(/^Last changed/)).toHaveLength(1);
-    expect(within(ui).getByText(/^Last changed/)).toHaveTextContent("Dec 5, 2026");
+    expect(within(ui).getByText(/^Last changed/)).toHaveAttribute("title", expect.stringContaining("Dec 5, 2026"));
     expect(within(store).getAllByText(/^Last changed/)).toHaveLength(1);
   });
 

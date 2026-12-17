@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import STRINGS from "../strings";
-import { formatDate } from "../format";
+import Timestamp from "./Timestamp";
 import Badge from "./Badge";
 import Icon from "./Icon";
 import InfoTip from "./InfoTip";
@@ -17,7 +17,7 @@ function AnswerBlock({ inquiry: i }) {
     <div className={`answer-block answer-block--${delivered ? "success" : "danger"}`}>
       <div className="answer-block__head">
         <span className="answer-block__label">{T.adminAnswer}</span>
-        <span className="muted small">{T.answeredOn(formatDate(i.answered_at))}</span>
+        <span className="muted small"><Timestamp iso={i.answered_at} label={T.answeredOn} /></span>
       </div>
       <blockquote className="answer-block__quote pre">{i.admin_answer}</blockquote>
       <p className="answer-block__result">
@@ -55,7 +55,7 @@ export default function InquiryCard({ inquiry: i }) {
         <span className="inquiry__meta">
           <Link className="link" to={`/conversations/${i.conversation_id}`}>{T.conversationLink(i.conversation_id)}</Link>
           <span aria-hidden="true">·</span>
-          <time dateTime={i.created_at}>{T.askedOn(formatDate(i.created_at))}</time>
+          <Timestamp iso={i.created_at} label={T.askedOn} />
         </span>
       </div>
       {i.status !== "waiting" && <AnswerBlock inquiry={i} />}

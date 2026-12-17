@@ -3,10 +3,21 @@ import STRINGS from "./strings";
 const DATE = new Intl.DateTimeFormat(STRINGS.locale, { dateStyle: "medium", timeStyle: "short" });
 const NUMBER = new Intl.NumberFormat(STRINGS.locale);
 
-// An ISO time from the API as a readable date, or a dash when missing or invalid.
-export function formatDate(iso) {
+const SHORT_DATE = new Intl.DateTimeFormat(STRINGS.locale, { month: "short", day: "numeric" });
+const RELATIVE = new Intl.RelativeTimeFormat(STRINGS.locale);
+
+// Timestamps are local instants. Calendar ranges below stay in the report's time zone.
+export function formatDate(iso, style = "short") {
   const date = typeof iso === "string" && iso ? new Date(iso) : null;
-  return date && !Number.isNaN(date.getTime()) ? DATE.format(date) : "—";
+  if (!date || !Number.isFinite(date.getTime())) return "—";
+  if (style === "full") return DATE.format(date);
+
+  const minutes = Math.floor((Date.now() - date.getTime()) / 60000);
+  if (minutes < 0 || minutes >= 7 * 1440) return SHORT_DATE.format(date);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return RELATIVE.format(-minutes, "minute");
+  if (minutes < 1440) return RELATIVE.format(-Math.floor(minutes / 60), "hour");
+  return RELATIVE.format(-Math.floor(minutes / 1440), "day");
 }
 
 export function formatNumber(n) {
@@ -46,10 +57,16 @@ export function formatWeekday(iso) {
   return date ? WEEKDAY.format(date) : iso ?? "—";
 }
 
-// "Dec 1 – 7, 2026"
-export function formatWeek(start, end) {
+const MONTH_DAY = new Intl.DateTimeFormat(STRINGS.locale, { month: "short", day: "numeric", timeZone: "UTC" });
+
+// "Dec 1 – 7, 2026", or "Dec 1 - 7" in the compact weekly list.
+export function formatWeek(start, end, compact = false) {
   const a = calendarDate(start);
   const b = calendarDate(end);
   if (!a || !b) return `${start ?? "—"} – ${end ?? "—"}`;
+  if (compact) {
+    const last = a.getUTCMonth() === b.getUTCMonth() ? b.getUTCDate() : MONTH_DAY.format(b);
+    return `${MONTH_DAY.format(a)} - ${last}`;
+  }
   return DAY_SHORT.formatRange(a, b);
 }

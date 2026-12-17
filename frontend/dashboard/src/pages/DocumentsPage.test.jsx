@@ -19,6 +19,7 @@ describe("documents table", () => {
   it("shows loading, then name, chunks and last updated", async () => {
     server({ "GET /admin/documents": [json(200, { documents: [FAQ, PHONES] })] });
     render(<DocumentsPage />);
+    expect(screen.getByRole("button", { name: "Upload PDF" })).toBeEnabled();
     expect(screen.getByText("Loading documents…")).toBeInTheDocument();
 
     const table = await screen.findByRole("table", { name: "Knowledge base documents" });

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { listConversations } from "../api";
-import { formatDate } from "../format";
+import Timestamp from "./Timestamp";
 import STRINGS from "../strings";
 import useRequest from "../useRequest";
 import useLiveRefresh from "../useLiveRefresh";
@@ -13,15 +13,6 @@ const filters = { waiting_human: "Waiting for a human", human: "With a human", b
 
 export function visitorLabel(row) {
   return row.visitor_id ? `Visitor ${row.visitor_id.slice(0, 4)}` : `Guest · #${row.id}`;
-}
-
-function relativeTime(stamp) {
-  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(stamp)) / 60000));
-  if (!Number.isFinite(minutes)) return "—";
-  if (minutes < 1) return "Now";
-  if (minutes < 60) return `${minutes}m ago`;
-  if (minutes < 1440) return `${Math.floor(minutes / 60)}h ago`;
-  return `${Math.floor(minutes / 1440)}d ago`;
 }
 
 export default function ConversationsByMode({ selected, seen, revision }) {
@@ -86,7 +77,7 @@ export default function ConversationsByMode({ selected, seen, revision }) {
               <span className="inbox-line">
                 <strong>{visitorLabel(row)}</strong>
                 {unread && <span className="inbox-unread" role="img" aria-label="Unread" />}
-                <time dateTime={row.last_message_at} title={formatDate(row.last_message_at)}>{relativeTime(row.last_message_at)}</time>
+                <Timestamp iso={row.last_message_at} />
               </span>
               <span className="inbox-preview" dir="auto">{row.preview || "No messages yet"}</span>
               <ModeBadge mode={row.mode} />

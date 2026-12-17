@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import STRINGS from "../strings";
 import { getInquiry } from "../api";
-import { formatDate } from "../format";
+import Timestamp from "../components/Timestamp";
 import useRequest from "../useRequest";
 import PageTitle from "../components/PageTitle";
 import RequestStatus from "../components/RequestStatus";
@@ -48,7 +48,7 @@ export default function InquiryPage() {
                 </strong>
               </li>
               {q.frequency !== q.inquiries.length && <li>{T.askedIn(q.frequency, q.inquiries.length)}</li>}
-              {q.reviewed_at && <li>{T.reviewedOn(formatDate(q.reviewed_at))}</li>}
+              {q.reviewed_at && <li><Timestamp iso={q.reviewed_at} label={T.reviewedOn} /></li>}
             </ul>
             {q.approved_answer ? (
               <div className="answer-block answer-block--accent">
