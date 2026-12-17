@@ -27,4 +27,4 @@ EXPOSE 8000
 # document uploaded in the dashboard is never overwritten), rebuild the chunks an upgrade
 # left stale (usually none), then serve. The embedding model downloads on first use
 # into HF_HOME (a volume in compose.yaml, so it is downloaded once).
-CMD ["sh", "-c", "alembic upgrade head && python -m app.catalog && python -m app.ingestion.ingest_folder data/knowledge_base --keep && python -m app.ingestion.ingest refresh && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.services.catalog && python -m app.ingestion.ingest_folder data/knowledge_base --keep && python -m app.ingestion.ingest refresh && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=*"]
