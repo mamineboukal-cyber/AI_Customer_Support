@@ -10,6 +10,7 @@ const STRINGS = {
   title: "PolyChat AI",
   greeting: "How can I help with your order or a product?",
   newChat: "New chat",
+  closeChat: "Close chat",
   you: "You",
   typing: "Typing",
 

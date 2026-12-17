@@ -126,3 +126,40 @@ describe("visitor id storage", () => {
     expect(loadVisitorId()).toBe(id);
   });
 });
+
+// In a third-party iframe (the widget) a browser may refuse localStorage: even
+// reading window.localStorage throws. The chat then keeps its data in memory.
+describe("storage when the browser refuses localStorage", () => {
+  async function loadWithoutLocalStorage() {
+    vi.resetModules();
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("The operation is insecure.", "SecurityError");
+    });
+    return import("./storage");
+  }
+
+  test("save then load works from memory, without throwing", async () => {
+    const storage = await loadWithoutLocalStorage();
+    const id = "0f8fad5b-d9cb-469f-a165-70867728950e";
+
+    expect(storage.loadChat()).toBeNull();
+    expect(() => storage.saveChat(chat)).not.toThrow();
+    expect(storage.loadChat()).toEqual({ ...chat, cursor: null });
+    storage.saveVisitorId(id);
+    expect(storage.loadVisitorId()).toBe(id);
+    storage.clearChat();
+    expect(storage.loadChat()).toBeNull();
+    expect(storage.loadVisitorId()).toBe(id);
+  });
+
+  test("a storage whose writes throw is not used", async () => {
+    vi.resetModules();
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    const storage = await import("./storage");
+
+    storage.saveChat(chat);
+    expect(storage.loadChat()).toEqual({ ...chat, cursor: null });
+  });
+});
