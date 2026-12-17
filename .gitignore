@@ -20,3 +20,9 @@ data/processed/*
 
 # RAGAS evaluation output: local runs, not tracked
 evaluation/results/
+
+# local demo recordings and scripts (record.py holds admin credentials)
+demo/
+# dev run leftovers
+dev.log
+.dev.pids
