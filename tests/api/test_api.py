@@ -1,4 +1,4 @@
-"""The FastAPI app (app/main.py) against the throwaway test DB (conftest.py).
+"""The FastAPI app (app/main.py, app/api/chat.py) against the throwaway test DB (conftest.py).
 No Gemini call: respond() is replaced, so chat() still reads and saves the history."""
 import uuid
 

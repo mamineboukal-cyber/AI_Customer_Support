@@ -18,7 +18,7 @@ from app.services import settings
 from app.services.settings import SETTINGS, STORE_KEYS, UI_KEYS, assistant_block
 
 client = TestClient(app)
-VERSIONS = Path(__file__).parents[1] / "migrations" / "versions"
+VERSIONS = Path(__file__).parents[2] / "migrations" / "versions"
 MIGRATION = VERSIONS / "0008_settings.py"
 # later revisions that add a settings row (each with its own DEFAULTS list)
 LATER_MIGRATIONS = [VERSIONS / "0013_conversation_mode.py"]

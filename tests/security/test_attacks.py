@@ -3,7 +3,7 @@
 Four kinds of attack: instruction injection, data leaks, off-topic pushing and
 poisoned documents. The model is scripted (no Gemini call, so CI stays free): each
 test plays what a fooled model could do and checks what the code around the model
-guarantees. What only the model can resist is in tests/test_attacks_live.py
+guarantees. What only the model can resist is in tests/security/test_attacks_live.py
 (pytest -m live).
 
 Four of them guard fixes made for weaknesses these tests found: numbers checked against

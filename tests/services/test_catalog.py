@@ -12,7 +12,7 @@ from app.agent import llm, prompts
 from app.services import catalog
 from app.services.catalog import CatalogError, Product
 
-CSV = Path(__file__).parents[1] / "data" / "catalog" / "products.csv"
+CSV = Path(__file__).parents[2] / "data" / "catalog" / "products.csv"
 HEADER = "sku,name,category,price_mad,stock,color,warranty_months,description\n"
 
 X1 = Product("X1", "Wireless Headphones X1", "Headphones", 499, 17, "Black", 12, "Over-ear.")

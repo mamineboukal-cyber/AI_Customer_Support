@@ -12,7 +12,7 @@ from app.agent import guards, llm, prompts
 from app.main import app
 from app.services.knowledge_gaps import knowledge_gaps
 from app.services.settings import SETTINGS, assistant_block
-from tests.test_settings import reset
+from tests.services.test_settings import reset
 
 client = TestClient(app)
 

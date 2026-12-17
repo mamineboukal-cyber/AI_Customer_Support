@@ -10,7 +10,7 @@ from app.main import app
 from app.services.inquiries import record_inquiry
 
 # Shared with the CLI tests: the same data helpers and the same scripted model.
-from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
+from tests.services.test_admin_answers import (  # noqa: F401  (model is a fixture)
     ADMIN_ANSWER,
     ASKED,
     _conversation,

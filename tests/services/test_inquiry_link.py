@@ -5,7 +5,7 @@ import pytest
 
 import app.agent.respond as rag
 from app.services.admin_answers import question_detail
-from tests.test_admin_answers import _conversation, _inquiry, _ledger
+from tests.services.test_admin_answers import _conversation, _inquiry, _ledger
 
 
 @pytest.fixture

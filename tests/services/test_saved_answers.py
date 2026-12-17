@@ -20,7 +20,7 @@ from app.retrieval import search as search_module
 from app.retrieval.embeddings import MODEL_NAME
 from app.services import admin_answers, dashboard, saved_answers
 from app.services.inquiries import record_inquiry
-from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
+from tests.services.test_admin_answers import (  # noqa: F401  (model is a fixture)
     ADMIN_ANSWER,
     ASKED,
     _conversation,

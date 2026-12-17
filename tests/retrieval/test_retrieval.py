@@ -1,6 +1,6 @@
 """Retrieval checks with no Gemini call. Needs the real DB migrated (alembic upgrade head)
 and seeded (python -m app.ingestion.ingest_folder data/knowledge_base --keep).
-Product facts (prices, stock, colors, warranties) are in the catalog: tests/test_catalog.py."""
+Product facts (prices, stock, colors, warranties) are in the catalog: tests/services/test_catalog.py."""
 import pytest
 
 from app.retrieval.embeddings import get_conn

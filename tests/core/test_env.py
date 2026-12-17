@@ -8,7 +8,7 @@ from pathlib import Path
 from app import load_env
 from app.core.db import conninfo
 
-ROOT = Path(__file__).parents[1]
+ROOT = Path(__file__).parents[2]
 
 
 def test_a_value_from_the_env_file_is_used_when_the_environment_has_none(tmp_path, monkeypatch):

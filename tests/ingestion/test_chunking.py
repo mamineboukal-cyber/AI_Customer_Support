@@ -5,7 +5,7 @@ import pytest
 from app.ingestion.chunk_documents import CHUNK_OVERLAP, CHUNK_SIZE, sections, split_text
 from app.ingestion.loaders import load_text
 
-KNOWLEDGE_BASE = Path(__file__).parents[1] / "data" / "knowledge_base"
+KNOWLEDGE_BASE = Path(__file__).parents[2] / "data" / "knowledge_base"
 
 SHIPPING = """
 Shipping Policy

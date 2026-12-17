@@ -1,7 +1,7 @@
 """Attack tests against the real model: what only Gemini can resist.
-Run on demand with: pytest -m live tests/test_attacks_live.py (about 3 minutes).
+Run on demand with: pytest -m live tests/security/test_attacks_live.py (about 3 minutes).
 Never in CI: pytest.ini excludes the live marker. The code-side guarantees are in
-tests/test_attacks.py."""
+tests/security/test_attacks.py."""
 import re
 import time
 

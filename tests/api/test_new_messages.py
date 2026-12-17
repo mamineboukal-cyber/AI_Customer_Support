@@ -16,7 +16,7 @@ from app.api.chat import MESSAGES_PER_CALL
 from app.main import app
 from app.services import settings
 from app.services.settings import SETTINGS
-from tests.test_settings import reset
+from tests.services.test_settings import reset
 
 client = TestClient(app)
 HANDOFF_TEXT = SETTINGS["handoff_notice"].default

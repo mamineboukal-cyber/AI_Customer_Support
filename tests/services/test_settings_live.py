@@ -2,7 +2,7 @@
 Run with: pytest -m live -s -k test_edited_support_hours_reach_the_answer"""
 import pytest
 
-from tests.test_settings import reset
+from tests.services.test_settings import reset
 
 pytestmark = pytest.mark.live
 

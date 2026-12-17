@@ -5,7 +5,8 @@ from fastapi.testclient import TestClient
 
 from app.agent.admin_reply import answer_inquiry
 from app.main import app
-from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
+from tests.api.test_new_messages import add, new_conversation, new_visitor
+from tests.services.test_admin_answers import (  # noqa: F401  (model is a fixture)
     ADMIN_ANSWER,
     _conversation,
     _inquiry,
@@ -13,7 +14,6 @@ from tests.test_admin_answers import (  # noqa: F401  (model is a fixture)
     model,
     reply,
 )
-from tests.test_new_messages import add, new_conversation, new_visitor
 
 client = TestClient(app)
 
