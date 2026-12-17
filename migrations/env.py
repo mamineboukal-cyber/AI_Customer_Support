@@ -1,7 +1,7 @@
 """Alembic environment.
 
 Builds its own connection from the DATABASE_* variables in .env. It does not use
-app.embeddings.embedding.get_conn(): that registers the pgvector type, which fails on
+app.retrieval.embeddings.get_conn(): that registers the pgvector type, which fails on
 an empty database before the first migration has created the extension (and it would
 also load the embedding model just to run a migration).
 

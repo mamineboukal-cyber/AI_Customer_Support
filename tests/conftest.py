@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from pgvector.psycopg import register_vector
 from sqlalchemy import URL, create_engine, pool
 
-from app.db import close_pools
+from app.core.db import close_pools
 
 load_dotenv()
 
@@ -121,10 +121,10 @@ def memory_db(db, test_db, monkeypatch):
     """The app connects through DATABASE_NAME: point it at the test DB, start empty.
     admin_inquiries must be truncated with conversations: it references them, as
     conversations reference visitors."""
-    from app.rag import memory
+    from app.core.db import connect
 
     monkeypatch.setenv("DATABASE_NAME", test_db)
-    with memory._connect() as conn:
+    with connect() as conn:
         assert conn.info.dbname == test_db, "app tests must never touch the real DB"
     db.execute(
         "TRUNCATE visitors, conversations, messages, admin_inquiries, unanswered_questions, document_chunks "
@@ -185,8 +185,8 @@ def make_pdf():
 def signed_in_admin():
     """Every test calls the admin routes as the signed-in admin, and no rate limit
     applies; test_security.py undoes both to test them."""
-    from app.auth import require_admin
-    from app.limits import limiter
+    from app.core.auth import require_admin
+    from app.core.limits import limiter
     from app.main import app
 
     app.dependency_overrides[require_admin] = lambda: "admin"

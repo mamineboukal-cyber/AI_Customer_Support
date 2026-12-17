@@ -62,7 +62,7 @@ flowchart LR
     agent -->|transfer_to_human| modes[(conversation mode)]
 
     dash -->|upload PDF| ingest[Chunk by headings<br/>embed MiniLM] --> chunks
-    csv[products.csv] -->|python -m app.catalog| products
+    csv[products.csv] -->|python -m app.services.catalog| products
     agent -.->|traces| langsmith[(LangSmith)]
 ```
 
@@ -71,7 +71,7 @@ Alembic migrations.
 
 ### The agent graph
 
-`respond()` in `app/rag/answer.py` runs this graph (drawn by
+`respond()` in `app/agent/respond.py` runs this graph (`app/agent/graph.py`, drawn by
 `agent_graph().get_graph().draw_mermaid()`):
 
 ```mermaid
@@ -215,10 +215,10 @@ variable that is already in the environment wins over the file.
 Useful commands:
 
 ```bash
-python -m app.catalog                       # reload the products from data/catalog/products.csv
+python -m app.services.catalog              # reload the products from data/catalog/products.csv
 python -m app.ingestion.ingest_folder data/knowledge_base --keep   # load the seed knowledge base
 python -m app.ingestion.ingest refresh      # re-chunk and re-embed what changed
-python -m app.embeddings.embedding          # re-embed after changing EMBEDDING_MODEL
+python -m app.retrieval.embeddings          # re-embed after changing EMBEDDING_MODEL
 python -m evaluation.embedding_benchmark    # compare embedding models
 python -m evaluation.run_ragas              # RAGAS (needs GEMINI_API_KEY)
 pytest                                      # the Python tests (needs the database)
@@ -289,14 +289,14 @@ The full list is in `.env.example`.
 
 ```
 app/
-  main.py               FastAPI app: /chat, /settings, mounts /admin
-  rag/answer.py         the LangGraph agent, its tools and guards
-  rag/search.py         hybrid search (pgvector + full-text, RRF)
-  catalog.py            products table and lookup
+  main.py               builds the FastAPI app and mounts the routers
+  api/                  the routes: chat.py, and admin/ with one file per dashboard page
+  cli/                  the admin command line
+  agent/                the LangGraph agent: prompts, tools, guards, model calls
+  services/             conversations, inquiries, catalog, settings, reports, with their SQL
   ingestion/            PDF and Markdown to heading-aware chunks
-  embeddings/           the embedding model
-  auth.py limits.py privacy.py   admin sign-in, rate limits, masking
-  admin_api.py ...      the dashboard's routes
+  retrieval/            the embedding model and hybrid search (pgvector + full-text, RRF)
+  core/                 database, sign-in, rate limits, masking, tracing
 migrations/             Alembic, the only source of the schema
 data/knowledge_base/    the seed knowledge base: the store's policies (20 Markdown documents and 2 PDFs)
 data/catalog/           products.csv (104 products, prices in MAD, stock)
@@ -304,7 +304,7 @@ evaluation/             RAGAS set and runner, embedding benchmark
 frontend/chat/          customer chat (React, Vite)
 frontend/dashboard/     admin dashboard (React, Vite)
 frontend/shared/        shared icons, brand assets and interface styles
-tests/                  pytest: API, agent, attacks, schema, security
+tests/                  pytest, in the same folders as app/, plus attacks, schema and layers
 ```
 
 ## Tests and CI
@@ -324,6 +324,9 @@ How many (2026-12-12, this branch):
 - React: `npx vitest run` reports 179 tests in `frontend/dashboard` and 116 in `frontend/chat`.
 
 ## More
+
+[docs/architecture.md](docs/architecture.md) follows one customer message through the files and
+gives the rule between the layers.
 
 [docs/reference.md](docs/reference.md) covers the rest: the settings, every customer
 and admin route, conversation modes and handoff, saved answers, weekly reports, attack

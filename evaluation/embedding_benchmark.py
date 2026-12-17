@@ -17,9 +17,9 @@ from pathlib import Path
 
 import numpy as np
 
-from app.embeddings.embedding import _prefixes
 from app.ingestion.chunk_documents import split_text
 from app.ingestion.loaders import load_text
+from app.retrieval.embeddings import _prefixes
 from evaluation.run_ragas import LANGS, load_dataset
 
 KNOWLEDGE_BASE = Path(__file__).resolve().parents[1] / "data" / "knowledge_base"

@@ -82,7 +82,7 @@ jobs:
       - name: Ingest seed documents and load the catalog
         run: |
           python -m app.ingestion.ingest_folder data/knowledge_base --keep
-          python -m app.catalog data/catalog/products.csv
+          python -m app.services.catalog data/catalog/products.csv
 
       # pytest.ini adds -m "not live": the Gemini tests never run here.
       # The ci user is the service's superuser, so conftest.py may create its throwaway test DB.

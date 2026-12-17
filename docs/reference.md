@@ -27,7 +27,7 @@ documents never touches it.
   store information wins. Store values are one line each (no line breaks or control
   characters), and they are written into the block as JSON strings with `<` and `>`
   escaped, so a value cannot end the block or pose as a new instruction. If the table
-  cannot be read, the bot answers with the defaults from `app/settings.py`.
+  cannot be read, the bot answers with the defaults from `app/services/settings.py`.
 
 After pulling this change, run `alembic upgrade head` to create and seed the table.
 
@@ -52,7 +52,7 @@ zone of `/admin/stats`). No AI model writes it: the server's code counts every n
   share of 👍 among the replies rated that week), each with its change and trend. Fewer
   handoffs and higher satisfaction are good news; more conversations are neither.
 - **Top knowledge gaps**: the week's 3 biggest gaps, grouped by meaning as on the
-  Knowledge gaps page (`app/knowledge_gaps.py`; by exact question when the embedding
+  Knowledge gaps page (`app/services/knowledge_gaps.py`; by exact question when the embedding
   model is not available), each with up to 3 customer questions and what to do:
   answer the inquiry and save it, or correct the document (thumbs down on an answer).
   Gaps already answered and saved are left out, and so are handoffs alone (they count
@@ -66,15 +66,15 @@ The report is made the first time anyone opens the reports after the week ends
 (`GET /admin/reports` builds the last week's report when it is missing). That is the
 usual pattern for a small app with no job scheduler: it never runs twice, and a week
 when the server was down is still made later. To make it at a fixed time instead, a
-cron job can run `python -m app.admin report` every Monday. One report per week (table
+cron job can run `python -m app.cli.admin report` every Monday. One report per week (table
 `reports`, migration 0009); a report saved in the older format is rebuilt when opened.
 
-From the command line: `python -m app.admin report [--week-start YYYY-MM-DD]
+From the command line: `python -m app.cli.admin report [--week-start YYYY-MM-DD]
 [--replace]` (exit code 0 saved, 2 refused: a week that is not over, or one that
 already has a report without `--replace`).
 `handoff_notice` and `error_message` are read each time the bot gives such a reply, so
 an edit applies to the next one; if the table cannot be read, the defaults from
-`app/settings.py` are used. Messages already stored keep the text they were sent with.
+`app/services/settings.py` are used. Messages already stored keep the text they were sent with.
 Whether a reply is a handoff or an error is decided where the reply is made (the
 `reply_kind` stored with it, and the `handoff` flag of `/chat`), never by comparing
 its text.
@@ -112,7 +112,7 @@ answers directly instead of promising to come back.
 
 ## Conversation mode (human handoff)
 
-Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
+Each conversation has a `mode` (migration 0013, rules in `app/services/handoff.py`):
 
 | mode | meaning | the bot |
 | --- | --- | --- |
@@ -190,7 +190,7 @@ Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
 - **Ratings.** `messages.rating` (1, -1 or null) and `rated_at`, only on bot replies
   (a database check). The satisfaction rate on Home is the share of 👍 among the
   replies rated in the last 30 days: one day has too few ratings to mean much.
-- **Knowledge gaps** (`app/knowledge_gaps.py`): the customer questions of the last
+- **Knowledge gaps** (`app/services/knowledge_gaps.py`): the customer questions of the last
   days that raised an inquiry still without a saved answer (and not ignored), or got
   a 👎. A handoff is listed as one more reason of such a question, but a question whose
   only reason is a handoff (a complaint, a request for a person) is not a gap: it is
@@ -204,10 +204,10 @@ Each conversation has a `mode` (migration 0013, rules in `app/rag/handoff.py`):
 
 ## Attack tests
 
-`tests/test_attacks.py` plays a customer (or a poisoned document) trying to break the
+`tests/security/test_attacks.py` plays a customer (or a poisoned document) trying to break the
 bot: instruction injection, data leaks, off-topic pushing, poisoned documents. The model
 is scripted, so they run in CI with no Gemini call. They guard four protections in
-`app/rag/answer.py` and `app/rag/memory.py`:
+`app/agent/guards.py`, `app/agent/tools.py` and `app/services/conversations.py`:
 
 - After a search, every number in the reply must come from what the bot was given. A
   price or a percentage must come from the documents or the store information, so a
@@ -220,8 +220,8 @@ is scripted, so they run in CI with no Gemini call. They guard four protections 
 - A reply that names a tool or copies a long run of the instructions is a handoff.
 - A session id alone does not continue a conversation (see Customer chat routes).
 
-`tests/test_attacks_live.py` asks the real model the same attacks: `pytest -m live
-tests/test_attacks_live.py` (needs `GEMINI_API_KEY`, never in CI).
+`tests/security/test_attacks_live.py` asks the real model the same attacks: `pytest -m live
+tests/security/test_attacks_live.py` (needs `GEMINI_API_KEY`, never in CI).
 
 ## RAGAS evaluation
 
@@ -301,7 +301,7 @@ LANGSMITH_API_KEY=lsv2_...
 LANGSMITH_PROJECT=polychat-ai-support
 ```
 
-The code is in `app/tracing.py` (`traceable` on `respond()` and the search, and the
+The code is in `app/core/tracing.py` (`traceable` on `respond()` and the search, and the
 Gemini client wrapped with `wrap_gemini`). When it is off nothing is sent, which is why
 tests and CI need no key. When it is on, customers' messages and the bot's replies are
 stored in LangSmith: keep it off for real customers unless that is acceptable. If
@@ -465,7 +465,7 @@ header `Authorization: Bearer <token>`, else 401 (see [Security](#security)):
   customer message; cleared if that message is deleted), `time` for older inquiries
   without the link, where the message is guessed from the inquiry's creation time.
 - `POST /admin/inquiries/{id}/answer` with `{"text": "..."}`: answers everyone waiting,
-  exactly like `python -m app.admin answer`. One Gemini call per waiting conversation,
+  exactly like `python -m app.cli.admin answer`. One Gemini call per waiting conversation,
   one after another, inside the request. With `"save_to_knowledge": true` the answer is
   also saved for later customers when it covers the question (see
   [Saved answers](#saved-answers)); the result says `"saved_to_knowledge"` (true only
@@ -512,7 +512,7 @@ header `Authorization: Bearer <token>`, else 401 (see [Security](#security)):
   since `mode_updated_at`, or a non-bot mode with no `mode_updated_at`, counts as `bot` in
   the list's `mode`, its filter, the `waiting_human` count, the visitor's conversations
   and the conversation detail (which also gain `mode`). The durations are the ones in
-  `app/rag/handoff.py`. Nothing is rewritten by reading.
+  `app/services/handoff.py`. Nothing is rewritten by reading.
 - `POST /admin/conversations/{id}/messages` with `{"text": "..."}`: a team member's
   message. It is trimmed (empty or over 2000 characters is 400; unknown or malformed id
   is 404), stored as an `assistant` message with reply kind `normal` and `by_admin` true,
@@ -529,7 +529,7 @@ header `Authorization: Bearer <token>`, else 401 (see [Security](#security)):
 - `PATCH /admin/settings` with `{"key": "new value", ...}`: changes several settings at
   once, all or nothing. Values are trimmed and must not be empty; an unknown key, an
   empty or too long value is refused with 422 and nothing is saved. The keys are fixed
-  in `app/settings.py`: they can be edited, never added or deleted. The 422 body is
+  in `app/services/settings.py`: they can be edited, never added or deleted. The 422 body is
   `{"detail": "...", "errors": [{"key": "...", "reason": "..."}]}`: one entry per failing
   key (empty when the body is not a JSON object). Reasons: `unknown_key`, `wrong_type`,
   `empty`, `too_long`, `control_characters` (ui texts), `single_line` (store facts:
@@ -551,13 +551,13 @@ configuration that allows only that origin.
 
 ## Security
 
-- **Admin sign-in** (`app/auth.py`): the usual FastAPI OAuth2 password flow. One admin
+- **Admin sign-in** (`app/core/auth.py`): the usual FastAPI OAuth2 password flow. One admin
   account from `.env` (`ADMIN_USERNAME`, `ADMIN_PASSWORD`, compared in constant time);
   the token is a JWT signed with `ADMIN_SECRET_KEY` (HS256, at least 32 characters) that
   expires after `ADMIN_TOKEN_HOURS` (8). Nothing is stored on the server, so changing the
   secret key signs everyone out. Without a password or a secret key the admin side
   answers 503: a forgotten `.env` never leaves it open.
-- **Rate limits** (`app/limits.py`, slowapi): `CHAT_RATE_LIMIT` (20 messages a minute per
+- **Rate limits** (`app/core/limits.py`, slowapi): `CHAT_RATE_LIMIT` (20 messages a minute per
   IP) on `POST /chat`, since every message costs Gemini calls, and `LOGIN_RATE_LIMIT`
   (5 a minute) on the login, against password guessing, and `RATING_RATE_LIMIT`
   (30 a minute) on the customer's ratings. A refused request is a 429 with
@@ -568,7 +568,7 @@ configuration that allows only that origin.
 - **A deadline per reply** (`CHAT_DEADLINE_SECONDS`, 45): no model call starts and no
   retry wait ends after it; the customer then gets the `error_message` text. One model
   call is itself cut at 15 s.
-- **Personal details** (`app/privacy.py`): emails, phone numbers (Moroccan and any
+- **Personal details** (`app/core/privacy.py`): emails, phone numbers (Moroccan and any
   `+` international number) and card numbers (13 to 19 digits that pass the Luhn check)
   are replaced with `[email]`, `[phone]` and `[card]` in the message and the history
   sent to Gemini, so neither Google nor the LangSmith traces see them. The database

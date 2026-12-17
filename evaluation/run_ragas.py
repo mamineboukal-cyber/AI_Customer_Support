@@ -106,7 +106,7 @@ def route_ok(case, route):
 
 
 def answer_item(item, respond):
-    """One dataset item through the bot. `respond` is app.rag.answer.respond (a fake in
+    """One dataset item through the bot. `respond` is app.agent.respond.respond (a fake in
     tests). Each question starts a new conversation: no history."""
     result = respond(item["question"])
     route = route_taken(result.kind, result.inquiry_topic)
@@ -327,7 +327,7 @@ def main(argv=None):
     load_dotenv()
     items = select(load_dataset(), args.lang, args.limit)
     if args.step in ("answer", "all"):
-        from app.rag.answer import respond
+        from app.agent.respond import respond
         run_answers(items, respond, args.delay)
     if args.step in ("score", "all"):
         run_scores(args.delay, ids={item["id"] for item in items})

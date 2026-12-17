@@ -48,7 +48,7 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-# The admin dashboard needs a password and a secret key (app/auth.py).
+# The admin dashboard needs a password and a secret key (app/core/auth.py).
 if ! grep -Eq '^ADMIN_PASSWORD=.+' .env || ! grep -Eq '^ADMIN_SECRET_KEY=.{32,}' .env; then
   echo "[start] Note: set ADMIN_PASSWORD and ADMIN_SECRET_KEY in .env to sign in to the admin dashboard." >&2
   echo "[start]       Make a secret key with: python -c \"import secrets; print(secrets.token_urlsafe(48))\"" >&2
@@ -93,7 +93,7 @@ log "Applying database migrations..."
 "$PYTHON" -m alembic upgrade head
 
 log "Loading the product catalog (data/catalog/products.csv)..."
-"$PYTHON" -m app.catalog data/catalog/products.csv
+"$PYTHON" -m app.services.catalog data/catalog/products.csv
 
 log "Loading the seed knowledge base (data/knowledge_base; unchanged files are skipped)..."
 "$PYTHON" -m app.ingestion.ingest_folder data/knowledge_base --keep
