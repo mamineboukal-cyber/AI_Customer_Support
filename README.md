@@ -129,8 +129,9 @@ between models, it is not a published score. Run it with
 current knowledge base and catalog, covering the four routes: answer from the documents
 or the catalog, not something we sell, a detail the documents do not record (inquiry), a
 complaint (handoff). `evaluation/run_ragas.py` asks the real bot and grades it with
-[RAGAS](https://docs.ragas.io), a Gemini model being the judge whatever model the bot
-uses. With the database migrated, the catalog loaded and the documents ingested:
+[RAGAS](https://docs.ragas.io). The judge is Gemini by default, or any
+OpenAI-compatible provider set with `RAGAS_JUDGE_BASE_URL`, `RAGAS_JUDGE_API_KEY` and
+`RAGAS_JUDGE_MODEL` in `.env`, so grading does not spend the bot's Gemini quota. With the database migrated, the catalog loaded and the documents ingested:
 
 ```bash
 pip install -r requirements-eval.txt
@@ -166,7 +167,7 @@ route alone). Of the 24 questions scored before the quota ran out, 20 were grade
 single grades failed (one judge reply too long, two rate-limited); those are left out
 of the means, hence 19 or 20. The 26 remaining questions (fr-05 to fr-10 and all 20
 Darija ones) were not graded. Rerun `score` after the quota resets: it skips what is
-already graded.
+already graded and grades again what failed.
 
 It makes a few hundred model calls, so it never runs in CI.
 What each metric means: [docs/reference.md](docs/reference.md#ragas-evaluation).

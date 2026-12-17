@@ -234,8 +234,8 @@ admin inquiry) and 1 complaint (a handoff).
 
 `evaluation/run_ragas.py` asks the real bot (`respond()`, which now returns the search
 results it used in `AnswerResult.contexts`) and grades the replies with
-[RAGAS](https://docs.ragas.io), using Gemini as the judge. It calls Gemini, so it never
-runs in CI; `tests/test_ragas_eval.py` checks the dataset and the runner without a model.
+[RAGAS](https://docs.ragas.io), using Gemini or another provider as the judge. It
+calls real models, so it never runs in CI; `tests/test_ragas_eval.py` checks the dataset and the runner without a model.
 
 ```bash
 pip install -r requirements-eval.txt
@@ -244,12 +244,26 @@ python -m evaluation.run_ragas score    # grade them
 python -m evaluation.run_ragas          # both; --lang darija_latin or --limit 5 for a part
 ```
 
-The answer step needs the bot's own LLM key, the score step `GEMINI_API_KEY`; both need the database with the documents ingested. Both steps save
-as they go and continue where they stopped, so a free-tier rate limit loses nothing;
-`--delay` sets the seconds between two questions (default 4). `RAGAS_JUDGE_MODEL`
-chooses the judge (default `gemini-3.5-flash-lite`, kept apart from the bot's model so the
-grade does not depend on which LLM the bot uses; a stronger one grades better) and
-`RAGAS_EMBEDDING_MODEL` the embedding model (default `gemini-embedding-001`). Results
+The answer step needs the bot's own LLM key, the score step a judge key (below); both need the database with the documents ingested. Both steps save
+as they go and continue where they stopped, asking again a reply that was an error and
+grading again a score whose judge call failed, so a free-tier rate limit loses nothing;
+`--delay` sets the seconds between two questions (default 4).
+
+The judge, set in `.env`:
+
+- `RAGAS_JUDGE_BASE_URL`: any OpenAI-compatible endpoint (Groq, Mistral, Cerebras,
+  OpenRouter...). Empty: Gemini's, with `GEMINI_API_KEY`. The bot uses that same key,
+  so on the free tier a full run can use up the day's quota; another provider's key
+  avoids that, and a judge from another model family does not grade its own family.
+- `RAGAS_JUDGE_API_KEY`: the key for that endpoint (Gemini falls back to `GEMINI_API_KEY`).
+- `RAGAS_JUDGE_MODEL`: the model (default `gemini-3.5-flash-lite` on Gemini, required
+  elsewhere; a stronger one grades better).
+- `RAGAS_EMBEDDINGS`: `gemini` or `local`, the embeddings of answer relevancy. Default
+  `gemini` with a Gemini judge, else `local` (the bot's multilingual model, no API).
+  `RAGAS_EMBEDDING_MODEL` picks the model (`gemini-embedding-001` or
+  `paraphrase-multilingual-MiniLM-L12-v2` by default).
+
+Results
 go to `evaluation/results/` (not tracked), with the table in `summary.md`.
 
 Reading the table (every score is 0 to 1, higher is better):
