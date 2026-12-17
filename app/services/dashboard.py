@@ -1,4 +1,4 @@
-"""Database reads and writes behind the admin dashboard routes (app/admin_api.py)."""
+"""Database reads and writes behind the admin dashboard routes (app/api/admin)."""
 from datetime import datetime
 
 from app.core.db import connect

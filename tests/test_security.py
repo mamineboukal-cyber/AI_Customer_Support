@@ -107,7 +107,7 @@ def test_the_chat_route_has_a_rate_limit(limits_on, monkeypatch):
         seen.append(message)
         raise RuntimeError("stop here")
 
-    monkeypatch.setattr("app.main.chat_turn", turn)
+    monkeypatch.setattr("app.api.chat.chat_turn", turn)
     limit = int(CHAT_RATE_LIMIT.split("/")[0])
     quiet = TestClient(app, raise_server_exceptions=False)
     for _ in range(limit):

@@ -1,4 +1,4 @@
-"""Database reads behind GET /admin/visitors and GET /admin/conversations (app/admin_api.py),
+"""Database reads behind GET /admin/visitors and GET /admin/conversations (app/api/admin),
 and the two writes of the human handoff: the team's message and return-to-bot.
 
 Every `mode` shown here is the EFFECTIVE mode, as on the customer side
@@ -19,7 +19,7 @@ from app.services.handoff import (
 
 PREVIEW_CHARS = 100
 CONVERSATION_ID_MAX = 2**63 - 1  # conversations.id is a bigint
-MESSAGE_MAX_CHARS = 2000  # same limit as the customer's message (ChatRequest in app/main.py)
+MESSAGE_MAX_CHARS = 2000  # same limit as the customer's message (ChatRequest in app/api/chat.py)
 ANONYMOUS = "null"  # the path word for conversations without a visitor
 
 # SQL twin of handoff.effective_mode for the columns of conversations `c`. Named

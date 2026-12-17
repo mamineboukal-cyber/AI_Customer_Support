@@ -12,7 +12,8 @@ import app.agent.respond as rag
 from app.agent import graph as graph_module
 from app.agent import guards, llm, prompts, results, tools
 from app.agent.admin_reply import answer_inquiry
-from app.main import MESSAGES_PER_CALL, app
+from app.api.chat import MESSAGES_PER_CALL
+from app.main import app
 from app.services import settings
 from app.services.settings import SETTINGS
 from tests.test_settings import reset

@@ -12,7 +12,7 @@ from pypdf import PdfReader, PdfWriter
 
 import app.ingestion.ingest as ingest
 import app.ingestion.upload as upload
-from app.admin_api import MAX_REQUEST_BYTES
+from app.api.admin.documents import MAX_REQUEST_BYTES
 from app.ingestion.upload import MAX_UPLOAD_BYTES, UploadError, safe_pdf_name
 from app.main import app
 
