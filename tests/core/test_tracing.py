@@ -1,8 +1,10 @@
 """LangSmith tracing (app/core/tracing.py): off by default, so nothing is sent from tests or
-CI; on, the Gemini client is wrapped. No network call: no trace is ever sent here."""
+CI; on, the Gemini and OpenAI clients are wrapped. No network call: no trace is ever sent here."""
+import inspect
 from types import SimpleNamespace
 
 import pytest
+from langsmith.utils import get_env_var
 
 from app.agent import tools
 from app.core import tracing
@@ -13,6 +15,16 @@ def tracing_off(monkeypatch):
     for name in ("LANGSMITH_TRACING", "LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING",
                  "LANGCHAIN_TRACING_V2"):
         monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def tracing_on(monkeypatch):
+    """LANGSMITH_TRACING=true. LangSmith caches the variables it reads, so the cache is
+    cleared before and after: otherwise a value read by an earlier test wins."""
+    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+    get_env_var.cache_clear()
+    yield
+    get_env_var.cache_clear()
 
 
 def test_tracing_is_off_unless_asked(tracing_off):
@@ -27,8 +39,7 @@ def test_off_the_gemini_client_is_left_untouched(tracing_off):
     assert client.models.generate_content is before
 
 
-def test_on_the_gemini_client_is_wrapped(monkeypatch):
-    monkeypatch.setenv("LANGSMITH_TRACING", "true")
+def test_on_the_gemini_client_is_wrapped(tracing_on):
     from google import genai
 
     client = genai.Client(api_key="not-a-real-key")
@@ -36,7 +47,33 @@ def test_on_the_gemini_client_is_wrapped(monkeypatch):
 
     tracing.wrap_gemini(client)
 
-    assert client.models.generate_content is not before
+    # != compares the underlying method (a new bound method each time, so `is not`
+    # would always pass)
+    assert client.models.generate_content != before
+
+
+def test_off_the_openai_client_is_left_untouched(tracing_off):
+    import openai
+
+    client = openai.OpenAI(api_key="not-a-real-key")
+    before = client.chat.completions.create
+
+    assert tracing.wrap_openai(client) is client
+    assert client.chat.completions.create == before
+    assert inspect.ismethod(client.chat.completions.create)  # still the SDK's own method
+
+
+def test_on_the_openai_client_is_wrapped(tracing_on):
+    """Any OpenAI-compatible provider (LLM_PROVIDER=openai) is traced like Gemini."""
+    import openai
+
+    client = openai.OpenAI(api_key="not-a-real-key", base_url="https://llm.example.test/v1")
+    before = client.chat.completions.create
+
+    wrapped = tracing.wrap_openai(client)
+
+    assert wrapped.chat.completions.create != before
+    assert not inspect.ismethod(wrapped.chat.completions.create)  # LangSmith's wrapper
 
 
 def test_search_results_become_retriever_documents():

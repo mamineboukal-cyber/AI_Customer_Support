@@ -36,10 +36,10 @@ order, migration 0011 (admin messages), 0012 (inquiry message link) and 0013
 (conversation mode and the `waiting_human_notice` setting). Without them `/chat` and
 the messages route fail.
 
-Gemini calls (chat replies and admin answer checks) are
-retried: 503 and 504 up to 3 attempts, waiting 2 s then 4 s; 429 (rate limit) has its
-own counter, 3 attempts waiting 2 s then 4 s, or the delay Google gives in its
-RetryInfo, capped at 20 s. Because the counters are separate, one call can wait up to
+Model calls (chat replies and admin answer checks) are
+retried the same way whatever the provider: 503 and 504 up to 3 attempts, waiting 2 s
+then 4 s; 429 (rate limit) has its own counter, 3 attempts waiting 2 s then 4 s, or the
+delay the provider gives (Google's RetryInfo, a Retry-After header), capped at 20 s. Because the counters are separate, one call can wait up to
 about 46 s before the usual error reply.
 
 ## Weekly report
@@ -287,7 +287,7 @@ from run to run, so compare runs, not one score.
 
 With tracing on, every customer message becomes one trace in
 [LangSmith](https://smith.langchain.com): the `respond` run, inside it each
-`search_documents` run with the chunks found and their distance, and each Gemini call
+`search_documents` run with the chunks found and their distance, and each model call
 with its tool calls, tokens and time. RAGAS gives the score; the trace shows why a reply
 went wrong (for example a Darija question whose search found the shipping document
 instead of the products).
@@ -302,7 +302,8 @@ LANGSMITH_PROJECT=polychat-ai-support
 ```
 
 The code is in `app/core/tracing.py` (`traceable` on `respond()` and the search, and the
-Gemini client wrapped with `wrap_gemini`). When it is off nothing is sent, which is why
+model client wrapped with `wrap_gemini` or, for an OpenAI-compatible provider,
+`wrap_openai`). When it is off nothing is sent, which is why
 tests and CI need no key. When it is on, customers' messages and the bot's replies are
 stored in LangSmith: keep it off for real customers unless that is acceptable. If
 LangSmith cannot be reached, the bot still answers; only the trace is lost. A RAGAS run

@@ -16,6 +16,7 @@ from app.api.chat import MESSAGES_PER_CALL
 from app.main import app
 from app.services import settings
 from app.services.settings import SETTINGS
+from tests.fake_llm import calls, install
 from tests.services.test_settings import reset
 
 client = TestClient(app)
@@ -241,9 +242,7 @@ def test_an_admin_answer_appears_through_the_endpoint(chat_data, monkeypatch):
     t.db.execute("INSERT INTO admin_inquiries (unanswered_question_id, conversation_id) "
                  "VALUES (%s, %s)", (ledger, t.cid))
     seen = get(t.session, t.visitor).json()["next_after"]
-    monkeypatch.setattr(llm, "_generate", lambda contents, config=None: SimpleNamespace(
-        text='{"covered": true, "reply": "Yes! 10% off after your third order."}',
-        function_calls=None))
+    install(monkeypatch, '{"covered": true, "reply": "Yes! 10% off after your third order."}')
 
     [result] = answer_inquiry(ledger, "Yes, 10% off after the third order")
     body = get(t.session, t.visitor, after=seen).json()
@@ -260,15 +259,8 @@ def model(monkeypatch):
     """model(output): every model call returns it (a str, a tool call name, or an
     Exception to raise)."""
     def script(output):
-        def generate(contents, config=None):
-            if isinstance(output, Exception):
-                raise output
-            if output == "transfer_to_human":
-                return SimpleNamespace(function_calls=[SimpleNamespace(name=output, args={})],
-                                       text=None)
-            return SimpleNamespace(function_calls=None, text=output)
-
-        monkeypatch.setattr(llm, "_generate", generate)
+        turn = calls(output) if output == "transfer_to_human" else output
+        install(monkeypatch, turn, repeat_last=True)
 
     return script
 
@@ -347,7 +339,7 @@ def test_the_new_defaults_promise_no_human():
 
 def test_the_old_wording_is_gone_from_the_instructions_and_tools():
     words = prompts.SYSTEM_PROMPT + " ".join(
-        d.description for d in tools.TOOLS[0].function_declarations)
+        t.description for t in tools.TOOLS)
     assert "human agent" not in words
     for module in (rag, graph_module, guards, llm, prompts, results, tools):
         assert not hasattr(module, "HANDOFF_MESSAGE") and not hasattr(module, "ERROR_MESSAGE")

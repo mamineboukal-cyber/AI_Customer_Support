@@ -1,8 +1,7 @@
 """The bot's tools: what the model is told about them, and the two that look things up."""
 import logging
 
-from google.genai import types
-
+from app.core.llm_types import ToolSpec
 from app.core.tracing import chunk_documents, traceable
 from app.retrieval.search import search_chunks
 from app.retrieval.sources import document_sources, product_sources
@@ -10,69 +9,70 @@ from app.services.catalog import lookup_results
 
 log = logging.getLogger(__name__)
 
-search_declaration = types.FunctionDeclaration(
+# Plain JSON schemas: each provider adapter converts them to its own format.
+search_declaration = ToolSpec(
     name="search_documents",
     description=(
         "Search MoroccoTech's documents (products, prices, stock, colors, warranty, "
         "delivery, returns, payment, FAQ). Returns the most relevant text chunks."
     ),
-    parameters=types.Schema(
-        type=types.Type.OBJECT,
-        properties={
-            "query": types.Schema(
-                type=types.Type.STRING,
-                description="A short, clear English search query about one topic.",
-            )
+    parameters={
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "A short, clear English search query about one topic.",
+            }
         },
-        required=["query"],
-    ),
+        "required": ["query"],
+    },
 )
 
-lookup_declaration = types.FunctionDeclaration(
+lookup_declaration = ToolSpec(
     name="lookup_products",
     description=(
         "Look up MoroccoTech's product catalog. Returns the matching products with their "
         "price, stock, color, warranty and description, or, when nothing matches, the "
         "categories the store sells. Use 'all' for the whole catalog."
     ),
-    parameters=types.Schema(
-        type=types.Type.OBJECT,
-        properties={
-            "query": types.Schema(
-                type=types.Type.STRING,
-                description=(
+    parameters={
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": (
                     "A product name, code or kind in English, for example 'H2', "
                     "'mechanical keyboard', 'power bank' or 'all'."
                 ),
-            )
+            }
         },
-        required=["query"],
-    ),
+        "required": ["query"],
+    },
 )
 
-inquiry_declaration = types.FunctionDeclaration(
+inquiry_declaration = ToolSpec(
     name="raise_admin_inquiry",
     description=(
         "Ask the store's team to answer a question the documents do not answer: a detail "
         "that is not recorded about something we sell, or a topic the documents do not "
         "cover. We come back to the customer later."
     ),
-    parameters=types.Schema(
-        type=types.Type.OBJECT,
-        properties={
-            "topic": types.Schema(
-                type=types.Type.STRING,
-                description=(
+    parameters={
+        "type": "object",
+        "properties": {
+            "topic": {
+                "type": "string",
+                "description": (
                     "A short English topic of what the customer wants to know, "
                     "for example 'loyalty program' or 'N3 battery capacity'."
                 ),
-            )
+            }
         },
-        required=["topic"],
-    ),
+        "required": ["topic"],
+    },
 )
 
-transfer_declaration = types.FunctionDeclaration(
+transfer_declaration = ToolSpec(
     name="transfer_to_human",
     description=(
         "Hand the conversation to the store's support team: the bot stops answering and "
@@ -88,13 +88,7 @@ INQUIRY_RESULT = (
     "that you don't know."
 )
 
-TOOLS = [
-    types.Tool(
-        function_declarations=[
-            lookup_declaration, search_declaration, inquiry_declaration, transfer_declaration
-        ]
-    )
-]
+TOOLS = (lookup_declaration, search_declaration, inquiry_declaration, transfer_declaration)
 
 
 def _data_block(tag, source, text):

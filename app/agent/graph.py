@@ -4,7 +4,6 @@ import time
 from functools import lru_cache
 from typing import TypedDict
 
-from google.genai import types
 from langgraph.graph import END, START, StateGraph
 
 from app.agent import llm
@@ -17,6 +16,7 @@ from app.agent.guards import (
 )
 from app.agent.results import AnswerResult, error_result, handoff_result
 from app.agent.tools import INQUIRY_RESULT, _run_lookup, _run_search
+from app.core.llm_types import GenerateOptions, Message
 from app.core.plain_text import plain_text
 from app.retrieval.sources import merge, plain_sources
 from app.services.inquiries import normalize_question
@@ -46,8 +46,8 @@ MAX_CORRECTIONS = 1
 
 
 class AgentState(TypedDict, total=False):
-    contents: list  # the turns sent to the model (types.Content)
-    config: types.GenerateContentConfig
+    messages: list[Message]  # the turns sent to the model
+    options: GenerateOptions  # the rules and the tools
     conversation: list[str]  # the customer's texts: numbers they may repeat
     documents: list[str]  # texts the reply may take its numbers from
     retrieved: list[str]  # only the search and lookup results: AnswerResult.contexts
@@ -56,7 +56,7 @@ class AgentState(TypedDict, total=False):
     topic: str | None  # the first inquiry topic
     corrections: int
     turns: int  # model calls so far
-    response: object  # the model's last answer
+    response: object  # the model's last answer (LLMResponse)
     deadline: float  # time.monotonic() by which the reply must be ready
     reply: str
     result: AnswerResult  # set by the node that ends the run
@@ -68,7 +68,7 @@ def _agent(state):
         return {"result": error_result()}
     token = llm._DEADLINE.set(state["deadline"])
     try:
-        response = llm._generate(state["contents"], state["config"])
+        response = llm._generate(state["messages"], state["options"])
     except llm.DeadlineExceeded:
         log.warning("no reply within %ss", llm.CHAT_DEADLINE_SECONDS)
         return {"result": error_result()}
@@ -80,7 +80,7 @@ def _agent(state):
 def _after_agent(state):
     if "result" in state:
         return "end"
-    calls = state["response"].function_calls
+    calls = state["response"].tool_calls
     if not calls:
         return "check"
     if any(call.name == "transfer_to_human" for call in calls):
@@ -94,8 +94,8 @@ def _tools(state):
     documents, retrieved = list(state["documents"]), list(state["retrieved"])
     sources = list(state.get("sources", []))
     searched, topic = state["searched"], state["topic"]
-    result_parts = []
-    for call in response.function_calls:
+    results = []
+    for call in response.tool_calls:
         args = call.args or {}
         if call.name in ("search_documents", "lookup_products"):
             searched = True
@@ -113,15 +113,10 @@ def _tools(state):
             result = INQUIRY_RESULT
         else:
             result = "Unknown tool."
-        result_parts.append(
-            types.Part.from_function_response(name=call.name, response={"result": result})
-        )
-    contents = state["contents"] + [
-        # the model's turn exactly as it came back, then the results
-        response.candidates[0].content,
-        types.Content(role="user", parts=result_parts),
-    ]
-    return {"contents": contents, "documents": documents, "retrieved": retrieved,
+        results.append(Message("tool", result, tool_call_id=call.id, name=call.name))
+    # the model's turn (sent back as it came), then one result per tool call
+    messages = state["messages"] + [response.as_message()] + results
+    return {"messages": messages, "documents": documents, "retrieved": retrieved,
             "sources": sources, "searched": searched, "topic": topic}
 
 
@@ -159,8 +154,7 @@ def _check(state):
     # one more chance: the model sees its reply and why it was not sent
     return {
         "corrections": state["corrections"] + 1,
-        "contents": state["contents"] + [llm._text_content("model", reply),
-                                         llm._text_content("user", problem)],
+        "messages": state["messages"] + [Message("assistant", reply), Message("user", problem)],
     }
 
 

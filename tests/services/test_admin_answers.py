@@ -1,16 +1,16 @@
 """Admin answer path: list waiting inquiries, answer one ledger question for every
-conversation waiting on it. Throwaway test DB (conftest.py); the model is scripted,
-no Gemini call."""
+conversation waiting on it. Throwaway test DB (conftest.py); the model is scripted
+(tests/fake_llm.py), no model call."""
 import json
 from types import SimpleNamespace
 
 import pytest
 
-from app.agent import llm
 from app.agent.admin_reply import answer_inquiry, write
 from app.cli import admin
 from app.services import admin_answers
 from app.services.admin_answers import AdminAnswerError, list_waiting
+from tests.fake_llm import install
 
 ADMIN_ANSWER = "Yes, members get 10% off after the third order."
 
@@ -19,24 +19,20 @@ ADMIN_ANSWER = "Yes, members get 10% off after the third order."
 def model(monkeypatch):
     """model(out, out, ...): one output per call, in order. An output is a dict (sent
     back as the JSON text), a str (raw text) or an Exception (raised).
-    Returns the list of (contents, config) the model was called with."""
-    calls = []
+    A callable output is called when its turn comes and gives one of these.
+    Returns the list of (messages, options) the model was called with."""
+    def as_text(out):
+        return json.dumps(out) if isinstance(out, dict) else out
+
+    def turn(out):
+        if isinstance(out, Exception):
+            return out
+        if callable(out):
+            return lambda: as_text(out())
+        return as_text(out)
 
     def script(*outputs):
-        remaining = list(outputs)
-
-        def generate(contents, config=None):
-            calls.append((list(contents), config))
-            out = remaining.pop(0)
-            if isinstance(out, Exception):
-                raise out
-            if callable(out):
-                out = out()
-            text = json.dumps(out) if isinstance(out, dict) else out
-            return SimpleNamespace(text=text, function_calls=None)
-
-        monkeypatch.setattr(llm, "_generate", generate)
-        return calls
+        return install(monkeypatch, *(turn(out) for out in outputs)).seen
 
     return script
 
@@ -177,8 +173,8 @@ def test_model_sees_the_conversation_and_the_admin_answer(two_waiting, model):
 
     answer_inquiry(two_waiting.ledger_id, ADMIN_ANSWER)
 
-    contents, config = calls[0]
-    text = " ".join(part.text for c in contents for part in c.parts)
+    messages, config = calls[0]
+    text = " ".join(m.text for m in messages)
     assert "Do you have a loyalty program?" in text
     assert "We will check and come back to you." in text
     assert ADMIN_ANSWER in text

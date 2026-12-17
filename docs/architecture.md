@@ -26,7 +26,10 @@ A customer types "How much is the K1?" and the chat page sends `POST /chat`.
    instructions.
 10. `app/agent/graph.py` decides what happens next at each step: call the model, run a tool,
     check the reply, or hand over.
-11. `app/agent/llm.py` makes each Gemini call, with its retries and its deadline.
+11. `app/agent/llm.py` makes each model call, with its retries and its deadline, through
+    the adapter of the provider in `.env` (`app/agent/providers/`: Gemini by default, or
+    any OpenAI-compatible API). The messages and tools are in a provider-neutral form
+    (`app/core/llm_types.py`) until the adapter converts them.
 12. `app/agent/tools.py` runs the tool the model asked for and returns the result as a block
     of data.
 13. `app/services/catalog.py` looks the K1 up in the products table (the `lookup_products`

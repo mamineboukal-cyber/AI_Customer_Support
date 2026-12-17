@@ -35,9 +35,8 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from google.genai import types
-
 from app.core.db import connect
+from app.core.llm_types import GenerateOptions
 from app.core.plain_text import plain_text
 from app.services import saved_answers
 from app.services.conversations import HISTORY_LIMIT, get_history
@@ -53,17 +52,18 @@ Write the reply:
 - If the admin answer does not answer what the customer asked, set covered to false and leave reply empty.
 """
 
-REPLY_CONFIG = types.GenerateContentConfig(
-    system_instruction=REPLY_INSTRUCTION,
-    response_mime_type="application/json",
-    response_schema=types.Schema(
-        type=types.Type.OBJECT,
-        properties={
-            "covered": types.Schema(type=types.Type.BOOLEAN),
-            "reply": types.Schema(type=types.Type.STRING),
+# a JSON reply: {"covered": true, "reply": "..."} (a plain JSON schema, converted by
+# each provider adapter)
+REPLY_CONFIG = GenerateOptions(
+    system=REPLY_INSTRUCTION,
+    json_schema={
+        "type": "object",
+        "properties": {
+            "covered": {"type": "boolean"},
+            "reply": {"type": "string"},
         },
-        required=["covered", "reply"],
-    ),
+        "required": ["covered", "reply"],
+    },
 )
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
@@ -133,7 +133,7 @@ def list_waiting():
 def compose_reply(history, topic, admin_answer, write):
     """The reply text, or None when the admin answer does not cover the question.
     Raises when the model fails or its reply is unusable. `write(prompt, config)` is the
-    model call, given by the caller (app/agent/admin_reply.py)."""
+    model call, given by the caller (app/agent/admin_reply.py); it returns an LLMResponse."""
     conversation = "\n".join(
         f"{'customer' if role == 'user' else 'support'}: {text}" for role, text in history
     )

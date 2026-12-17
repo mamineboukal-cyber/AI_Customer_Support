@@ -7,14 +7,14 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from google.genai import types
 
 import app.agent.respond as rag
 from app.agent import graph as graph_module
-from app.agent import llm, tools
+from app.agent import tools
 from app.ingestion.loaders import load_text
 from app.services.settings import SETTINGS, STORE_KEYS
 from evaluation import run_ragas
+from tests.fake_llm import call, install
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 KNOWLEDGE_BASE = DATA / "knowledge_base"
@@ -73,18 +73,7 @@ def test_reference_facts_come_from_the_documents(item):
 
 def test_respond_returns_the_search_results_as_contexts(monkeypatch):
     found = ["Product: Wireless Headphones X1\nPrice: 499 MAD"]
-    turns = [[SimpleNamespace(name="search_documents", args={"query": "X1 price"})],
-             "The X1 costs 499 MAD."]
-
-    def generate(contents, config=None):
-        turn = turns.pop(0)
-        if isinstance(turn, str):
-            return SimpleNamespace(function_calls=None, text=turn)
-        content = types.Content(role="model", parts=[types.Part(text="(tool calls)")])
-        return SimpleNamespace(function_calls=turn, text=None,
-                               candidates=[SimpleNamespace(content=content)])
-
-    monkeypatch.setattr(llm, "_generate", generate)
+    install(monkeypatch, [call("search_documents", query="X1 price")], "The X1 costs 499 MAD.")
     monkeypatch.setattr(graph_module, "_run_search", lambda query: (tools.search_block(found), found))
     monkeypatch.setattr(rag, "store_facts", lambda: {k: SETTINGS[k].default for k in STORE_KEYS})
 

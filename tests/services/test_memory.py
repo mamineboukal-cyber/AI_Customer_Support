@@ -2,7 +2,6 @@
 No Gemini call: answer() is replaced, or _generate() is replaced so answer() runs
 without the client."""
 import uuid
-from types import SimpleNamespace
 
 import pytest
 
@@ -11,6 +10,7 @@ from app.agent import llm, results
 from app.services import conversations
 from app.services.conversations import get_history, get_or_create_conversation, save_message
 from app.services.settings import SETTINGS, STORE_KEYS
+from tests.fake_llm import install
 
 HANDOFF_TEXT = SETTINGS["handoff_notice"].default
 ERROR_TEXT = SETTINGS["error_message"].default
@@ -141,11 +141,12 @@ def test_chat_passes_at_most_6_history_messages(memory_db, fake_answer):
 def _capture_generate(monkeypatch, text="Sure, how can I help?"):
     seen = []
 
-    def generate(contents, config=None):
-        seen.append([(c.role, c.parts[0].text) for c in contents])
-        return SimpleNamespace(function_calls=None, text=text)
+    def answer():
+        messages = fake.seen[-1][0]
+        seen.append([(m.role, m.text) for m in messages])
+        return text
 
-    monkeypatch.setattr(llm, "_generate", generate)
+    fake = install(monkeypatch, answer, repeat_last=True)
     # these tests have no test DB: the store facts must not be read from any database
     monkeypatch.setattr(rag, "store_facts", lambda: {k: SETTINGS[k].default for k in STORE_KEYS})
     monkeypatch.setattr(rag, "ui_text", lambda key: SETTINGS[key].default)
@@ -165,7 +166,7 @@ def test_window_cut_mid_pair_drops_leading_assistant_message(monkeypatch):
     rag.answer("current question", history)
 
     assert seen[0] == [
-        ("user", "q3"), ("model", "r3"), ("user", "q4"), ("model", "r4"),
+        ("user", "q3"), ("assistant", "r3"), ("user", "q4"), ("assistant", "r4"),
         ("user", "q5"), ("user", "current question"),
     ]
 
@@ -176,7 +177,7 @@ def test_whole_window_is_kept_when_it_starts_with_user(monkeypatch):
 
     rag.answer("q2", history)
 
-    assert seen[0] == [("user", "q1"), ("model", "r1"), ("user", "q2")]
+    assert seen[0] == [("user", "q1"), ("assistant", "r1"), ("user", "q2")]
 
 
 # (5) an error reply is saved like any other reply

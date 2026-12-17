@@ -1,18 +1,17 @@
 """raise_admin_inquiry: respond() reports the topic, chat() records it in the ledger
 (unanswered_questions) and admin_inquiries. Runs on the throwaway test DB (conftest.py).
-No Gemini call: _generate() plays a scripted model and _run_search() returns a fixed text."""
-from types import SimpleNamespace
+No model call: a FakeProvider plays a scripted model and _run_search() returns a fixed text."""
 
 import pytest
-from google.genai import types
 
 import app.agent.respond as rag
 from app.agent import graph as graph_module
-from app.agent import llm, prompts, results
+from app.agent import prompts, results
 from app.services import inquiries
 from app.services.conversations import get_or_create_conversation
 from app.services.inquiries import normalize_question
 from app.services.settings import SETTINGS, STORE_KEYS
+from tests.fake_llm import call, install, tool_results
 
 STORE_FACTS = {k: SETTINGS[k].default for k in STORE_KEYS}
 HANDOFF_TEXT = SETTINGS["handoff_notice"].default
@@ -22,31 +21,12 @@ PROMISE = "We will check and come back to you."
 SEARCH_RESULT = "Wireless Headphones X1: 499 MAD. Colors: black, white."
 
 
-def call(name, **args):
-    return SimpleNamespace(name=name, args=args)
-
-
 @pytest.fixture
 def model(monkeypatch):
     """model(turn, turn, ...): each turn is a list of tool calls or the final text.
-    Returns the list of `contents` the model was called with."""
-    seen = []
-
+    Returns the (messages, options) of every call."""
     def script(*turns):
-        remaining = list(turns)
-
-        def generate(contents, config=None):
-            seen.append(list(contents))
-            turn = remaining.pop(0)
-            if isinstance(turn, str):
-                return SimpleNamespace(function_calls=None, text=turn)
-            content = types.Content(role="model", parts=[types.Part(text="(tool calls)")])
-            return SimpleNamespace(
-                function_calls=turn, text=None, candidates=[SimpleNamespace(content=content)]
-            )
-
-        monkeypatch.setattr(llm, "_generate", generate)
-        return seen
+        return install(monkeypatch, *turns).seen
 
     monkeypatch.setattr(graph_module, "_run_search", lambda query: (SEARCH_RESULT, [SEARCH_RESULT]))
     # fixed store facts: tests without the test DB must not read any database
@@ -140,7 +120,7 @@ def test_inquiry_tool_result_tells_the_model_what_to_say(model):
 
     rag.respond("Do you have a loyalty program?")
 
-    tool_result = seen[2][-1].parts[0].function_response.response["result"]
+    tool_result = tool_results(seen[2][0])[-1]
     assert "come back" in tool_result
     assert "language" in tool_result
     assert "don't know" in tool_result  # told NOT to say it

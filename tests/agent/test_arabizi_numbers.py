@@ -1,12 +1,11 @@
 """The number guards and Darija in Latin letters (app/agent/guards.py): "n9der" or
 "3lach" use a digit as a letter, so a reply in Darija is not an invented number.
 No database, no model call."""
-from types import SimpleNamespace
-
 import pytest
 
 import app.agent.respond as rag
-from app.agent import guards, llm, prompts, results
+from app.agent import guards, prompts, results
+from tests.fake_llm import install
 
 
 @pytest.mark.parametrize("text, kept", [
@@ -35,8 +34,7 @@ def test_a_darija_reply_without_a_search_is_sent(monkeypatch):
     monkeypatch.setattr(rag, "ui_text", lambda key: "Zelli")
     monkeypatch.setattr(results, "ui_text", lambda key: "Zelli")
     reply = "Ana Zelli, l-assistant AI dyal MoroccoTech. Kifach n9der n3awnek lyoum?"
-    monkeypatch.setattr(llm, "_generate", lambda contents, config: SimpleNamespace(
-        function_calls=None, text=reply))
+    install(monkeypatch, reply)
     monkeypatch.setattr(prompts, "system_instructions", lambda facts, name: "rules")
 
     result = rag.respond("chkon nta?")
@@ -49,7 +47,6 @@ def test_a_real_number_without_a_search_is_still_refused(monkeypatch):
     monkeypatch.setattr(rag, "ui_text", lambda key: "Zelli")
     monkeypatch.setattr(results, "ui_text", lambda key: "Zelli")
     monkeypatch.setattr(prompts, "system_instructions", lambda facts, name: "rules")
-    monkeypatch.setattr(llm, "_generate", lambda contents, config: SimpleNamespace(
-        function_calls=None, text="L-X1 b 999 dh, n9der n3awnek?"))
+    install(monkeypatch, "L-X1 b 999 dh, n9der n3awnek?")
 
     assert rag.respond("chhal X1?").kind == "error"
