@@ -63,6 +63,8 @@ describe("widget.js", () => {
 
     w.button.click();
     expect(w.panel.hidden).toBe(false);
+    expect(w.button.querySelector("img").src).toMatch(/\/brand\/polychat-icon.svg$/);
+    expect(w.button).toHaveAttribute("aria-label", "Minimize chat");
     expect(w.button).toHaveAttribute("aria-expanded", "true");
 
     w.button.click();
@@ -152,13 +154,13 @@ describe("widget.js", () => {
     expect(loadWidget({ "data-position": "top" }).style()).toMatch(/right:20px/);
   });
 
-  test("a valid data-color is used; an invalid one falls back to the violet", () => {
+  test("a valid data-color is used; an invalid one falls back to the white launcher", () => {
     expect(loadWidget({ "data-color": "#0F3D3E" }).style()).toContain("background:#0F3D3E");
     document.getElementById("polychat-widget").remove();
     delete window.__polychatWidget;
 
     const css = loadWidget({ "data-color": "red;}body{display:none" }).style();
-    expect(css).toContain("background:#6934ce");
+    expect(css).toContain("background:#fff");
     expect(css).not.toContain("display:none}");
   });
 

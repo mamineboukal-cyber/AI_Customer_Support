@@ -46,7 +46,7 @@ function Rating({ message, onRate }) {
   );
 }
 
-export default function Message({ message, botName = STRINGS.botName, welcome = STRINGS.greeting, onRate }) {
+export default function Message({ message, restored, botName = STRINGS.botName, welcome = STRINGS.greeting, onRate }) {
   const fromUser = message.role === "user";
   const sender = fromUser ? STRINGS.you : message.byAdmin ? STRINGS.supportTeam : botName;
   const kind = !fromUser && (message.kind === "handoff" || message.kind === "error") ? message.kind : null;
@@ -55,14 +55,21 @@ export default function Message({ message, botName = STRINGS.botName, welcome = 
 
   return (
     <li
+      data-restored={restored || undefined}
       className={`message ${fromUser ? "message-user" : "message-bot"}`}
       {...(kind ? { "data-kind": kind } : {})}
     >
+      {!fromUser && !message.byAdmin && (
+        <img className="avatar" src="/brand/polychat-icon.svg" alt="" />
+      )}
       <p className="bubble" dir="auto">
-        {message.greeting ? welcome : message.text}
+        {message.greeting ? welcome : fromUser ? message.text : (
+          <span className="reply-text">{message.text}</span>
+        )}
       </p>
       <span className="message-meta">
         {sender} · {timeFormat.format(new Date(message.time))}
+        {fromUser && message.serverId && <span className="checks" aria-label={STRINGS.sent}>✓✓</span>}
         {ratable && <Rating message={message} onRate={onRate} />}
       </span>
     </li>

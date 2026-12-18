@@ -8,7 +8,7 @@
  *
  * Optional attributes on the script tag:
  *   data-position="right" | "left"   corner of the button (default right)
- *   data-color="#6934ce"             button colour, a hex colour (default PolyChat violet)
+ *   data-color="#6934ce"             button colour, a hex colour (default white)
  *   data-label="Chat with us"        the button's accessible name
  *
  * Plain JavaScript, no dependencies, no build step. Everything it draws lives in a
@@ -39,39 +39,34 @@
 
   var side = script.getAttribute("data-position") === "left" ? "left" : "right";
   var color = script.getAttribute("data-color");
-  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color || "")) color = DEFAULT_COLOR;
+  var customColor = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(color || "");
+  if (!customColor) color = DEFAULT_COLOR;
   var label = (script.getAttribute("data-label") || "").trim() || DEFAULT_LABEL;
 
   var CSS =
     ":host{all:initial}" +
     "*{box-sizing:border-box}" +
     ".toggle{position:fixed;bottom:20px;" + side + ":20px;z-index:2147483000;" +
-    "width:56px;height:56px;border:0;border-radius:50%;padding:0;cursor:pointer;" +
-    "display:grid;place-items:center;color:#fff;background:" + color + ";" +
-    "box-shadow:0 4px 14px rgba(20,20,30,.25);transition:transform .14s ease-out}" +
-    ".toggle:hover{transform:scale(1.05)}" +
+    "width:56px;height:56px;border:1px solid #e2dafa;border-radius:31%;padding:0;cursor:pointer;" +
+    "display:grid;place-items:center;color:#fff;background:" + (customColor ? color : "#fff") + ";" +
+    "box-shadow:0 5px 20px rgba(34,20,68,.21);transition:transform .14s ease-out}" +
+    ".toggle:hover{transform:translateY(-3px) scale(1.05)}" +
     ".toggle:focus-visible{outline:2px solid " + color + ";outline-offset:3px}" +
-    ".toggle svg{width:26px;height:26px}" +
+    ".toggle img{width:42px;height:42px}" +
     ".dot{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;" +
     "background:#e11d48;border:2px solid #fff}" +
     ".panel{position:fixed;bottom:88px;" + side + ":20px;z-index:2147483000;" +
     "width:380px;height:600px;max-width:calc(100vw - 40px);max-height:calc(100vh - 108px);" +
-    "border-radius:16px;overflow:hidden;background:#fff;" +
+    "border-radius:20px;overflow:hidden;background:#fff;transform-origin:bottom " + side + ";" +
+    "transition:opacity .2s,transform .24s,display .24s allow-discrete;" +
     "box-shadow:0 12px 40px rgba(20,20,30,.28)}" +
+    `@starting-style{.panel{opacity:0;transform:translateY(12px) scale(.95)}}` +
+    ".panel[hidden]{opacity:0;transform:translateY(12px) scale(.95);pointer-events:none}" +
     ".panel iframe{display:block;width:100%;height:100%;border:0}" +
     "[hidden]{display:none!important}" +
-    "@media (max-width:480px){.panel{inset:0;width:100%;height:100%;" +
+    "@media (max-width:480px){.panel{inset:0;width:100%;height:100%;height:100dvh;z-index:2147483001;" +
     "max-width:none;max-height:none;border-radius:0}}" +
-    "@media (prefers-reduced-motion:reduce){.toggle{transition:none}}";
-
-  var CHAT_ICON =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
-    '<path d="M4 5h16v11H9l-5 4z"/></svg>';
-  var CLOSE_ICON =
-    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" ' +
-    'stroke-linecap="round" aria-hidden="true" focusable="false">' +
-    '<path d="M6 6l12 12M18 6L6 18"/></svg>';
+    "@media (prefers-reduced-motion:reduce){.toggle{transition:none}.panel{transition:none}}";
 
   var host = document.createElement("div");
   host.id = HOST_ID;
@@ -94,9 +89,9 @@
   button.setAttribute("aria-controls", panel.id);
   button.setAttribute("aria-expanded", "false");
 
-  var icon = document.createElement("span");
-  icon.innerHTML = CHAT_ICON;
-  icon.style.display = "contents";
+  var icon = document.createElement("img");
+  icon.src = chatOrigin + "/brand/polychat-icon.svg";
+  icon.alt = "";
   var dot = document.createElement("span");
   dot.className = "dot";
   dot.hidden = true;
@@ -147,7 +142,7 @@
       dot.hidden = true;
     }
     panel.hidden = !open;
-    icon.innerHTML = open ? CLOSE_ICON : CHAT_ICON;
+    button.setAttribute("aria-label", open ? "Minimize chat" : label);
     button.setAttribute("aria-expanded", open ? "true" : "false");
     remember(open);
     if (!moveFocus) return;

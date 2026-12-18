@@ -11,6 +11,14 @@ function setup(props = {}) {
 }
 
 describe("Composer", () => {
+  test("typing animates the composer until the draft is cleared", () => {
+    const { input } = setup();
+    fireEvent.change(input, { target: { value: "hello" } });
+    expect(input.closest("form")).toHaveClass("writing");
+    fireEvent.change(input, { target: { value: "" } });
+    expect(input.closest("form")).not.toHaveClass("writing");
+  });
+
   test("Enter sends the trimmed text and empties the field", async () => {
     const { onSend, input } = setup();
 

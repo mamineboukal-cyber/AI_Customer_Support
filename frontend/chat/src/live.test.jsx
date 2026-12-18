@@ -113,7 +113,7 @@ describe("texts from GET /settings", () => {
 
     expect(screen.getByText("Salam! Ana Nour.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Nour" })).toBeInTheDocument();
-    expect(document.querySelector(".chat-header-text p")).toHaveTextContent(/^Nour$/);
+    expect(document.querySelector(".chat-header h2")).toHaveTextContent(/^Nour$/);
     expect(screen.queryByText(STRINGS.greeting)).toBeNull();
   });
 
@@ -140,7 +140,7 @@ describe("texts from GET /settings", () => {
     await wait(0);
 
     expect(screen.getByText("Yes, 8 in stock.")).toBeInTheDocument();
-    expect(screen.getByText(STRINGS.greeting)).toBeInTheDocument();
+    expect(screen.queryByText(STRINGS.greeting)).toBeNull();
     expect(server.requests.map((r) => r.url)).toContain("/chat");
   });
 
