@@ -4,15 +4,9 @@ import useChat from "./useChat";
 import useSettings from "./useSettings";
 import { isEmbedded, notifyParent } from "./embed";
 import ChatCard from "./components/ChatCard";
-import BotCard from "./components/BotCard";
-import QuickQuestions from "./components/QuickQuestions";
-import StoreFacts from "./components/StoreFacts";
+import Icon from "../../shared/Icon";
 import "./styles/app.css";
 
-// The page: four workspace cards. The chat comes first in the HTML, so on a phone
-// (one column) it is the first thing you see.
-// With ?embed=1 (inside the widget's iframe) only the chat card is shown, filling the
-// frame, with a close button; see embed.js.
 export default function App() {
   const chat = useChat();
   // the admin's texts when they arrive; the page's own texts until then
@@ -35,22 +29,17 @@ export default function App() {
     />
   );
 
-  if (embedded) {
-    return (
-      <div className="page page-embed" dir={STRINGS.dir} lang={STRINGS.locale}>
-        {card}
-      </div>
-    );
-  }
-
   return (
-    <div className="page" dir={STRINGS.dir} lang={STRINGS.locale}>
-      <main className="workspace">
-        {card}
-        <BotCard botName={texts.botName} />
-        <QuickQuestions disabled={chat.waiting} onAsk={chat.send} />
-        <StoreFacts />
-      </main>
+    <div className={embedded ? "page page-embed" : "page"} dir={STRINGS.dir} lang={STRINGS.locale}>
+      {!embedded && (
+        <header className="topbar">
+          <h1><img src="/brand/polychat-logo.svg" alt={STRINGS.title} /></h1>
+          <button className="new-chat-button" onClick={chat.newChat}>
+            <Icon name="plus" /> {STRINGS.newChat}
+          </button>
+        </header>
+      )}
+      <main className="workspace">{card}</main>
     </div>
   );
 }

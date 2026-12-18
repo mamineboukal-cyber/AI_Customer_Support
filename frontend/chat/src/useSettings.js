@@ -21,7 +21,7 @@ export default function useSettings() {
     let live = true;
     fetchSettings()
       .then((fromServer) => {
-        if (live) setTexts((current) => ({ ...current, ...fromServer }));
+        if (live) setTexts((current) => ({ ...current, ...fromServer, loaded: true }));
       })
       .catch(() => {
         // keep the fallback texts

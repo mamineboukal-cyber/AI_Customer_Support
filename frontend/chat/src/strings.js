@@ -8,7 +8,7 @@ const STRINGS = {
   dir: "ltr",
 
   title: "PolyChat AI",
-  greeting: "How can I help with your order or a product?",
+  greeting: "How can I help today?",
   newChat: "New chat",
   closeChat: "Close chat",
   you: "You",
@@ -39,24 +39,37 @@ const STRINGS = {
     "Thanks, your conversation has been passed to our support team. They reply here when they are available, during support hours. You can also start a new chat at any time.",
   humanTitle: "A team member is replying",
 
-  botTagline: "MoroccoTech assistant",
-
-  quickTitle: "Quick questions",
-  quickQuestions: [
-    "Is the Mechanical Keyboard K2 in stock?",
-    "How long does delivery to Tangier take?",
-    "Can I pay in installments?",
-    "What is your return policy?",
-  ],
-
-  // Copied from data/knowledge_base (shipping-fees, shipping-delivery, returns, payments).
-  // Keep them in sync: strings.test.js checks every number against the documents.
-  factsTitle: "Store information",
-  facts: [
-    { value: "600 MAD", label: "Free delivery from" },
-    { value: "1 business day", label: "Delivery in Casablanca" },
-    { value: "15 days", label: "To return an unused product" },
-    { value: "Cash or card", label: "Cash on delivery all over Morocco, or pay by card" },
+  botTagline: "MoroccoTech AI assistant",
+  welcomeTitle: "Welcome to MoroccoTech",
+  intro: "Ask me about a product, delivery or returns.",
+  languages: "English, Français, العربية or Darija.",
+  online: "Online",
+  sent: "Sent",
+  topics: [
+    {
+      label: "Delivery",
+      question: "How fast is delivery in Casablanca?",
+      color: "#6934ce",
+      path: "M2 6h12v11H8m-4 0H2V6m12 4h4l4 4v3h-2m-4 0h-2 M8 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0m12 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+    },
+    {
+      label: "Product stock",
+      question: "Is the Mechanical Keyboard K2 in stock?",
+      color: "#117866",
+      path: "M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5M12 12v10M7 5l9 5",
+    },
+    {
+      label: "Returns",
+      question: "What is your return policy?",
+      color: "#bd530f",
+      path: "M3 10a9 9 0 1 1 2 8M3 4v6h6",
+    },
+    {
+      label: "Payment",
+      question: "Can I pay on delivery?",
+      color: "#6934ce",
+      path: "M2 5h20v14H2zM2 10h20M6 15h4",
+    },
   ],
 };
 

@@ -53,8 +53,11 @@ describe("embed mode (?embed=1)", () => {
     expect(screen.getByText(STRINGS.botName)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: STRINGS.newChat })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: STRINGS.closeChat })).toBeInTheDocument();
-    expect(screen.queryByText(STRINGS.quickTitle)).toBeNull();
-    expect(screen.queryByText(STRINGS.factsTitle)).toBeNull();
+    for (const title of ["Delivery", "Product stock", "Returns", "Payment"]) {
+      expect(screen.getByRole("button", { name: title })).toBeEnabled();
+    }
+    expect(screen.queryByText("Quick questions")).toBeNull();
+    expect(screen.queryByText("Store information")).toBeNull();
     expect(document.documentElement).toHaveClass("embed");
   });
 
@@ -89,13 +92,16 @@ describe("embed mode (?embed=1)", () => {
 });
 
 describe("without ?embed", () => {
-  test("the page is unchanged: side cards, no close button, nothing sent to a parent", async () => {
+  test("the standalone page has topics, no side panels or close button, and no parent events", async () => {
     answeringFetch();
     render(<App />);
 
     expect(screen.queryByRole("button", { name: STRINGS.closeChat })).toBeNull();
-    expect(screen.getByText(STRINGS.quickTitle)).toBeInTheDocument();
-    expect(screen.getByText(STRINGS.factsTitle)).toBeInTheDocument();
+    for (const title of ["Delivery", "Product stock", "Returns", "Payment"]) {
+      expect(screen.getByRole("button", { name: title })).toBeEnabled();
+    }
+    expect(screen.queryByText("Quick questions")).toBeNull();
+    expect(screen.queryByText("Store information")).toBeNull();
     expect(document.documentElement).not.toHaveClass("embed");
 
     await userEvent.type(screen.getByRole("textbox", { name: STRINGS.inputLabel }), "hi{Enter}");

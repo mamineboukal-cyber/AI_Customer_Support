@@ -1,19 +1,11 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { expect, test } from "vitest";
 import STRINGS from "./strings";
 
-// The facts card must not invent anything: every fact that contains a number
-// has to appear word for word in the knowledge base.
-const KB_DIR = join(__dirname, "..", "..", "..", "data", "knowledge_base");
-const knowledgeBase = readdirSync(KB_DIR)
-  .filter((name) => name.endsWith(".md"))
-  .map((name) => readFileSync(join(KB_DIR, name), "utf-8"))
-  .join("\n");
+test.each(STRINGS.topics)("the $label shortcut sends an explicit customer question", ({ question }) => {
+  expect(question).toMatch(/\?$/);
+  expect(question.trim().length).toBeGreaterThan(10);
+});
 
-test.each(STRINGS.facts.filter((fact) => /\d/.test(fact.value)).map((fact) => fact.value))(
-  "fact %s is in the knowledge base",
-  (value) => {
-    expect(knowledgeBase).toContain(value);
-  },
-);
+test("each topic offers a different question", () => {
+  expect(new Set(STRINGS.topics.map(topic => topic.question)).size).toBe(4);
+});

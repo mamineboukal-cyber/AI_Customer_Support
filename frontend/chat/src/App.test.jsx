@@ -84,11 +84,13 @@ describe("App", () => {
 
     await send("hi");
     await api.fail(0);
+    expect(screen.queryByText("Online")).toBeNull();
     expect(screen.getByText(STRINGS.errorText)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: STRINGS.retry }));
     await api.answer(1, "Back online", "A");
 
+    expect(screen.getByText("Online")).toBeInTheDocument();
     expect(screen.getByText("Back online")).toBeInTheDocument();
     expect(screen.queryByText(STRINGS.errorText)).toBeNull();
     expect(screen.getAllByText("hi")).toHaveLength(1);
@@ -107,19 +109,25 @@ describe("App", () => {
     expect(screen.getByText(notice)).toBeInTheDocument();
     expect(screen.queryByText("No live agent in this chat")).toBeNull();
     const items = [...container.querySelectorAll(".message-list > li")];
-    expect(items).toHaveLength(3); // greeting, question, reply: nothing else
-    expect(items[2].dataset.kind).toBe("handoff");
+    expect(items).toHaveLength(2); // the welcome panel collapses on send
+    expect(items[1].dataset.kind).toBe("handoff");
+    expect(screen.queryByRole("button", { name: "Returns" })).toBeNull();
   });
 
-  test("a quick question is sent when clicked, and the buttons are off while waiting", async () => {
+  test("topics send a question and give way to follow-ups after the reply", async () => {
     const api = controlledFetch();
     render(<App />);
-    const question = STRINGS.quickQuestions[0];
+    const question = "How fast is delivery in Casablanca?";
 
-    await userEvent.click(screen.getByRole("button", { name: question }));
+    await userEvent.click(screen.getByRole("button", { name: "Delivery" }));
 
+    expect(screen.getByRole("textbox")).toHaveFocus();
     expect(api.calls[0].body).toEqual({ message: question });
-    expect(screen.getByRole("button", { name: question })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Delivery" })).toBeNull();
+    expect(screen.queryByText(STRINGS.greeting)).toBeNull();
+    await api.answer(0, "One day.", "A");
+    await userEvent.click(screen.getByRole("button", { name: "Returns" }));
+    expect(api.calls[1].body.message).toBe("What is your return policy?");
   });
 
   test("New chat while waiting: the late reply is dropped and the next message has no session", async () => {

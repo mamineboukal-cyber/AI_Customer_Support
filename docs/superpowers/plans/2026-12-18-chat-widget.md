@@ -9,13 +9,13 @@
 **Tech Stack:** React, CSS, Vite, Vitest. Paths below are relative to frontend/chat.
 
 ### Shared chat
-- [ ] Update App, live and embed tests to assert four topics, removal of sidebar, settings, topic sends, collapse and reset. Run npm test and confirm failures.
-- [ ] Replace sidebar with a header and shared welcome in src/components. Pass topic questions through the existing send handler. Update composer and messages for typing feedback, confirmed checks, ratings and follow-ups.
-- [ ] Use src/styles/app.css for responsive styling and reduced motion. Check both layouts and rerun tests.
+- [x] Update App, live and embed tests to assert four topics, removal of sidebar, settings, topic sends, collapse and reset. Run npm test and confirm failures.
+- [x] Replace sidebar with a header and shared welcome in src/components. Pass topic questions through the existing send handler. Update composer and messages for typing feedback, confirmed checks, ratings and follow-ups.
+- [x] Use src/styles/app.css for responsive styling and reduced motion. Check both layouts and rerun tests.
 
 ### Launcher
-- [ ] Assert branded icon persistence, lazy iframe and accessible toggle in src/widget.test.js. Run the focused tests before editing public/widget.js.
-- [ ] Apply the logo, sizing and panel transitions while preserving custom colors and Escape handling. Run npm test and npm run build. Inspect demo/store.html in the browser.
+- [x] Assert branded icon persistence, lazy iframe and accessible toggle in src/widget.test.js. Run the focused tests before editing public/widget.js.
+- [x] Apply the logo, sizing and panel transitions while preserving custom colors and Escape handling. Run npm test and npm run build. Inspect demo/store.html in the browser.
 
 ### Review focus
 Check custom settings, failed sends, handoff, small screens, and motion preferences. Verify existing session and embed behavior remain covered.
