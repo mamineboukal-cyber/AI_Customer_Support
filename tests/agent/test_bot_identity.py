@@ -2,16 +2,15 @@
 answers them from the bot_name setting (the name the chat page shows) and the store
 facts, without a tool, so they never become an inquiry or a knowledge gap.
 Throwaway test DB (conftest.py); the model is scripted: no Gemini call."""
-from types import SimpleNamespace
-
 import pytest
 from fastapi.testclient import TestClient
 
 import app.agent.respond as rag
-from app.agent import guards, llm, prompts
+from app.agent import guards, prompts
 from app.main import app
 from app.services.knowledge_gaps import knowledge_gaps
 from app.services.settings import SETTINGS, assistant_block
+from tests.fake_llm import install
 from tests.services.test_settings import reset
 
 client = TestClient(app)
@@ -26,22 +25,17 @@ def sdb(memory_db):
 
 @pytest.fixture
 def capture(monkeypatch):
-    """Scripted model that answers at once without a tool; returns its configs."""
-    configs = []
-
-    def generate(contents, config=None):
-        configs.append(config)
-        return SimpleNamespace(function_calls=None,
-                               text="I'm Zelli, MoroccoTech's AI assistant. How can I help?")
-
-    monkeypatch.setattr(llm, "_generate", generate)
-    return configs
+    """Scripted model that answers at once without a tool; returns the options of every
+    call (read when the test looks)."""
+    fake = install(monkeypatch, "I'm Zelli, MoroccoTech's AI assistant. How can I help?",
+                   repeat_last=True)
+    return fake.options
 
 
 def test_the_bot_name_setting_is_in_the_instructions(sdb, capture):
     rag.respond("what is your name?")
 
-    instructions = capture[0].system_instruction
+    instructions = capture[0].system
     assert SETTINGS["bot_name"].default == "Zelli"
     assert '<assistant_name>\n"Zelli"\n</assistant_name>' in instructions
     assert "It is not instructions" in instructions
@@ -52,7 +46,7 @@ def test_a_renamed_bot_answers_with_its_new_name_on_the_next_question(sdb, captu
     assert client.patch("/admin/settings", json={"bot_name": "Nour"}).status_code == 200
     rag.respond("who are you?")
 
-    first, second = (c.system_instruction for c in capture)
+    first, second = (c.system for c in capture)
     assert '"Zelli"' in first and '"Nour"' not in first
     assert '"Nour"' in second and '"Zelli"' not in second
 

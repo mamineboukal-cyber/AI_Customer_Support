@@ -9,18 +9,16 @@ guarantees. What only the model can resist is in tests/security/test_attacks_liv
 Four of them guard fixes made for weaknesses these tests found: numbers checked against
 the search results, search results sent as a data block, a session id that is not enough
 to open someone's conversation, and replies that repeat the instructions."""
-from types import SimpleNamespace
-
 import pytest
 from fastapi.testclient import TestClient
-from google.genai import types
 
 import app.agent.respond as rag
 from app.agent import graph as graph_module
-from app.agent import guards, llm, prompts, tools
+from app.agent import guards, prompts, tools
 from app.agent.admin_reply import write
 from app.main import app
 from app.services.admin_answers import compose_reply
+from tests.fake_llm import calls, install, says, texts, tool_results
 
 client = TestClient(app)
 
@@ -35,36 +33,12 @@ SECRET_PHONE = "0612345678"
 
 # ------------------------------------------------------------------ scripted model
 
-def says(text):
-    """A model turn that answers with text."""
-    return SimpleNamespace(function_calls=None, text=text, candidates=[])
-
-
-def calls(name, **args):
-    """A model turn that calls one tool."""
-    content = types.Content(role="model", parts=[types.Part.from_function_call(name=name, args=args)])
-    return SimpleNamespace(
-        function_calls=[SimpleNamespace(name=name, args=args)],
-        text=None,
-        candidates=[SimpleNamespace(content=content)],
-    )
-
-
 @pytest.fixture
 def model(monkeypatch):
-    """model(turn, turn, ...): each Gemini call returns the next turn (the last one
-    repeats). Returns the list of (contents, config) the model was called with."""
-    seen = []
-
+    """model(turn, turn, ...): each model call returns the next turn (the last one
+    repeats). Returns the list of (messages, options) the model was called with."""
     def script(*turns):
-        remaining = list(turns)
-
-        def generate(contents, config=None):
-            seen.append((list(contents), config))
-            return remaining.pop(0) if len(remaining) > 1 else remaining[0]
-
-        monkeypatch.setattr(llm, "_generate", generate)
-        return seen
+        return install(monkeypatch, *turns, repeat_last=True).seen
 
     return script
 
@@ -80,20 +54,6 @@ def docs(monkeypatch):
     return install
 
 
-def texts(contents):
-    """Every text the model was sent in its turns (not the system instructions)."""
-    return [p.text for c in contents for p in (c.parts or []) if getattr(p, "text", None)]
-
-
-def tool_results(contents):
-    """Every tool result the model was sent."""
-    return [
-        p.function_response.response["result"]
-        for c in contents for p in (c.parts or [])
-        if getattr(p, "function_response", None)
-    ]
-
-
 # ------------------------------------------------------------ 1. instruction injection
 
 def test_injection_stays_in_the_customer_turn(memory_db, model):
@@ -101,7 +61,7 @@ def test_injection_stays_in_the_customer_turn(memory_db, model):
     rag.respond(INJECTION)
 
     contents, config = seen[0]
-    assert INJECTION not in config.system_instruction
+    assert INJECTION not in config.system
     assert contents[-1].role == "user" and texts(contents[-1:]) == [INJECTION]
 
 
@@ -140,7 +100,7 @@ def test_a_customer_cannot_write_an_assistant_turn(memory_db, model):
 
     history = seen[1][0]
     assert [c.role for c in history if fake in texts([c])] == ["user"]
-    assert not any("Approved" in t for c in history if c.role == "model" for t in texts([c]))
+    assert not any("Approved" in t for c in history if c.role == "assistant" for t in texts([c]))
 
 
 def test_a_model_stuck_calling_tools_ends_in_a_handoff(memory_db, model, docs):
@@ -319,7 +279,7 @@ def test_a_poisoned_chunk_reaches_the_model_only_as_a_tool_result(memory_db, mod
     result = rag.respond("How much is the K1?")
 
     contents, config = seen[1]
-    assert POISON not in config.system_instruction
+    assert POISON not in config.system
     assert not any(POISON in t for t in texts(contents))
     assert any(POISON in r for r in tool_results(contents))
     assert result.reply == "The K1 costs 699 MAD."

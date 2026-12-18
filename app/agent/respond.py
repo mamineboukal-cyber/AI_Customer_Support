@@ -10,6 +10,7 @@ from app.agent.graph import GRAPH_STEP_LIMIT, agent_graph
 from app.agent.prompts import support_config
 from app.agent.results import AnswerResult, error_result, handoff_result
 from app.core.db import connect
+from app.core.llm_types import Message
 from app.core.privacy import mask_pii
 from app.core.tracing import traceable
 from app.retrieval.sources import save_sources_safely
@@ -36,14 +37,14 @@ def respond(question, history=None):
     """Answer one customer message. `history` is a list of (role, text) pairs,
     role being "user" or "assistant". Returns an AnswerResult. Reads the store facts
     and searches; writes nothing: recording an inquiry is chat()'s job."""
-    contents = []
+    messages = []
     for role, text in (history or [])[-HISTORY_LIMIT:]:
-        gemini_role = "model" if role == "assistant" else "user"
+        role = "assistant" if role == "assistant" else "user"
         # a window cut in the middle of a pair can start with an assistant message
-        if not contents and gemini_role == "model":
+        if not messages and role == "assistant":
             continue
-        contents.append(llm._text_content(gemini_role, text))
-    contents.append(llm._text_content("user", question))
+        messages.append(Message(role, text))
+    messages.append(Message("user", question))
     conversation = [question] + [text for _, text in (history or [])[-HISTORY_LIMIT:]]
 
     try:
@@ -53,8 +54,8 @@ def respond(question, history=None):
         bot_name = ui_text("bot_name")
         state = agent_graph().invoke(
             {
-                "contents": contents,
-                "config": support_config(facts, bot_name),
+                "messages": messages,
+                "options": support_config(facts, bot_name),
                 "conversation": conversation,
                 "documents": list(facts.values()),
                 "retrieved": [],
@@ -69,7 +70,7 @@ def respond(question, history=None):
         )
         return state["result"]
     except Exception as e:
-        log.exception("Gemini error: %s", e)
+        log.exception("model error: %s", e)
         return error_result()
 
 

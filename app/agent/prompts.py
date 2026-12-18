@@ -1,7 +1,6 @@
-"""The bot's instructions and the model config built from them."""
-from google.genai import types
-
+"""The bot's instructions and the request options built from them."""
 from app.agent.tools import TOOLS
+from app.core.llm_types import GenerateOptions
 from app.services.settings import assistant_block, store_block
 
 SYSTEM_PROMPT = """You are the customer support assistant of MoroccoTech, an electronics store in Morocco.
@@ -48,11 +47,6 @@ def system_instructions(facts, bot_name):
 
 
 def support_config(facts, bot_name):
-    """The support agent's config for one question, with the current store facts and
-    the assistant's name."""
-    return types.GenerateContentConfig(
-        system_instruction=system_instructions(facts, bot_name),
-        tools=TOOLS,
-        # we run the tool loop ourselves
-        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-    )
+    """The support agent's request options for one question, with the current store
+    facts and the assistant's name. The tool loop is ours (app/agent/graph.py)."""
+    return GenerateOptions(system=system_instructions(facts, bot_name), tools=TOOLS)

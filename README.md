@@ -24,7 +24,7 @@ customers to a person. An admin dashboard lets the team answer, edit the knowled
 and read weekly reports.
 
 - **Agent**: a [LangGraph](https://langchain-ai.github.io/langgraph/) state machine
-  around Gemini with four tools: product lookup (SQL), document search (hybrid RAG),
+  around an LLM (Gemini by default, or any OpenAI-compatible API) with four tools: product lookup (SQL), document search (hybrid RAG),
   ask the team, hand over to a person.
 - **Grounded answers**: prices and stock come from a products table, never from the
   model; every number in a reply must appear in what the agent was given, or the reply
@@ -54,7 +54,7 @@ flowchart LR
         agent --> guards[Guards: invented numbers,<br/>leaked instructions]
     end
 
-    agent <-->|tool calls| gemini[(Gemini)]
+    agent <-->|tool calls| llm[(LLM<br/>Gemini by default)]
     agent -->|lookup_products| products[(products)]
     agent -->|search_documents| hybrid{{Hybrid search<br/>vector + keywords, RRF}}
     hybrid --> chunks[(document_chunks<br/>pgvector HNSW + GIN)]
@@ -90,7 +90,7 @@ flowchart TD
     handoff --> done
 ```
 
-- **agent**: one Gemini call with the rules, the store facts and the conversation.
+- **agent**: one model call with the rules, the store facts and the conversation.
 - **tools**: runs `lookup_products`, `search_documents`, `raise_admin_inquiry`; their
   results go back to the model inside data blocks it is told never to obey.
 - **check**: the guards. A reply with numbers that no result contains (a price, a
@@ -177,9 +177,14 @@ What each metric means: [docs/reference.md](docs/reference.md#ragas-evaluation).
 ### With Docker (everything)
 
 ```bash
-cp .env.example .env      # then fill in GEMINI_API_KEY, the database and the admin password
+cp .env.example .env      # then fill in any LLM API key, the database and the admin password
 docker compose up --build
 ```
+
+Any LLM API works: Gemini is the default (`GEMINI_API_KEY` alone is enough), and
+`LLM_PROVIDER=openai` with `LLM_BASE_URL` covers OpenAI and every OpenAI-compatible API
+(Groq, OpenRouter, Mistral, a local Ollama, LM Studio or vLLM). `.env.example` has ready
+examples. Tool-calling quality differs by model: re-run [RAGAS](#ragas) after switching.
 
 - Chat page: http://localhost:8080
 - Admin dashboard: http://localhost:8081 (sign in with `ADMIN_USERNAME` / `ADMIN_PASSWORD`)
@@ -251,12 +256,15 @@ to know:
 
 | variable | default | what it does |
 |---|---|---|
-| `GEMINI_API_KEY` | | Gemini access (required) |
+| `LLM_PROVIDER` | `gemini` | `gemini`, or `openai` for any OpenAI-compatible API |
+| `LLM_API_KEY` | `GEMINI_API_KEY` with `gemini` | the provider's key (required) |
+| `GEMINI_API_KEY` | | the Gemini key, when `LLM_API_KEY` is empty |
+| `LLM_BASE_URL` | OpenAI | `openai` only: the API address (Groq, Ollama...) |
 | `API_PORT` | `8000` | the API's port for `start.sh` and the Vite dev servers (not Docker) |
 | `DATABASE_*` | | Postgres name, user, password, host, port (required) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | `admin`, none | the dashboard's sign-in |
 | `ADMIN_SECRET_KEY` | none | signs the admin tokens (32+ characters) |
-| `LLM_MODEL` | `gemini-3.5-flash-lite` | the agent's Gemini model |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` with `gemini` | the agent's model (required with `openai`) |
 | `EMBEDDING_MODEL` | `paraphrase-multilingual-MiniLM-L12-v2` | any 384-dimension model |
 | `CHAT_RATE_LIMIT`, `LOGIN_RATE_LIMIT`, `RATING_RATE_LIMIT` | `20/minute`, `5/minute`, `30/minute` | per client IP |
 | `CHAT_DEADLINE_SECONDS` | `45` | the longest a customer waits for a reply |
@@ -341,13 +349,13 @@ GitHub Actions runs, on every push: ruff, the Python tests against a real
 Postgres + pgvector (with the real embedding model for the retrieval tests), the
 migrations down and up again, both React apps' tests and builds, and the three Docker
 images. The model is scripted in the tests, so CI needs no API key;
-`pytest -m live` runs the attack tests against the real Gemini.
+`pytest -m live` runs the attack tests against the real model of `.env`.
 
-How many (2026-12-12, this branch):
+How many (2026-12-17, this branch):
 
-- Python: `pytest --collect-only -q` reports `1042/1093 tests collected (51
-  deselected)`. CI runs the 1,042; the 51 deselected are the `live` tests
-  (`pytest.ini` excludes them), which call the real Gemini and never run in CI. A
+- Python: `pytest --collect-only -q` reports `1126/1177 tests collected (51
+  deselected)`. CI runs the 1,126; the 51 deselected are the `live` tests
+  (`pytest.ini` excludes them), which call the real model and never run in CI. A
   parametrized test counts once per parameter set, as pytest counts it.
 - React: `npx vitest run` reports 179 tests in `frontend/dashboard` and 141 in `frontend/chat`
   (the chat count is from 2026-12-17).

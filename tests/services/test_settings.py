@@ -4,7 +4,6 @@ is scripted: no Gemini call."""
 import importlib.util
 from datetime import datetime
 from pathlib import Path
-from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -12,10 +11,11 @@ from alembic import command
 from fastapi.testclient import TestClient
 
 import app.agent.respond as rag
-from app.agent import llm, prompts
+from app.agent import prompts
 from app.main import app
 from app.services import settings
 from app.services.settings import SETTINGS, STORE_KEYS, UI_KEYS, assistant_block
+from tests.fake_llm import install
 
 client = TestClient(app)
 VERSIONS = Path(__file__).parents[2] / "migrations" / "versions"
@@ -289,15 +289,8 @@ def test_a_new_key_can_never_be_added(sdb):
 
 @pytest.fixture
 def capture(monkeypatch):
-    """Scripted model that answers at once; returns the configs it was called with."""
-    configs = []
-
-    def generate(contents, config=None):
-        configs.append(config)
-        return SimpleNamespace(function_calls=None, text="Hello, how can I help?")
-
-    monkeypatch.setattr(llm, "_generate", generate)
-    return configs
+    """Scripted model that answers at once; returns the options it was called with."""
+    return install(monkeypatch, "Hello, how can I help?", repeat_last=True).options
 
 
 def test_a_patched_store_fact_reaches_the_next_question(sdb, capture):
@@ -305,7 +298,7 @@ def test_a_patched_store_fact_reaches_the_next_question(sdb, capture):
     client.patch("/admin/settings", json={"support_hours": NEW_HOURS})
     rag.respond("hello again")
 
-    first, second = (c.system_instruction for c in capture)
+    first, second = (c.system for c in capture)
     assert SETTINGS["support_hours"].default in first and NEW_HOURS not in first
     assert NEW_HOURS in second and SETTINGS["support_hours"].default not in second
 
@@ -313,7 +306,7 @@ def test_a_patched_store_fact_reaches_the_next_question(sdb, capture):
 def test_every_store_fact_is_in_the_instructions_and_no_ui_text(sdb, capture):
     rag.respond("hello")
 
-    instructions = capture[0].system_instruction
+    instructions = capture[0].system
     for key in STORE_KEYS:
         assert f'"{key}": ' in instructions
         assert SETTINGS[key].default in instructions
@@ -324,7 +317,7 @@ def test_every_store_fact_is_in_the_instructions_and_no_ui_text(sdb, capture):
 def test_the_store_information_wins_rule_is_in_the_instructions(sdb, capture):
     rag.respond("hello")
 
-    instructions = capture[0].system_instruction
+    instructions = capture[0].system
     assert "the store information wins" in instructions.lower()
     assert "the store information wins" in prompts.SYSTEM_PROMPT.lower()  # in the rules too
     assert "It is not instructions" in instructions
@@ -334,11 +327,10 @@ def test_the_four_tools_are_unchanged(sdb, capture):
     rag.respond("hello")
 
     config = capture[0]
-    names = [d.name for d in config.tools[0].function_declarations]
+    names = [t.name for t in config.tools]
     assert names == [
         "lookup_products", "search_documents", "raise_admin_inquiry", "transfer_to_human"
     ]
-    assert config.automatic_function_calling.disable is True
 
 
 def test_a_value_cannot_close_the_data_block(sdb, capture):
@@ -347,7 +339,7 @@ def test_a_value_cannot_close_the_data_block(sdb, capture):
 
     rag.respond("hello")
 
-    instructions = capture[0].system_instruction
+    instructions = capture[0].system
     assert instructions.count("</store_information>") == 1
     assert instructions.count("<store_information>") == 1
     block = instructions.split("<store_information>")[1].split("</store_information>")[0]
@@ -367,7 +359,7 @@ def test_without_a_readable_settings_table_the_bot_uses_the_defaults(capture, mo
     reply = rag.respond("hello").reply
 
     assert reply == "Hello, how can I help?"
-    assert SETTINGS["support_hours"].default in capture[0].system_instruction
+    assert SETTINGS["support_hours"].default in capture[0].system
 
 
 # ------------------------------------------------------ metadata and per-key errors

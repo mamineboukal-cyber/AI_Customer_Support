@@ -1,18 +1,16 @@
 """Sources per answer (app/retrieval/sources.py, migration 0017): what the bot was given
 before each reply is stored next to it and shown on the admin conversation page.
-Throwaway test DB (conftest.py); no Gemini call, no embedding model."""
+Throwaway test DB (conftest.py); no model call, no embedding model."""
 import hashlib
 import re
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
-from google.genai import types
 
 import app.agent.respond as rag
 from app.agent import graph as graph_module
-from app.agent import llm, results, tools
+from app.agent import results, tools
 from app.main import app
 from app.retrieval import search as search_module
 from app.retrieval import sources as sources_module
@@ -20,6 +18,7 @@ from app.retrieval.embeddings import MODEL_NAME
 from app.retrieval.sources import merge, save_sources, sources_by_message
 from app.services.catalog import Product
 from app.services.settings import SETTINGS, STORE_KEYS
+from tests.fake_llm import call, install
 
 client = TestClient(app)
 STORE_FACTS = {k: SETTINGS[k].default for k in STORE_KEYS}
@@ -39,25 +38,11 @@ def hit(chunk_id, text, score=0.03, similarity=0.8, name="Shipping"):
             "kind": "document", "name": name}
 
 
-def call(name, **args):
-    return SimpleNamespace(name=name, args=args)
-
-
 @pytest.fixture
 def model(monkeypatch):
     """model(turn, ...): a scripted model; a turn is a list of tool calls or the text."""
     def script(*turns):
-        remaining = list(turns)
-
-        def generate(contents, config=None):
-            turn = remaining.pop(0)
-            if isinstance(turn, str):
-                return SimpleNamespace(function_calls=None, text=turn)
-            content = types.Content(role="model", parts=[types.Part(text="(tool calls)")])
-            return SimpleNamespace(function_calls=turn, text=None,
-                                   candidates=[SimpleNamespace(content=content)])
-
-        monkeypatch.setattr(llm, "_generate", generate)
+        install(monkeypatch, *turns)
 
     monkeypatch.setattr(rag, "store_facts", lambda: dict(STORE_FACTS))
     monkeypatch.setattr(rag, "ui_text", lambda key: SETTINGS[key].default)
