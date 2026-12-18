@@ -1,7 +1,7 @@
 import STRINGS from "../strings";
 import Badge from "./Badge";
 
-const TONES = { waiting_human: "warning", human: "accent", bot: "neutral" };
+const TONES = { waiting_human: "warning", human: "success", bot: "accent" };
 
 // The handoff mode of a conversation. No badge for a missing or unknown mode
 // (an older server does not send it).

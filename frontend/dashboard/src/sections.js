@@ -1,10 +1,9 @@
-// The seven sections, in sidebar order. `key` names the text in STRINGS.nav and the icon.
 export const SECTIONS = [
-  { key: "home", path: "/" },
-  { key: "inquiries", path: "/inquiries" },
-  { key: "gaps", path: "/knowledge-gaps" },
-  { key: "conversations", path: "/conversations" },
-  { key: "documents", path: "/documents" },
-  { key: "settings", path: "/settings" },
+  { key: "home", path: "/", group: "Overview" },
   { key: "reports", path: "/reports" },
+  { key: "conversations", path: "/conversations", group: "Customer support" },
+  { key: "inquiries", path: "/inquiries" },
+  { key: "documents", path: "/documents", group: "Knowledge" },
+  { key: "gaps", path: "/knowledge-gaps" },
+  { key: "settings", path: "/settings" },
 ];
