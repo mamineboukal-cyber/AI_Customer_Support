@@ -1,7 +1,7 @@
 .page:has(> .inbox) { padding: 16px; }
 .inbox {
   display: grid;
-  grid-template-columns: clamp(260px, 22vw, 340px) minmax(0, 1fr) clamp(248px, 21vw, 352px);
+  grid-template-columns: clamp(266px, 24vw, 350px) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: calc(100dvh - var(--topbar-h) - 32px);
   min-height: 520px;
@@ -20,7 +20,7 @@
   gap: 8px;
 }
 .inbox-list input, .inbox-list select {
-  border: 1px solid var(--c-border-strong);
+  border: 1px solid var(--divider);
   border-radius: var(--control-radius);
   background: var(--surface);
   font: inherit;
@@ -31,7 +31,16 @@
   padding-inline: 8px;
   flex: 1;
 }
-.inbox-list form button { height: 36px; }
+.inbox-list form { position: relative; }
+.inbox-list input { background: var(--light); padding-inline-start: 38px; }
+.inbox-search {
+  position: absolute; inset-inline-start: 0; display: grid; place-items: center;
+  width: 36px; height: 36px; background: transparent; border: 0; color: var(--caption);
+}
+.inbox-search:hover { color: var(--primary); }
+.inbox-row { transition: background-color .16s; }
+.inbox-line strong { font-size: .9rem; }
+.inbox-row .badge { font-size: .72rem; }
 .inbox-controls { margin-block-start: 8px; gap: 16px; }
 .inbox-controls a, .inbox-pager a, .inbox-clear, .inbox-back { color: var(--primary-hover); font-weight: 500; font-size: .875rem; }
 .inbox-clear { display: inline-block; margin-top: 8px; }
@@ -62,11 +71,19 @@
 .inbox-head { justify-content: space-between; flex-wrap: wrap; }
 .inbox-tools { flex-wrap: wrap; }
 .inbox-tools .btn { padding: 6px 10px; min-height: 32px; font-size: .8125rem; }
-.inbox-back, .inbox-tools .inbox-show { display: none; }
-.inbox-messages { padding: 16px; }
+.inbox-back { display: none; }
+.inbox-messages { padding: 24px clamp(16px, 3vw, 52px); }
+.inbox-messages [data-sender="assistant"] .message__meta::before {
+  content: ""; width: 20px; height: 20px; background: url("/brand/polychat-icon.svg") center / contain no-repeat;
+}
+.inbox-attention {
+  width: fit-content; margin: 20px auto 0; padding: 8px 14px; border-radius: 12px;
+  color: var(--c-warning-fg); background: var(--c-warning-bg); font-size: .8125rem;
+}
+.inbox-attention--error { color: var(--c-danger-fg); background: var(--c-danger-bg); }
 .inbox-messages h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .inbox-messages .messages { gap: 16px; margin-top: 0; }
-.inbox-messages .message { padding: 0; max-width: 92%; }
+.inbox-messages .message { padding: 0; max-width: min(84%, 680px); }
 .inbox-messages .message__meta { font-size: .75rem; }
 .inbox-messages .message .message__text { font-size: .9375rem; }
 .inbox-messages .message--user { justify-self: start; }
@@ -82,15 +99,14 @@
   color: var(--c-warning-fg);
 }
 .inbox-thread .answer {
-  margin: 0;
+  margin: 0 16px 12px;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   padding: 12px 16px;
-  border: 0;
-  border-top: 1px solid var(--divider);
-  border-radius: 0;
+  border: 1px solid var(--divider);
+  border-radius: 16px;
   box-shadow: none;
 }
 .inbox-thread .answer .card__title, .inbox-thread .answer .field__label {
@@ -98,7 +114,16 @@
 }
 .inbox-thread .answer > p, .inbox-thread .answer .notice { grid-column: 1 / -1; font-size: .75rem; }
 .inbox-thread .answer .actions-row, .inbox-thread .answer .field__foot { margin: 0; }
-.inbox-thread .answer textarea { min-height: 56px; height: 60px; max-height: 20vh; }
+.inbox-thread .reply-field { display: contents; }
+.inbox-thread .answer:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px var(--selection); }
+.inbox-thread .answer textarea {
+  grid-area: 1 / 1 / 2 / -1; max-width: none; min-height: 48px; height: 52px; max-height: 20vh;
+  border: 0; padding: 4px; background: transparent; resize: vertical;
+}
+.inbox-thread .answer textarea:focus { box-shadow: none; outline: none; }
+.inbox-thread .answer .field__foot { grid-area: 2 / 1; justify-content: flex-start; }
+.inbox-thread .answer .actions-row { grid-area: 2 / 2; }
+.inbox-thread .answer > p { margin: 0; padding-top: 8px; border-top: 1px solid var(--divider); }
 .inbox-hint { margin: 0; padding: 8px 16px; color: var(--primary-hover); background: var(--selection); font-size: .875rem; }
 .inbox-context { border-inline-start: 1px solid var(--divider); font-size: .875rem; color: var(--dark); }
 .inbox-context section { padding: 20px 16px; }
@@ -113,9 +138,9 @@
 dialog.inbox-context { margin: 0 0 0 auto; border: 0; padding: 0; width: min(92vw, 380px); height: 100dvh; max-height: 100dvh; }
 dialog.inbox-context::backdrop { background: rgb(20 20 30 / 40%); }
 dialog.inbox-context > button { margin: 16px 16px 0; }
-@media (max-width: 1150px) {
-  .inbox { grid-template-columns: 260px minmax(0, 1fr); }
-  .inbox-tools .inbox-show { display: inline-flex; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.inbox-context[open] { animation: context-enter .2s ease-out; }
+  @keyframes context-enter { from { transform: translateX(100%); } }
 }
 @media (max-width: 880px) {
   .page:has(> .inbox) { padding: 0; }
@@ -124,6 +149,9 @@ dialog.inbox-context > button { margin: 16px 16px 0; }
   .inbox-back { display: block; padding: 12px 16px 0; }
   .inbox-head { padding: 12px 16px; }
   .inbox-tools { gap: 4px; }
+  .inbox-thread .answer { margin: 0 10px 10px; padding: 10px; }
+  .inbox-messages { padding: 16px; }
+  .inbox-messages .message { max-width: 94%; }
   .inbox-thread .answer textarea, .inbox-list input, .inbox-list select { font-size: 1rem; }
 }
 @media (max-width: 600px) {

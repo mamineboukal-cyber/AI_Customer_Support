@@ -135,9 +135,9 @@ function Thread({ id, onRead, onAction }) {
                 <ModeBadge mode={c.mode} />
               </div>
               <div className="inbox-tools">
-                <button className="btn btn--small inbox-show" onClick={() => drawer.current.showModal()}>Context</button>
+                <button className="btn btn--small inbox-show" aria-haspopup="dialog" onClick={() => drawer.current.showModal()}><Icon name="info" /> Context</button>
                 {c.mode && c.mode !== "human" && (
-                  <button className="btn btn--small" onClick={() => { setTakingOver(true); input.current.focus(); }}>
+                  <button className="btn btn--small btn--primary" onClick={() => { setTakingOver(true); input.current.focus(); }}>
                     Take over
                   </button>
                 )}
@@ -152,6 +152,13 @@ function Thread({ id, onRead, onAction }) {
               }}>
               <h2 id="messages-title">{T.messagesTitle(c.messages.length)}</h2>
               <MessageList messages={c.messages} />
+              {c.mode === "waiting_human" ? (
+                <p className="inbox-attention"><Icon name="clock" /> This visitor is waiting for a team member.</p>
+              ) : c.messages.at(-1)?.reply_kind === "error" && (
+                <p className="inbox-attention inbox-attention--error">
+                  <Icon name="alert" /> The assistant couldn’t answer. Review the question before replying.
+                </p>
+              )}
             </section>
             {takingOver && <p className="inbox-hint">Send your first reply to take over. Until then the mode stays unchanged.</p>}
             <ReplyBox inputRef={input} conversationId={c.id} onSent={refresh} />
@@ -164,20 +171,12 @@ function Thread({ id, onRead, onAction }) {
 }
 
 function ContextPane({ c, refresh, drawer }) {
-  const [compact, setCompact] = useState(() => window.matchMedia?.("(max-width: 1150px)").matches ?? false);
-  useEffect(() => {
-    const media = window.matchMedia?.("(max-width: 1150px)");
-    function resize() { setCompact(media.matches); }
-    media?.addEventListener("change", resize);
-    return () => media?.removeEventListener("change", resize);
-  }, []);
-  const content = <Context c={c} refresh={refresh} />;
-  return compact ? (
+  return (
     <dialog className="inbox-context" ref={drawer} aria-label="Conversation context">
       <button className="btn btn--small" onClick={() => drawer.current.close()}>Close context</button>
-      {content}
+      <Context c={c} refresh={refresh} />
     </dialog>
-  ) : <aside className="inbox-context" aria-label="Conversation context">{content}</aside>;
+  );
 }
 
 export default function ConversationPage() {

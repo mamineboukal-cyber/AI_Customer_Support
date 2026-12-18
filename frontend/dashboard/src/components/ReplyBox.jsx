@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import STRINGS from "../strings";
 import { sendAdminMessage } from "../api";
 import { serverLength } from "../settingsFields";
+import Icon from "./Icon";
 import Notice from "./Notice";
 
 const T = STRINGS.conversations;
@@ -53,8 +54,8 @@ export default function ReplyBox({ conversationId, onSent, inputRef }) {
         </div>
       </div>
       <div className="actions-row">
-        <button type="button" className="btn btn--primary" onClick={send} disabled={sending || n === 0}>
-          {sending ? T.sending : T.send}
+        <button type="button" className="btn btn--primary" onClick={send} disabled={sending || !text.trim() || over}>
+          {sending ? T.sending : T.send} <Icon name="send" size={16} />
         </button>
       </div>
       {error && <Notice kind="error" onDismiss={() => setError(null)}>{error}</Notice>}

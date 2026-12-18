@@ -17,7 +17,7 @@ describe("App shell", () => {
   it("lists the seven sections in order", () => {
     renderAt("/");
     const links = nav().getAllByRole("link").map((a) => a.textContent);
-    expect(links).toEqual(["Home", "Inquiries", "Knowledge gaps", "Conversations", "Documents", "Settings", "Reports"]);
+    expect(links).toEqual(["Home", "Reports", "Conversations", "Inquiries", "Documents", "Knowledge gaps", "Settings"]);
   });
 
   it("highlights only the current section", () => {
@@ -45,15 +45,18 @@ describe("App shell", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeInTheDocument();
   });
 
-  it("shows the page title, the signed-in admin and Sign out in the top bar", () => {
+  it("groups navigation and opens sign out from the sidebar profile", async () => {
     renderAt("/documents");
-    const bar = within(screen.getByRole("banner"));
-    expect(bar.getByRole("heading", { level: 1, name: "Documents" })).toBeInTheDocument();
-    expect(bar.getByRole("img", { name: "Signed-in admin" })).toHaveTextContent("A");
-    expect(bar.queryByRole("searchbox")).not.toBeInTheDocument();
-    // the menu button (shown on narrow screens only, by CSS), then Sign out
-    expect(bar.getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent))
-      .toEqual(["Open menu", "Sign out"]);
+    for (const label of ["Overview", "Customer support", "Knowledge"]) {
+      expect(nav().getByText(label)).toBeInTheDocument();
+    }
+    expect(within(screen.getByRole("banner")).getByRole("heading", { name: "Documents" })).toBeVisible();
+    const profile = screen.getByRole("button", { name: "Signed-in admin" });
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+    await userEvent.click(profile);
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    expect(profile).toHaveAttribute("aria-expanded", "false");
   });
 
   it("opens the menu from the top bar and closes it on navigation", async () => {

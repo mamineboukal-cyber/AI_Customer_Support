@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { listConversations } from "../api";
+import Icon from "./Icon";
 import Timestamp from "./Timestamp";
 import STRINGS from "../strings";
 import useRequest from "../useRequest";
@@ -48,7 +49,7 @@ export default function ConversationsByMode({ selected, seen, revision }) {
         }}>
           <input aria-label="Search message text" type="search" maxLength={200} value={draft}
             placeholder="Search messages" onChange={(event) => setDraft(event.target.value)} />
-          <button className="btn btn--small">Search</button>
+          <button className="inbox-search" aria-label="Search" title="Search"><Icon name="search" /></button>
         </form>
         <div className="inbox-controls">
           <select aria-label="Conversation status" value={mode}

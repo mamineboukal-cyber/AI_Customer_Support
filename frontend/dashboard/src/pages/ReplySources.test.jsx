@@ -43,9 +43,11 @@ describe("a bot reply's sources and rating", () => {
     server({ "GET /admin/conversations/40": [json(200, DETAIL)] });
     renderRoute("/conversations/40");
     await screen.findByRole("heading", { name: "Messages (4)" });
-    const context = screen.getByRole("complementary", { name: "Conversation context" });
+    await userEvent.click(await screen.findByRole("button", { name: "Context" }));
+    const context = screen.getByRole("dialog", { name: "Conversation context" });
     expect(within(context).getByText("2 sources")).toBeInTheDocument();
     expect(within(context).getByText("No sources recorded")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close context" }));
     const [, liked, , disliked] = items();
     const summary = within(liked).getByText("2 sources");
     const details = summary.closest("details");

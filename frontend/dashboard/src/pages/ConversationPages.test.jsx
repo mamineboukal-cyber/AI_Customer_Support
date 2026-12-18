@@ -79,9 +79,10 @@ describe("conversation view", () => {
   it("links the inquiries and the visitor, and has no Return to bot button without a mode", async () => {
     server({ "GET /admin/conversations/40": [json(200, DETAIL)] });
     renderRoute("/conversations/40");
+    await userEvent.click(await screen.findByRole("button", { name: "Context" }));
     expect(await screen.findByRole("link", { name: "do you sell ps5" })).toHaveAttribute("href", "/inquiries/7");
     expect(screen.getByText("Waiting")).toBeInTheDocument();
-    const context = screen.getByRole("complementary", { name: "Conversation context" });
+    const context = screen.getByRole("dialog", { name: "Conversation context" });
     expect(within(context).getByRole("link", { name: "All activity of this visitor" })).toHaveAttribute("href", `/conversations/visitors/${VID}`);
     expect(within(context).getByText("Last handoff").nextElementSibling).toHaveTextContent(formatDate(DETAIL.messages[3].created_at));
     expect(screen.queryByRole("button", { name: "Return to bot" })).toBeNull();
@@ -91,6 +92,7 @@ describe("conversation view", () => {
   it("links a conversation without a visitor to that group", async () => {
     server({ "GET /admin/conversations/40": [json(200, { ...DETAIL, visitor_id: null, inquiries: [] })] });
     renderRoute("/conversations/40");
+    await userEvent.click(await screen.findByRole("button", { name: "Context" }));
     expect(await screen.findByRole("link", { name: "All conversations without a visitor" })).toHaveAttribute("href", "/conversations/visitors/null");
     expect(screen.getByText("None.")).toBeInTheDocument();
   });

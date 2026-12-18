@@ -15,6 +15,7 @@ const detail = (messages, status = "waiting") => ({
 
 // The "Inquiries raised in this conversation" card, once the page has loaded.
 async function inquiries() {
+    await userEvent.click(await screen.findByRole("button", { name: "Context" }));
   return within(await screen.findByRole("region", { name: "Inquiries raised in this conversation" }));
 }
 
